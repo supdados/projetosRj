@@ -24,11 +24,11 @@ from .spa import _render_spa
 def build_dashboard_context(selected_orgao_id: Optional[int]) -> dict[str, Any]:
     """Monta o dicionário de dados do Dashboard, respeitando o escopo de órgão.
 
-    Executa EXATAMENTE as mesmas queries/contadores que a rota Jinja
-    ``/dashboard`` usa, num único lugar, para que a rota Jinja e o endpoint
-    JSON da SPA (``GET /api/dashboard``) compartilhem a fonte de verdade — sem
-    recalcular derivados no cliente. A autorização por órgao é server-side:
-    usuários não-admin ficam restritos à sua subárvore (``orgao_scope``).
+    Concentra num único lugar as queries/contadores que a extinta rota Jinja
+    ``/dashboard`` usava; hoje quem consome é o endpoint JSON da SPA
+    (``GET /api/dashboard``) — sem recalcular derivados no cliente. A
+    autorização por órgao é server-side: usuários não-admin ficam restritos à
+    sua subárvore (``orgao_scope``).
 
     Args:
         selected_orgao_id: ID do órgão já validado/sanitizado para o usuário
@@ -37,8 +37,8 @@ def build_dashboard_context(selected_orgao_id: Optional[int]) -> dict[str, Any]:
 
     Returns:
         ``dict`` com as listas (``recent_projects``, ``recent_tasks``,
-        ``objetivos``) e todos os contadores agregados consumidos pelo template
-        ``index.html`` e pelo serializer do endpoint JSON.
+        ``objetivos``) e todos os contadores agregados consumidos pelo
+        serializer do endpoint JSON.
 
     Exemplo:
         >>> ctx = build_dashboard_context(selected_orgao_id=None)

@@ -19,14 +19,3 @@ def login_required(f):
         return f(*args, **kwargs)
 
     return decorated_function
-
-
-def admin_required(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        if not g.user or not g.user.is_admin:
-            flash("Você não tem permissão para acessar esta página.", "danger")
-            return redirect(url_for("main.dashboard"))
-        return f(*args, **kwargs)
-
-    return decorated_function

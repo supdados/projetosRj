@@ -1,8 +1,8 @@
 """Endpoint JSON do Hub de Tarefas (modo lista) consumido pela SPA SvelteKit.
 
 ``GET /api/tarefas`` devolve, no envelope canônico, as tarefas do hub agrupadas
-por projeto — a MESMA fonte de verdade da rota Jinja ``/tarefas``, reaproveitada
-via ``build_task_hub_context`` (em ``routes/tasks/hub.py``). Respeita o escopo de
+por projeto — a MESMA fonte de verdade da extinta rota Jinja ``/tarefas``,
+reaproveitada via ``build_task_hub_context`` (em ``routes/tasks/hub.py``). Respeita o escopo de
 órgão server-side (``orgao_scope``); filtro de órgão inválido => 422 (em vez do
 redirect 302 do Jinja).
 
@@ -13,7 +13,7 @@ visões da topnav:
     - ``ativas`` (default) — tarefas não arquivadas;
     - ``arquivadas``       — tarefas arquivadas;
     - ``finalizadas``      — tarefas finalizadas (não arquivadas), espelhando o
-      atalho ``/tarefas/finalizadas`` (que no Jinja redireciona para arquivadas;
+      atalho ``/tarefas/finalizadas`` (que no Jinja redirecionava para arquivadas;
       aqui filtramos por ``status == "finalizada"`` para entregar a lista direto).
 
 Anexa ao ``main_bp`` ÚNICO (``routes/blueprint.py``); NÃO cria blueprint novo.
@@ -147,7 +147,7 @@ def _resolve_hub_list_mode(raw_mode: str) -> tuple[bool, str, str]:
 def api_tarefas() -> Response | tuple[Response, int]:
     """Retorna o Hub de Tarefas (modo lista) no envelope canônico para a SPA.
 
-    Reaproveita ``build_task_hub_context`` (a mesma fonte usada pela rota Jinja
+    Reaproveita ``build_task_hub_context`` (a fonte da extinta rota Jinja
     ``/tarefas``) e respeita o escopo de órgão server-side. O filtro ``?orgao=``
     é sanitizado para o usuário corrente; um valor inválido (fora do escopo)
     resulta em 422 JSON (``validation``) em vez do redirect 302 do fluxo Jinja.

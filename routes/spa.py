@@ -12,9 +12,12 @@ ABORDAGEM
    ``static/spa/index.html`` (ja com o placeholder ``%CSP_NONCE%`` nas tags
    inline via ``scripts/inject-csp-nonce.js``) e ``_render_spa()`` serve esse
    arquivo substituindo os placeholders em runtime — ``%CSP_NONCE%`` (nonce da
-   CSP), ``%CSRF_TOKEN%`` (token da sessao p/ ``X-CSRFToken`` do client.ts) e
-   ``%CHATBOT_BASE_URL%`` (vazio = chatbot desligado). NADA de template Jinja
-   nem parsing de HTML por regex: o HTML do bundle vai integro para o cliente.
+   CSP), ``%CSRF_TOKEN%`` (token da sessão p/ ``X-CSRFToken`` do client.ts e
+   para o hidden ``csrf_token`` do formulário de login), ``%CHATBOT_BASE_URL%``
+   (vazio = chatbot desligado) e ``%SERVER_FLASHES%`` (flashes da sessão, em
+   JSON escapado para atributo; o layout raiz da SPA os mostra como toast).
+   NADA de template Jinja nem parsing de HTML por regex: o HTML do bundle vai
+   integro para o cliente.
 4) O MATCHER vem do BUILD: ``scripts/emit-routes-manifest.js`` varre
    ``frontend/src/routes/(app)/**`` e emite ``static/spa/routes.json``
    (``exact`` + ``dynamic``, com ``[param]`` -> ``\\d+``). O catch-all
@@ -28,9 +31,8 @@ CLONE LIMPO (sem ``npm run build``)
 -----------------------------------
 ``static/spa/`` e gitignored: sem build nao existem ``index.html`` nem
 ``routes.json``. O catch-all responde 404 (manifesto ausente = nenhum path
-migrado) e as rotas KEEP-ENDPOINT (``/dashboard``, ``/tarefas``,
+migrado) e as rotas KEEP-ENDPOINT (``/login``, ``/dashboard``, ``/tarefas``,
 ``/calendarios``) respondem 503 com instrucao explicita de rodar o build.
-As telas de auth (``templates/auth/*``, ``base.html``) nao dependem do bundle.
 
 ESTADO ATUAL
 ------------
@@ -39,11 +41,17 @@ Migracao Jinja->SPA COMPLETA. Deep-links legados ``/projects`` e
 (KEEP-ENDPOINT). ``/dashboard``, ``/tarefas`` e ``/calendarios`` seguem como
 rotas estaticas KEEP-ENDPOINT servindo ``_render_spa()`` (prioridade sobre o
 catch-all); tambem constam no manifesto como defesa em profundidade.
+``/login`` também é KEEP-ENDPOINT: o GET anônimo serve a shell (a página mora
+em ``frontend/src/routes/(public)/login``, fora do ``(app)`` e portanto fora
+do manifesto) e o POST segue autenticando o formulário nativo
+(``routes/auth.py``).
 
-EXCLUSOES (nunca SPA): ``/api/*``, ``/webhook``, ``/calendar/oauth/*``,
+EXCLUSOES do catch-all: ``/api/*``, ``/webhook``, ``/calendar/oauth/*``,
 ``/auth/*``, ``/login``, ``/logout``, ``/static/*``, ``/favicon.ico``,
 ``/setup_db``, ``/_app/*`` e ``/spa`` — reserva casa por SEGMENTO completo
-(``api`` bloqueia ``/api`` e ``/api/...``, nao ``/apiario``).
+(``api`` bloqueia ``/api`` e ``/api/...``, nao ``/apiario``). ``/login`` fica
+reservado porque só a própria view (rota estática) o serve: ``/login/...``
+nunca vira shell.
 
 A funcao e anexada ao ``main_bp`` UNICO; NAO criamos blueprint novo, para
 preservar os ``url_for("main.xxx")`` existentes.
@@ -54,9 +62,16 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import NamedTuple
+from typing import NamedTuple, TypedDict
 
-from flask import abort, current_app, g, has_app_context, send_from_directory
+from flask import (
+    abort,
+    current_app,
+    g,
+    get_flashed_messages,
+    has_app_context,
+    send_from_directory,
+)
 from flask_wtf.csrf import generate_csrf
 from markupsafe import escape
 
@@ -77,6 +92,19 @@ _MISSING_BUNDLE_HINT = (
     "Bundle da SPA ausente (static/spa/index.html): rode 'npm run build' em frontend/."
 )
 
+# Flashes da sessão entregues ao shell (meta server-flashes de app.html). O
+# limite evita que um cookie inchado por flashes antigos vire uma pilha de
+# toasts: só os mais recentes interessam a quem acabou de chegar na tela.
+_SERVER_FLASHES_PLACEHOLDER = "%SERVER_FLASHES%"
+_MAX_SERVER_FLASHES = 5
+_FLASH_CATEGORY_ALIASES = {"error": "danger", "message": "info"}
+_SERVER_FLASH_CATEGORIES = frozenset({"success", "info", "warning", "danger"})
+# REMOVER APÓS UM CICLO DE SESSÃO (8 h, teto de login_at) depois do deploy do
+# /login na SPA. Antes dele o login gravava "Login bem-sucedido, <nome>!" e o
+# shell nunca drenava flashes: toda sessão viva carrega esse aviso no cookie e,
+# sem o descarte, ele surgiria como toast no 1º carregamento pós-deploy.
+_LEGACY_LOGIN_SUCCESS_PREFIXES = ("Login bem-sucedido", "Login gov.br bem-sucedido")
+
 # Segmentos que NUNCA sao servidos como SPA, mesmo via catch-all. Defesa em
 # profundidade alem das rotas estaticas dedicadas (api/auth/login/...).
 _RESERVED_SUBPATH_PREFIXES = (
@@ -92,6 +120,13 @@ _RESERVED_SUBPATH_PREFIXES = (
     "_app",
     "spa",
 )
+
+
+class ServerFlash(TypedDict):
+    """Flash da sessão no formato lido pelo layout raiz da SPA."""
+
+    category: str
+    message: str
 
 
 class SpaRouteManifest(NamedTuple):
@@ -194,14 +229,81 @@ def _chatbot_base_url() -> str:
     return str(current_app.config.get("CHATBOT_BASE_URL", "")).strip().rstrip("/")
 
 
+def _normalize_flash_category(raw: str) -> str:
+    """Mapeia a categoria do ``flash()`` para uma das 4 que a SPA exibe.
+
+    Exemplo:
+        >>> _normalize_flash_category("error"), _normalize_flash_category("foo")
+        ('danger', 'info')
+    """
+    category = _FLASH_CATEGORY_ALIASES.get(raw, raw)
+    return category if category in _SERVER_FLASH_CATEGORIES else "info"
+
+
+def _is_legacy_login_success(message: str) -> bool:
+    """Indica o flash de sucesso de login gravado antes da migração (descartado).
+
+    Exemplo:
+        >>> _is_legacy_login_success("Login bem-sucedido, Ana!")
+        True
+    """
+    return message.startswith(_LEGACY_LOGIN_SUCCESS_PREFIXES)
+
+
+def _drain_flashes_for_shell() -> list[ServerFlash]:
+    """Retira os flashes da sessão e devolve os mais recentes, em ordem.
+
+    Drenar aqui (e não só ler) impede que o mesmo aviso reapareça no próximo
+    F5 e que flashes nunca exibidos se acumulem no cookie de sessão. O sucesso
+    de login legado sai antes do corte, para não ocupar vaga dos 5 mais novos.
+
+    Exemplo:
+        >>> _drain_flashes_for_shell()
+        [{'category': 'info', 'message': 'Você foi desconectado.'}]
+    """
+    drained = [
+        ServerFlash(
+            category=_normalize_flash_category(str(category)), message=str(message)
+        )
+        for category, message in get_flashed_messages(with_categories=True)
+    ]
+    visible = [
+        item for item in drained if not _is_legacy_login_success(item["message"])
+    ]
+    return visible[-_MAX_SERVER_FLASHES:]
+
+
+def _serialize_flashes_for_shell(flashes: list[ServerFlash]) -> str:
+    """Serializa os flashes como JSON escapado para atributo HTML.
+
+    ``escape`` neutraliza aspas e ``<``/``>``/``&``: uma mensagem com HTML (ex.:
+    o ``?error=`` refletido pelo callback Gov.br) não fecha o atributo nem a
+    tag. ``ensure_ascii=False`` mantém o acento literal no HTML.
+
+    Exemplo:
+        >>> _serialize_flashes_for_shell([{"category": "info", "message": "Oi"}])
+        '[{&#34;category&#34;:&#34;info&#34;,&#34;message&#34;:&#34;Oi&#34;}]'
+    """
+    payload = json.dumps(flashes, ensure_ascii=False, separators=(",", ":"))
+    return str(escape(payload))
+
+
 def _render_spa() -> str:
     """Serve o index buildado substituindo os placeholders do shell em runtime.
 
+    A troca de ``%SERVER_FLASHES%`` é a ÚLTIMA de propósito: o texto de um
+    flash pode conter outro placeholder (ex.: ``%CSP_NONCE%``) e nunca deve
+    ser reprocessado.
+
     Returns:
-        HTML final do shell (nonce CSP, token CSRF e config do chatbot vivos).
+        HTML final do shell (nonce CSP, token CSRF, config do chatbot e
+        flashes da sessão, que saem drenados).
 
     Raises:
         503 com instrucao explicita quando o bundle nao foi buildado.
+
+    Exemplo:
+        >>> return _render_spa()  # dentro de uma view KEEP-ENDPOINT
     """
     if not os.path.exists(_BUNDLE_INDEX_PATH):
         current_app.logger.error(_MISSING_BUNDLE_HINT)
@@ -210,7 +312,9 @@ def _render_spa() -> str:
         html = bundle_file.read()
     html = html.replace("%CSP_NONCE%", _require_csp_nonce())
     html = html.replace("%CSRF_TOKEN%", generate_csrf())
-    return html.replace("%CHATBOT_BASE_URL%", str(escape(_chatbot_base_url())))
+    html = html.replace("%CHATBOT_BASE_URL%", str(escape(_chatbot_base_url())))
+    flashes = _serialize_flashes_for_shell(_drain_flashes_for_shell())
+    return html.replace(_SERVER_FLASHES_PLACEHOLDER, flashes)
 
 
 @main_bp.route("/_app/<path:asset_path>", methods=["GET"])

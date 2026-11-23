@@ -34,12 +34,17 @@ export interface ApiEnvelope<T> {
  *   - `forbidden` (403): o usuario ve o recurso mas nao pode ESTA acao (rank
  *     abaixo do exigido, autoria, dono da conta Google).
  *   - Rotas `/admin/*` (`api_admin_required`) ficam so em 403 — nao migraram.
+ *
+ * `rate_limited` (429): limite de requisicoes do Flask-Limiter estourado
+ * (`routes/api/errors.py`, handler de `TooManyRequests`); a tela so avisa e
+ * espera, nao ha retry automatico.
  */
 export type ApiErrorCode =
 	| 'unauthenticated'
 	| 'forbidden'
 	| 'not_found'
 	| 'validation'
+	| 'rate_limited'
 	| 'server'
 	| string;
 

@@ -84,7 +84,9 @@ def test_teto_absoluto_redireciona_pagina_para_o_login(app, client, seed_data):
         assert "user_id" not in sessao
 
 
-def test_teto_absoluto_avisa_o_usuario_na_tela_de_login(app, client, seed_data):
+def test_teto_absoluto_avisa_o_usuario_na_tela_de_login(
+    app, client, seed_data, fake_spa_shell
+):
     _expirar_sessao(app, client, seed_data["user_id"])
 
     resposta = client.get("/dashboard", follow_redirects=True)

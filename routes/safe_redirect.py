@@ -4,6 +4,11 @@ Espelha `url_has_allowed_host_and_scheme` do Django: um destino só é aceito se
 o valor original E a variante com '\\' normalizada para '/' apontarem para o
 próprio host. Sem checar as duas formas, vetores como '//evil.com' e
 '/\\evil.com' — que os navegadores normalizam para host externo — escapariam.
+
+O caminho DEVOLVIDO também é conferido: um URL absoluto do próprio host cujo
+path começa com '//' (``https://<host>//evil.com``) passava pela checagem de
+host e virava ``Location: //evil.com`` — protocol-relative, que o navegador
+resolve como ``https://evil.com``.
 """
 
 from urllib.parse import urlparse
@@ -15,6 +20,8 @@ def safe_internal_path(raw_target: str | None, current_host: str) -> str | None:
     Exemplo:
         safe_internal_path("/projetos/5", "projetos.rj.gov.br")  # -> "/projetos/5"
         safe_internal_path("/\\evil.com", "projetos.rj.gov.br")  # -> None
+        safe_internal_path("https://projetos.rj.gov.br//evil.com", "projetos.rj.gov.br")
+        # -> None (o path '//evil.com' seria protocol-relative no redirect)
     """
     if not raw_target:
         return None
@@ -39,9 +46,22 @@ def _targets_host(value: str, current_host: str) -> bool:
 
 
 def _relative_target(value: str) -> str | None:
-    """Extrai 'path?query' relativo de um destino já validado como seguro."""
+    """Extrai 'path?query' relativo de um destino já validado como seguro.
+
+    Rejeita path com '//' no início: num URL absoluto do próprio host
+    (``https://<host>//evil.com``) a checagem de host passa, mas o path solto
+    vira ``//evil.com`` — destino protocol-relative, ou seja, outro host.
+    ``value`` já chega com '\\' trocada por '/', então
+    ``https://<host>/\\evil.com`` também cai aqui.
+
+    Exemplo:
+        >>> _relative_target("https://projetos.rj.gov.br/a?b=c")
+        '/a?b=c'
+        >>> _relative_target("https://projetos.rj.gov.br//evil.com") is None
+        True
+    """
     parsed = urlparse(value)
     path = parsed.path or "/"
-    if not path.startswith("/"):
+    if not path.startswith("/") or path.startswith("//"):
         return None
     return f"{path}?{parsed.query}" if parsed.query else path

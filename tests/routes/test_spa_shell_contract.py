@@ -2,10 +2,12 @@
 
 O shell tem FONTE UNICA (``frontend/src/app.html``): o build emite
 ``static/spa/index.html`` e ``_render_spa()`` o serve substituindo os
-placeholders ``%CSP_NONCE%``/``%CSRF_TOKEN%``/``%CHATBOT_BASE_URL%`` em
-runtime. Afirmam tambem que o catch-all NAO intercepta areas reservadas
-(``/api/*``, ``/login``, ``/webhook``, etc.) e que a reserva casa por
-segmento completo (``/apiario`` nao e bloqueado nem servido).
+placeholders ``%CSP_NONCE%``/``%CSRF_TOKEN%``/``%CHATBOT_BASE_URL%``/
+``%SERVER_FLASHES%`` em runtime. Afirmam tambem que o catch-all NAO intercepta
+areas reservadas (``/api/*``, ``/login``, ``/webhook``, etc.) e que a reserva
+casa por segmento completo (``/apiario`` nao e bloqueado nem servido). O
+``/login`` serve o shell pela PROPRIA view (KEEP-ENDPOINT), nao pelo catch-all;
+a injecao dos flashes tem contrato proprio em ``test_spa_server_flashes.py``.
 """
 
 from __future__ import annotations
@@ -124,17 +126,18 @@ def test_reserved_prefix_matches_full_segment_only(client):
     assert client.get("/apiario").status_code == 404
 
 
-def test_spa_route_does_not_capture_api_or_login(client):
-    """Rotas reservadas seguem nas suas próprias views (não no shell da SPA)."""
+def test_catch_all_ignores_api_and_login_serves_shell(client, fake_spa_shell):
+    """``/api/*`` segue na própria view; ``/login`` serve o shell pela view KEEP-ENDPOINT."""
     # /api/me sem sessão => 401 JSON (api_login_required), não o shell HTML.
     api_response = client.get("/api/me")
     assert api_response.status_code == 401
     assert api_response.is_json
 
-    # /login => página de login (200 HTML), nunca o shell da SPA.
+    # /login => shell da SPA (a página de login é SvelteKit).
     login_response = client.get("/login")
     assert login_response.status_code == 200
-    assert "data-sveltekit-preload-data" not in login_response.get_data(as_text=True)
+    assert login_response.mimetype == "text/html"
+    assert "data-sveltekit-preload-data" in login_response.get_data(as_text=True)
 
 
 @requires_spa_build

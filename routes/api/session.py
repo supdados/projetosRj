@@ -3,8 +3,8 @@
 Expõe os dados do usuário autenticado (``GET /api/me``) e o token CSRF a ser
 re-buscado quando a sessão é longa e o token rotaciona (``GET /api/csrf-token``).
 Ambos respondem no envelope canônico (``routes/api/envelope.py``) e usam o guard
-``api_login_required`` (401 JSON quando não autenticado), nunca o redirect 302 do
-Jinja.
+``api_login_required`` (401 JSON quando não autenticado), nunca o redirect 302
+para o ``/login``.
 
 As funções são anexadas ao ``main_bp`` ÚNICO (``routes/blueprint.py``); NÃO
 criamos blueprint novo, para preservar os ``url_for("main.xxx")`` existentes.
@@ -43,8 +43,8 @@ def api_me() -> Response:
 def api_csrf_token() -> Response:
     """Fornece um token CSRF para o cliente re-buscar em falha/rotação.
 
-    A fonte primária do token é a ``<meta name="csrf-token">`` injetada no index
-    via Jinja; este endpoint serve para o ``client.ts`` re-obter o token quando
+    A fonte primária do token é a ``<meta name="csrf-token">`` que
+    ``routes/spa.py::_render_spa`` injeta no shell do build; este endpoint serve para o ``client.ts`` re-obter o token quando
     a sessão longa o rotaciona (e o ``X-CSRFToken`` passa a divergir).
 
     Returns:

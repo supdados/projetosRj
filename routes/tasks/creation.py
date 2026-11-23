@@ -79,7 +79,8 @@ def _resolve_project_token(raw_project_value, allow_empty=False, *, for_write=Fa
     projeto inexistente e projeto invisível (rank 0) devolvem o MESMO 404.
     """
     # Coage para str antes de .strip(): a SPA envia `project_id` como inteiro
-    # (JSON number), enquanto o form Jinja envia string. Espelha _resolve_etapa_token.
+    # (JSON number), enquanto o form Jinja extinto enviava string. Espelha
+    # _resolve_etapa_token.
     project_value = "" if raw_project_value is None else str(raw_project_value).strip()
     if not project_value:
         if allow_empty:

@@ -40,8 +40,8 @@ def sanitize_orgao_filter_for_user(user, selected_orgao_id):
     """Valida o filtro ?orgao=<id> contra o escopo do usuario.
 
     Retorna ``(orgao_id|None, invalid: bool)``. Invalido quando o id nao esta
-    no escopo de um nao-admin - nesse caso o caller redireciona (Jinja) ou
-    devolve 422 (API).
+    no escopo de um nao-admin - nesse caso o caller redireciona (views
+    KEEP-ENDPOINT que servem a SPA) ou devolve 422 (API).
 
     ANCESTRAL de vinculo (que a arvore visivel nao oferece mais) e tratado como
     filtro VAZIO — ``(None, False)`` — em vez de invalido: URL antiga com
@@ -238,36 +238,6 @@ def get_user_primary_orgao(user):
         candidatos.values(),
         key=lambda orgao: (profundidades.get(orgao.id, _SEM_CLOSURE), orgao.id),
     )
-
-
-def get_user_orgao_breadcrumb(user) -> list[dict]:
-    """Lista [{id, sigla, nome, tipo, is_self}] da raiz ate o orgao do usuario.
-
-    Vazio para admin e usuarios sem vinculo. ``is_self`` marca o no terminal
-    (o orgao do usuario); ancestrais ficam ``False``.
-    """
-    primary = get_user_primary_orgao(user)
-    if primary is None:
-        return []
-    ancestor_ids = list(reversed(get_orgao_ancestors(primary.id)))
-    chain_ids = ancestor_ids + [primary.id]
-    rows = OrgaoUnidade.query.filter(OrgaoUnidade.id.in_(chain_ids)).all()
-    by_id = {row.id: row for row in rows}
-    breadcrumb = []
-    for orgao_id in chain_ids:
-        node = by_id.get(orgao_id)
-        if node is None:
-            continue
-        breadcrumb.append(
-            {
-                "id": node.id,
-                "sigla": node.sigla,
-                "nome": node.nome,
-                "tipo": node.tipo,
-                "is_self": node.id == primary.id,
-            }
-        )
-    return breadcrumb
 
 
 def build_nested_orgao_tree(flat_nodes: list[dict]) -> list[dict]:

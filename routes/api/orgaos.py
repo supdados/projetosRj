@@ -2,8 +2,8 @@
 
 Expõe ``GET /api/orgaos/escopo`` no envelope canônico, reusando o escopo
 server-side (``get_visible_orgao_tree``) e a montagem aninhada
-(``build_nested_orgao_tree``) — a MESMA fonte de verdade usada pelos seletores
-de filtro Jinja. Não reimplementa regra de escopo.
+(``build_nested_orgao_tree``) — a mesma fonte de verdade que alimentava os
+seletores de filtro do extinto shell Jinja. Não reimplementa regra de escopo.
 
 Anexa ao ``main_bp`` ÚNICO; NÃO cria blueprint novo.
 """

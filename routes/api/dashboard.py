@@ -1,8 +1,8 @@
 """Endpoint JSON do Dashboard consumido pela SPA SvelteKit.
 
 ``GET /api/dashboard`` devolve, no envelope canônico, EXATAMENTE os mesmos dados
-que a rota Jinja ``/dashboard`` (``routes/dashboard.py``) monta para o template
-``index.html``: projetos recentes, tarefas recentes, contadores agregados e o
+que a extinta rota Jinja ``/dashboard`` montava para o template ``index.html``:
+projetos recentes, tarefas recentes, contadores agregados e o
 catálogo de objetivos. As queries são reaproveitadas via
 ``build_dashboard_context`` (mesma fonte de verdade), respeitando o escopo de
 órgão server-side (``orgao_scope``). Derivados de projeto/tarefa são serializados
@@ -95,7 +95,7 @@ def _serialize_dashboard(context: dict[str, Any]) -> dict[str, Any]:
 def api_dashboard() -> Response | tuple[Response, int]:
     """Retorna os dados do Dashboard no envelope canônico para a SPA.
 
-    Reaproveita ``build_dashboard_context`` (a mesma fonte usada pela rota Jinja)
+    Reaproveita ``build_dashboard_context`` (a fonte da extinta rota Jinja)
     e respeita o escopo de órgão server-side. O filtro ``?orgao=`` é sanitizado
     para o usuário corrente; um valor inválido (fora do escopo) resulta em 422
     JSON em vez do redirect 302 do fluxo Jinja.

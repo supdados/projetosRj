@@ -327,8 +327,9 @@ def api_projeto_excluir(project_id: int) -> Response | tuple[Response, int]:
 def api_catalogo_objetivos() -> Response | tuple[Response, int]:
     """Catálogo de objetivos EEGD para o select inicial do modal de criação.
 
-    Envelope-wrapper de ``get_objetivos_choices`` (a mesma fonte que o Jinja
-    injeta via ``render_template``). Resultados/indicadores continuam nos legados
+    Envelope-wrapper de ``get_objetivos_choices`` (o catálogo canônico de
+    ``catalogs/objectives.py``, a mesma fonte que os context builders usam via
+    ``get_goal_catalog_context``). Resultados/indicadores continuam nos legados
     ``/api/resultados/<id>`` e ``/api/indicadores/<id>``.
 
     Returns:

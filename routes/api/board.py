@@ -65,8 +65,8 @@ from .serializers import serialize_task_card
 def _load_active_board_tasks(filter_values: dict[str, str], orgao_id: int | None):
     """Carrega as tarefas ATIVAS (não arquivadas) visíveis para o Kanban.
 
-    Reaproveita ``_build_visible_tasks_query`` — a MESMA fonte de verdade do Hub
-    Jinja e de ``GET /api/tarefas`` —, garantindo escopo de órgão server-side e os
+    Reaproveita ``_build_visible_tasks_query`` — a MESMA fonte de verdade de
+    ``GET /api/tarefas`` —, garantindo escopo de órgão server-side e os
     mesmos filtros (projeto/órgão/prioridade/tipo/responsável/status). O Kanban
     nunca lista arquivadas: ``include_archived=False`` é fixo.
 
@@ -201,7 +201,7 @@ def _apply_status_transition(task: Task, new_status: str) -> Any | None:
 def api_tarefas_board() -> Response | tuple[Response, int]:
     """Retorna o Kanban de Tarefas (5 colunas por status) no envelope canônico.
 
-    Reaproveita ``_build_visible_tasks_query`` (a MESMA fonte do Hub Jinja e de
+    Reaproveita ``_build_visible_tasks_query`` (a MESMA fonte de
     ``GET /api/tarefas``) com ``include_archived=False`` — o Kanban só lista
     tarefas ativas. Respeita o escopo de órgão server-side; ``?orgao=`` inválido
     (fora do escopo) => 422 ``validation``. Suporta os mesmos filtros do Hub:

@@ -2,13 +2,13 @@
 
 Centraliza a heurística "o cliente quer JSON?" e oferece decorators que, ao
 contrário de ``routes/decorators.py`` (que faz ``flash`` + redirect 302 para o
-Jinja), respondem com 401/403 JSON no envelope canônico — comportamento exigido
-pela SPA, que precisa de erros estruturados, não de HTML de login.
+``/login``), respondem com 401/403 JSON no envelope canônico — comportamento
+exigido pela SPA, que precisa de erros estruturados, não de HTML de login.
 
-IMPORTANTE: ``routes/decorators.py`` NÃO é alterado (o Jinja depende do
-redirect). O ``_wants_json`` divergente de ``routes/calendars/events.py:24``
-permanece como está; ``wants_json`` aqui é a versão única que unifica as
-heurísticas:
+IMPORTANTE: o ``login_required`` de ``routes/decorators.py`` mantém o redirect
+(as views KEEP-ENDPOINT que servem o shell da SPA dependem dele). O
+``_wants_json`` divergente de ``routes/calendars/events.py:24`` permanece como
+está; ``wants_json`` aqui é a versão única que unifica as heurísticas:
 
     - Accept indica JSON (e não HTML); ou
     - cabeçalho ``X-Requested-With: XMLHttpRequest``; ou
@@ -87,8 +87,9 @@ def api_admin_required(view: F) -> F:
     """Exige usuário administrador, respondendo 401/403 JSON caso contrário.
 
     Devolve 401 ``unauthenticated`` quando não há sessão e 403 ``forbidden``
-    quando o usuário autenticado não é admin. Não altera
-    ``routes.decorators.admin_required`` (usado pelo Jinja).
+    quando o usuário autenticado não é admin. É o único guard de admin: o
+    ``routes.decorators.admin_required`` das telas Jinja foi removido junto com
+    elas.
 
     Args:
         view: A view function a proteger.

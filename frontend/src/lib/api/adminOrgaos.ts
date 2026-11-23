@@ -12,7 +12,7 @@
  * anti-enumeração da S5 vale só para recurso de projeto (TR-1).
  */
 
-import { get } from './client';
+import { get, redirectToLogin } from './client';
 import { createSwrCache } from './swrCache';
 import type { OrgaoTreeData, SiorgStatusData, SiorgSyncResult } from '$lib/types/adminOrgaos';
 
@@ -46,7 +46,7 @@ export class SiorgApiError extends Error {
 	}
 }
 
-/** Token CSRF: meta injetada pelo Jinja ou re-busca em /api/csrf-token (dev). */
+/** Token CSRF: meta do shell (routes/spa.py) ou re-busca em /api/csrf-token (dev). */
 async function siorgCsrfToken(): Promise<string | null> {
 	const meta = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]');
 	const content = meta?.content?.trim() ?? '';
@@ -82,7 +82,7 @@ async function siorgRequest<T>(
 	}
 	const res = await fetch(path, { method, credentials: 'include', headers, signal });
 	if (res.status === 401) {
-		window.location.assign('/login');
+		redirectToLogin();
 		throw new SiorgApiError('Sessão expirada.', 401);
 	}
 	const body = unwrapSiorgBody(await res.json().catch(() => null));

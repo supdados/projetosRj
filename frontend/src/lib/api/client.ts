@@ -4,20 +4,22 @@
  * Responsabilidades:
  *   - `credentials: 'include'` para enviar o cookie de sessao (SameSite=Lax).
  *   - Injeta `X-CSRFToken` em todo metodo nao-GET. Fonte primaria: a
- *     `<meta name="csrf-token">` injetada pelo Jinja (routes/spa.py). Em falha
- *     de CSRF, re-busca `GET /api/csrf-token` UMA vez e repete a requisicao.
+ *     `<meta name="csrf-token">` do shell do build, preenchida por
+ *     `routes/spa.py::_render_spa` a cada request. Em falha de CSRF, re-busca
+ *     `GET /api/csrf-token` UMA vez e repete a requisicao.
  *   - Desempacota o envelope `{ok, data}`; em `{ok:false}` lanca
  *     `ApiClientError`.
- *   - Em 401 (`unauthenticated`), navega top-level para `/login` (NAO fetch),
- *     porque o fluxo Gov.br e uma navegacao de primeiro nivel entre origens
- *     (redirect ao IdP e volta no callback), impossivel por fetch.
+ *   - Em 401 (`unauthenticated`), navega top-level para `/login?next=<tela atual>`
+ *     (NAO fetch), porque o fluxo Gov.br e uma navegacao de primeiro nivel entre
+ *     origens (redirect ao IdP e volta no callback), impossivel por fetch.
  *   - 403/404 NAO sao tratados aqui: sobem como `ApiClientError` para a tela
  *     decidir a mensagem (contrato S5, ver `ApiClientError` abaixo).
  *
- * NAO usa o monkeypatch de fetch do base.html (so existe no Jinja legado).
+ * Nao depende de monkeypatch global de fetch: o token sai daqui, explicito.
  */
 
 import type { ApiResult, PageMeta } from '$lib/types/api';
+import { buildLoginRedirectPath } from '$lib/utils/loginParams';
 
 /**
  * Erro estruturado lancado quando o backend devolve `{ok:false}`.
@@ -39,16 +41,13 @@ export class ApiClientError extends Error {
 	}
 }
 
-/** Caminho de login do Flask (rota imutavel). Navegacao top-level. */
-const LOGIN_PATH = '/login';
-
 /** Prefixo da API no backend Flask (mesma origem, fora do base da SPA). */
 const API_PREFIX = '';
 
 /** Token CSRF em memoria; semeado da <meta> e atualizado em re-busca. */
 let csrfToken: string | null = null;
 
-/** Le o token CSRF da `<meta name="csrf-token">` (injetada pelo Jinja). */
+/** Le o token CSRF da `<meta name="csrf-token">` (preenchida por routes/spa.py). */
 function readCsrfMeta(): string | null {
 	if (typeof document === 'undefined') return null;
 	const meta = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]');
@@ -58,8 +57,15 @@ function readCsrfMeta(): string | null {
 	return content;
 }
 
-/** Token CSRF atual (memoria -> meta). */
-function currentCsrfToken(): string | null {
+/**
+ * Token CSRF atual (memoria -> meta), ou `null` fora do shell servido pelo
+ * Flask (vite dev). Exportado para o formulario nativo do login, que manda o
+ * token no campo `csrf_token` em vez do header.
+ *
+ * Exemplo:
+ *   <input type="hidden" name="csrf_token" value={currentCsrfToken() ?? ''} />
+ */
+export function currentCsrfToken(): string | null {
 	if (csrfToken) return csrfToken;
 	csrfToken = readCsrfMeta();
 	return csrfToken;
@@ -85,10 +91,16 @@ async function refreshCsrfToken(): Promise<string | null> {
 	return null;
 }
 
-/** Redireciona para /login via navegacao top-level (nunca fetch). */
+/**
+ * Redireciona para /login via navegacao top-level (nunca fetch), levando a tela
+ * atual como `next` para o usuario voltar a ela depois de entrar.
+ *
+ * Exemplo (em /projetos/5): navega para `/login?next=%2Fprojetos%2F5`.
+ */
 export function redirectToLogin(): void {
 	if (typeof window !== 'undefined') {
-		window.location.assign(LOGIN_PATH);
+		const { pathname, search } = window.location;
+		window.location.assign(buildLoginRedirectPath(pathname, search));
 	}
 }
 

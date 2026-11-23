@@ -5,10 +5,15 @@ erro 500 do Flask; o cliente SPA (``client.ts``), que sempre faz ``response.json
 quebrava com ``Unrecognized token '<'`` ao tentar desempacotar HTML como JSON.
 
 SOLUÇÃO: handlers globais (``@main_bp.app_errorhandler``) para ``Exception`` (500),
-``NotFound`` (404) e ``MethodNotAllowed`` (405) que respondem o envelope
-``fail(...)`` SOMENTE quando ``request.path`` começa com ``"/api/"``. Para qualquer
-outro path (telas Jinja vivas), o handler re-ergue/retorna o erro original para
-que o Flask renderize a página de erro HTML padrão — preservando as telas Jinja.
+``NotFound`` (404), ``MethodNotAllowed`` (405), ``CSRFError`` (400) e
+``TooManyRequests`` (429) que respondem o envelope ``fail(...)`` SOMENTE quando
+``request.path`` começa com ``"/api/"``. Para os demais paths (shell da SPA,
+redirects KEEP-ENDPOINT), o handler re-ergue/retorna o erro original para que o
+Flask renderize a página de erro HTML padrão.
+
+EXCEÇÃO DO LOGIN: o formulário nativo de ``POST /login`` (e os 429 das rotas
+Gov.br) não vê HTML cru do Werkzeug — CSRF expirado e rate limit voltam à tela
+de login com flash (PRG, ver ``routes/login_form_feedback.py``).
 
 CUIDADOS:
     - NÃO engole os ``fail(...)`` já estruturados: ``fail`` retorna uma tupla
@@ -25,13 +30,30 @@ Registrado via ``from . import errors`` em ``routes/api/__init__.py``.
 
 from __future__ import annotations
 
-from flask import Response, request
+from flask import Response, flash, redirect, request, url_for
 from flask_wtf.csrf import CSRFError
-from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
+from werkzeug.exceptions import (
+    HTTPException,
+    MethodNotAllowed,
+    NotFound,
+    TooManyRequests,
+)
+from werkzeug.wrappers import Response as BaseResponse
 from models import db
 
 from ..blueprint import main_bp
+from ..login_form_feedback import (
+    LOGIN_CSRF_EXPIRED_MESSAGE,
+    LOGIN_RATE_LIMIT_MESSAGE,
+    is_login_form_post,
+    login_form_guard_response,
+)
 from .envelope import fail, fail_internal, fail_not_found
+
+# Rotas Gov.br com rate limit próprio: o 429 delas volta ao /login limpo (sem
+# query), como todo erro do fluxo Gov.br.
+_GOVBR_LOGIN_ENDPOINTS = frozenset({"main.login_govbr", "main.login_govbr_callback"})
+_API_RATE_LIMIT_MESSAGE = "Muitas requisições. Aguarde um instante e tente novamente."
 
 
 def _is_api_request() -> bool:
@@ -53,7 +75,7 @@ def api_not_found(error: NotFound) -> Response | tuple[Response, int] | NotFound
     """Converte 404 sob ``/api/*`` no envelope ``fail`` (``not_found``).
 
     Fora de ``/api/*`` re-ergue o ``NotFound`` original para que o Flask renderize
-    a página 404 HTML legada das telas Jinja.
+    a página 404 HTML padrão.
 
     Args:
         error: O ``NotFound`` (404) levantado pelo Werkzeug/roteador.
@@ -93,23 +115,68 @@ def api_method_not_allowed(
 
 
 @main_bp.app_errorhandler(CSRFError)
-def api_csrf_error(error: CSRFError) -> Response | tuple[Response, int] | CSRFError:
+def api_csrf_error(
+    error: CSRFError,
+) -> BaseResponse | tuple[Response, int] | CSRFError:
     """Converte falha de CSRF sob ``/api/*`` no envelope ``fail`` (``code="csrf"``).
 
     O código dedicado permite ao ``client.ts`` distinguir CSRF expirado (re-busca
     o token e repete UMA vez) de erro de validação de domínio (``validation``,
-    que não deve ser repetido — repetir queimava o rate limit em dobro). Fora de
-    ``/api/*`` re-ergue o erro original (400 HTML das telas Jinja de auth).
+    que não deve ser repetido — repetir queimava o rate limit em dobro).
+
+    No ``POST /login`` (token vencido após 1 h com a tela aberta, ou ausente) o
+    usuário volta ao formulário com aviso em vez do 400 HTML do Werkzeug. É um
+    redirect e não a shell: o CSRF estoura antes de ``assign_csp_nonce``, então
+    ``g.csp_nonce`` ainda não existe. Quem já tem sessão (token velho de outra
+    aba) vai ao dashboard sem aviso. Nos demais paths devolve o erro original.
 
     Args:
         error: O ``CSRFError`` (400) levantado pelo Flask-WTF.
 
     Returns:
-        ``fail(..., 400, "csrf")`` para paths ``/api/*``; senão o ``error`` original.
+        ``303 → /login?local=1`` no formulário de login (``302 → /dashboard``
+        se já logado); ``fail(..., 400, "csrf")`` para paths ``/api/*``; senão
+        o ``error`` original.
+
+    Exemplo:
+        >>> # POST /login sem csrf_token -> 303 /login?local=1 + flash warning
     """
+    if is_login_form_post():
+        return login_form_guard_response(LOGIN_CSRF_EXPIRED_MESSAGE, "warning")
     if not _is_api_request():
         return error
     return fail("Token CSRF ausente ou expirado.", status=400, code="csrf")
+
+
+@main_bp.app_errorhandler(TooManyRequests)
+def rate_limit_exceeded(
+    error: TooManyRequests,
+) -> BaseResponse | tuple[Response, int] | TooManyRequests:
+    """Traduz o 429 do Flask-Limiter (``RateLimitExceeded``) por superfície.
+
+    Sem este handler o 429 saía como HTML do Werkzeug em inglês: o formulário de
+    login perdia a tela e o ``client.ts`` quebrava ao fazer ``JSON.parse`` de
+    HTML em ``/api/*``.
+
+    Args:
+        error: O ``TooManyRequests`` levantado pelo limiter.
+
+    Returns:
+        ``303 → /login?local=1`` no ``POST /login`` (``302 → /dashboard`` se já
+        logado); flash + ``302 → /login`` nas rotas Gov.br; ``fail(..., 429,
+        "rate_limited")`` em ``/api/*``; senão o ``error`` original.
+
+    Exemplo:
+        >>> # 6ª tentativa em 1 min na mesma conta -> 303 /login?local=1 + flash
+    """
+    if is_login_form_post():
+        return login_form_guard_response(LOGIN_RATE_LIMIT_MESSAGE, "warning")
+    if request.endpoint in _GOVBR_LOGIN_ENDPOINTS:
+        flash(LOGIN_RATE_LIMIT_MESSAGE, "warning")
+        return redirect(url_for("main.login_page"))
+    if _is_api_request():
+        return fail(_API_RATE_LIMIT_MESSAGE, status=429, code="rate_limited")
+    return error
 
 
 @main_bp.app_errorhandler(Exception)
@@ -136,8 +203,8 @@ def api_internal_error(
         Exception: re-ergue a exceção original para paths fora de ``/api/*``.
     """
     # HTTPExceptions têm status/semântica próprios (ex.: CSRFError 400, abort(403))
-    # e tratamento padrão do Flask — NÃO devem virar 500 aqui (isso quebrava o
-    # CSRF 400 das rotas Jinja legadas). Deixa o Flask renderizar a resposta normal.
+    # e tratamento padrão do Flask — NÃO devem virar 500 aqui (isso já quebrou o
+    # CSRF 400 fora de /api). Deixa o Flask renderizar a resposta normal.
     if isinstance(error, HTTPException):
         return error
     if not _is_api_request():

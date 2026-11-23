@@ -10,11 +10,19 @@
 		<link rel="icon" type="image/svg+xml" href="/static/img/brand/favicon.svg?v=20260801c" />
 		<link rel="icon" type="image/png" sizes="32x32" href="/static/img/brand/favicon-32.png?v=20260801c" />
 		<link rel="icon" type="image/png" sizes="16x16" href="/static/img/brand/favicon-16.png?v=20260801c" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/static/img/brand/logo-blue.png?v=20260304h" />
+		<!-- Só a Chivo normal: é a do texto da primeira tela (login incluído). O href
+		     tem de ser IDÊNTICO ao do @font-face em app.css, senão o navegador baixa
+		     a fonte duas vezes. Itálico e mono chegam sob demanda. -->
+		<link rel="preload" href="/static/fonts/Chivo-Variable.woff2" as="font" type="font/woff2" crossorigin />
 
-		<!-- Placeholders %...% substituidos por routes/spa.py ao servir o bundle;
-		     em dev (vite) permanecem literais e o client.ts/ChatbotWidget os ignoram. -->
+		<!-- Placeholders %...% trocados por routes/spa.py (_render_spa) a cada request
+		     que serve este shell; em dev (vite) ficam literais e quem os lê
+		     (client.ts, ChatbotWidget, serverFlashes.ts) trata o literal como ausente.
+		     server-flashes: flashes da sessão Flask drenados no servidor (JSON). -->
 		<meta name="csrf-token" content="%CSRF_TOKEN%" />
 		<meta name="chatbot-base-url" content="%CHATBOT_BASE_URL%" />
+		<meta name="server-flashes" content="%SERVER_FLASHES%" />
 		<!-- Valor inicial pre-hidratacao, sincronizado com --ds-color-surface-topnav (tema claro). -->
 		<meta name="theme-color" content="#004973" id="appThemeColorMeta" />
 		<!-- Anti-flash de tema: roda ANTES do primeiro paint (sincrono, no head). -->

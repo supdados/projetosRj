@@ -25,6 +25,54 @@ from routes.calendars.helpers import (
     _refresh_connection_identity,
 )
 
+# O ``?error=`` do callback vem da URL (qualquer um monta o link): o flash usa
+# texto FIXO por código OAuth, nunca o valor cru. Desde que o shell da SPA
+# exibe os flashes como toast, refletir o parâmetro seria spoofing de conteúdo
+# na interface oficial ("Sua conta será bloqueada, ligue para...").
+_GOOGLE_OAUTH_ERROR_MESSAGES = {
+    "access_denied": (
+        "Autorização Google cancelada: o acesso à agenda não foi concedido."
+    ),
+    "admin_policy_enforced": (
+        "Autorização Google bloqueada pela política do administrador da conta Google."
+    ),
+}
+_GOOGLE_OAUTH_GENERIC_ERROR = (
+    "Autorização Google não concluída. Tente conectar o calendário novamente."
+)
+_GOOGLE_OAUTH_ERROR_LOG_LIMIT = 100
+_CALENDAR_COMMIT_FAILED_MESSAGE = (
+    "Falha ao salvar a conexão com o Google Calendar. Tente novamente."
+)
+
+
+def _google_oauth_error_message(error_code: str) -> str:
+    """Mensagem fixa para o ``error`` devolvido pelo Google no callback OAuth.
+
+    Exemplo:
+        >>> _google_oauth_error_message("access_denied")
+        'Autorização Google cancelada: o acesso à agenda não foi concedido.'
+        >>> _google_oauth_error_message("Ligue para 0800")  # desconhecido
+        'Autorização Google não concluída. Tente conectar o calendário novamente.'
+    """
+    return _GOOGLE_OAUTH_ERROR_MESSAGES.get(error_code, _GOOGLE_OAUTH_GENERIC_ERROR)
+
+
+def _describe_commit_failure(exc: Exception) -> str:
+    """Resumo da falha de commit para o log, SEM os parâmetros do SQL.
+
+    O ``str()`` de um erro do SQLAlchemy traz ``[parameters: ...]`` com o
+    access/refresh token do Google; o ``orig`` (erro do driver) não traz.
+
+    Exemplo:
+        >>> _describe_commit_failure(RuntimeError("x"))
+        'RuntimeError'
+    """
+    origem = getattr(exc, "orig", None)
+    if origem is None:
+        return type(exc).__name__
+    return f"{type(exc).__name__}: {origem}"
+
 
 @main_bp.route("/calendar/oauth/start", methods=["GET"])
 @login_required
@@ -70,12 +118,19 @@ def google_calendar_oauth_callback():
     auth_error = request.args.get("error")
     code = request.args.get("code")
 
-    if auth_error:
-        flash(f"Autorização Google não concluída: {auth_error}.", "danger")
-        return redirect(url_for("main.calendars_hub"))
-
+    # State ANTES do error: o Google devolve o state também na resposta de erro
+    # (RFC 6749 §4.1.2.1); um link forjado sem state não chega a falar de erro.
     if not expected_state or returned_state != expected_state:
         flash("Resposta OAuth do Google inválida (state divergente).", "danger")
+        return redirect(url_for("main.calendars_hub"))
+
+    if auth_error:
+        current_app.logger.warning(
+            "google_calendar_oauth_error user_id=%s error=%r",
+            g.user.id,
+            auth_error[:_GOOGLE_OAUTH_ERROR_LOG_LIMIT],
+        )
+        flash(_google_oauth_error_message(auth_error), "danger")
         return redirect(url_for("main.calendars_hub"))
 
     if not code:
@@ -148,7 +203,13 @@ def google_calendar_oauth_callback():
         db.session.commit()
     except Exception as exc:
         db.session.rollback()
-        flash(f"Falha ao salvar credenciais de calendário: {exc}", "danger")
+        # Nada do erro vai ao flash: o texto do SQLAlchemy carrega os tokens.
+        current_app.logger.error(
+            "google_calendar_oauth_commit_failed user_id=%s error=%s",
+            g.user.id,
+            _describe_commit_failure(exc),
+        )
+        flash(_CALENDAR_COMMIT_FAILED_MESSAGE, "danger")
         return redirect(url_for("main.calendars_hub"))
 
     if sync_issue or watch_issue or identity_issue:

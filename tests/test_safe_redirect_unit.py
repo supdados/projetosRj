@@ -38,6 +38,12 @@ def test_accepts_same_host_targets(raw, expected):
         "javascript:alert(1)",  # scheme não-http
         "ftp://projetos.rj.gov.br/x",
         "data:text/html,<script>1</script>",
+        # Absoluto do PRÓPRIO host com path '//...': o path solto viraria
+        # 'Location: //evil.com' (protocol-relative = outro host).
+        f"https://{HOST}//evil.com",
+        f"https://{HOST}/\\evil.com",
+        f"http://{HOST}///evil.com",
+        f"http://{HOST}//evil.com/x?y=1",
     ],
 )
 def test_rejects_open_redirect_vectors(raw):

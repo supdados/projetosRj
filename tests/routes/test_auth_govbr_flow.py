@@ -192,6 +192,9 @@ def test_login_govbr_callback_success_with_user_mapped_by_cpf(
         assert session["user_id"] == seed_data["user_id"]
         assert session["auth_provider"] == "govbr"
         assert session["govbr_id_token"] == "id-token"
+        # Regressão: o flash "Login gov.br bem-sucedido" saiu — o shell da SPA
+        # mostra os flashes como toast, e seria um a cada login.
+        assert "_flashes" not in session
 
     with app.app_context():
         user = db.session.get(User, seed_data["user_id"])

@@ -6,7 +6,8 @@ etapas, tarefas e eventos por termo — reaproveitando
 ``build_global_search_results`` (mesma fonte de verdade). A diferença é apenas o
 contorno: aqui usamos ``api_login_required`` (401 JSON) e o envelope
 ``{ok, data}``, enquanto o legado usa ``@login_required`` (302) e devolve o
-payload cru (consumido por ``static/js/.../global-search.js``).
+payload cru. O consumidor do legado (o JS da busca do shell Jinja, em
+``static/js/...``) foi removido junto com o shell; hoje ninguém o chama.
 
 Dois modos coexistem:
 

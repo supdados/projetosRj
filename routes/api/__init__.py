@@ -18,10 +18,12 @@ Conteúdo:
 seus submódulos devem ser importados aqui para que as rotas se registrem em
 ``main_bp``.
 
-O index da SPA é servido por ``routes/spa.py`` (catch-all ``/spa``), importado em
+O index da SPA é servido por ``routes/spa.py`` (catch-all ``/<path>`` e views
+KEEP-ENDPOINT como ``/login`` e ``/dashboard``), importado em
 ``routes/__init__.py`` (``from . import spa``) para registrar a rota no
-``main_bp``; ele NÃO mora neste pacote ``api`` por servir HTML (Jinja +
-``csp_nonce``), não JSON.
+``main_bp``; ele NÃO mora neste pacote ``api`` por servir HTML — o shell vem do
+build (``static/spa/index.html``) com os placeholders trocados em runtime —, não
+JSON.
 """
 
 # Reexports de conveniência para os consumidores da API.
@@ -55,6 +57,7 @@ from .serializers import (  # noqa: F401
 # Importa submódulos com rotas para registrá-las no main_bp.
 from . import legacy  # noqa: F401,E402
 from . import session  # noqa: F401,E402
+from . import login_context  # noqa: F401,E402
 from . import account  # noqa: F401,E402
 from . import dashboard  # noqa: F401,E402
 from . import projects  # noqa: F401,E402

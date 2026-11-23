@@ -74,8 +74,9 @@ def _serialize_pending_context(context: dict[str, Any]) -> dict[str, Any]:
         # relógio/fuso do navegador (perto da meia-noite UTC eles divergem).
         "data_referencia": context["data_referencia"].isoformat(),
         # Rótulo legível do período selecionado, derivado da MESMA fonte de
-        # verdade do Jinja (``period_label_map``). O front consome este campo em
-        # vez de recalcular o rótulo (débito técnico #4 — evita drift).
+        # verdade que a tela Jinja usava (``period_label_map``). O front consome
+        # este campo em vez de recalcular o rótulo (débito técnico #4 — evita
+        # drift).
         "periodo_label": period_label_map.get(
             context["filtro_periodo"], context["filtro_periodo"]
         ),
@@ -121,8 +122,8 @@ def _serialize_pending_context(context: dict[str, Any]) -> dict[str, Any]:
 def api_projetos_pendentes() -> Response | tuple[Response, int]:
     """Retorna os dados de "Projetos Pendentes" no envelope canônico para a SPA.
 
-    Reaproveita ``build_projetos_pendentes_context`` (a mesma fonte usada pela
-    rota Jinja) e respeita o escopo de órgão server-side. O filtro ``?orgao=`` é
+    Reaproveita ``build_projetos_pendentes_context`` (a fonte da extinta rota
+    Jinja) e respeita o escopo de órgão server-side. O filtro ``?orgao=`` é
     sanitizado para o usuário corrente; um valor inválido (fora do escopo)
     resulta em 422 JSON em vez do redirect 302 do fluxo Jinja. Os parâmetros
     ``?periodo=``, ``?responsavel=`` e ``?page=`` espelham os da tela Jinja.
@@ -230,8 +231,8 @@ def _serialize_projects_list_context(context: dict[str, Any]) -> dict[str, Any]:
 def api_projetos() -> Response | tuple[Response, int]:
     """Retorna a Lista de Projetos no envelope canônico para a SPA.
 
-    Reaproveita ``build_projects_list_context`` (a mesma fonte usada pela rota
-    Jinja ``/projects``) e respeita o escopo de órgão server-side. O filtro
+    Reaproveita ``build_projects_list_context`` (a fonte da extinta rota Jinja
+    ``/projects``) e respeita o escopo de órgão server-side. O filtro
     ``?orgao=`` é sanitizado para o usuário corrente; um valor inválido (fora do
     escopo) resulta em 422 JSON (``validation``) em vez do redirect 302 do fluxo
     Jinja. Os parâmetros ``?status=`` (default "Vigente"), ``?prioridade=``,

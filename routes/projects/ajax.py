@@ -36,7 +36,8 @@ class ProjectInlineError(Exception):
     (400 para entrada inválida, 403 quando o usuário não alcança rank ``editor``
     no projeto ou no órgão alvo). Permite que ``apply_project_inline_changes``
     sinalize falhas de validação e permissão sem acoplar-se ao formato de
-    resposta (Jinja jsonify vs. envelope canônico da API SPA).
+    resposta (nasceu para servir ao jsonify Jinja e ao envelope canônico da
+    API SPA).
     """
 
     def __init__(self, message: str, status: int = 400) -> None:
@@ -152,9 +153,9 @@ def apply_project_inline_changes(project_to_edit, data):
 
     Fonte de verdade ÚNICA da edição inline: validações, normalização (ABEP,
     objetivos/indicadores) e a montagem da descrição legível das mudanças. NÃO
-    faz ``commit`` nem registra histórico — isso fica a cargo do chamador, para
-    que tanto a rota Jinja (``update_project_inline``) quanto o endpoint JSON da
-    SPA (``/api/projetos/<id>/inline``) compartilhem exatamente a mesma lógica.
+    faz ``commit`` nem registra histórico — isso fica a cargo do chamador (hoje,
+    o endpoint JSON da SPA ``/api/projetos/<id>/inline``; a rota Jinja
+    ``update_project_inline``, que dividia a lógica, foi cortada).
 
     Args:
         project_to_edit: Instância de ``Project`` a ser mutada.

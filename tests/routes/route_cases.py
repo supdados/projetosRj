@@ -31,6 +31,18 @@ ROUTE_CASES = [
         "requires_login": False,
         "requires_admin": False,
     },
+    # Público de propósito: a tela /login (SPA, anônima) lê daqui o flag do
+    # Gov.br e as estatísticas que a tela antiga já exibia sem login.
+    {
+        "id": "api_login_contexto_get",
+        "method": "GET",
+        "rule": "/api/login/contexto",
+        "path": "/api/login/contexto",
+        "role": "anon",
+        "expected_status": 200,
+        "requires_login": False,
+        "requires_admin": False,
+    },
     {
         "id": "login_govbr_get",
         "method": "GET",
@@ -944,11 +956,12 @@ ROUTE_CASES = [
         "requires_login": True,
         "requires_admin": False,
     },
-    # SPA shell (servido via Jinja + csp_nonce; routes/spa.py).
-    # Nao exige login: o guard de auth e client-side (carrega /api/me no boot).
+    # SPA shell (static/spa/index.html do build, placeholders trocados em
+    # runtime por routes/spa.py). Nao exige login: o guard de auth e
+    # client-side (carrega /api/me no boot).
     # SPA nos PATHS NATIVOS (item #1): catch-all dinamico que serve o index
-    # (Jinja + csp_nonce) nos paths das telas migradas sem rota Jinja propria
-    # (ex.: /projetos, /admin/usuarios). Paths nao migrados -> 404.
+    # nos paths das telas migradas sem rota Flask propria (ex.: /projetos,
+    # /admin/usuarios). Paths nao migrados -> 404.
     {
         "id": "spa_native_path_get",
         "method": "GET",

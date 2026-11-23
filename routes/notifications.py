@@ -252,6 +252,17 @@ def api_notificacoes_marcar_lidas() -> Response | tuple[Response, int]:
 @main_bp.route("/api/notificacoes/dropdown", methods=["POST"])
 @login_required
 def notifications_dropdown_api():
+    """Devolve as 20 notificações visíveis mais recentes e zera as não lidas.
+
+    Todas as visíveis não lidas viram lidas, não só as 20 devolvidas.
+
+    Legado sem consumidor: quem chamava era o JS do dropdown do shell Jinja
+    (``static/js/...``), removido junto com o shell. A SPA usa
+    ``/api/notificacoes*``. A rota continua viva até ser cortada junto com o
+    caso dela na matriz de rotas.
+
+    Exemplo: ``POST /api/notificacoes/dropdown`` → JSON cru do dropdown.
+    """
     base_query = UserNotification.query.filter(
         UserNotification.recipient_user_id == g.user.id
     )

@@ -1,5 +1,4 @@
 from .blueprint import main_bp
-from .shared import inject_current_year
 
 # Importa módulos para registrar rotas no blueprint compartilhado.
 from . import admin_templates  # noqa: F401,E402
@@ -16,4 +15,4 @@ from . import search  # noqa: F401,E402
 from . import spa  # noqa: F401,E402
 from . import tasks  # noqa: F401,E402
 
-__all__ = ["main_bp", "inject_current_year"]
+__all__ = ["main_bp"]

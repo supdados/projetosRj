@@ -10,6 +10,12 @@ export const PROJETOS_ABA_D = 'M2.4 4.6H9.2L11.6 7.3H2.4Z';
 export const PROJETOS_FOLHA_D = 'M10.4 5.4H18.6V9.2H10.4Z';
 export const PROJETOS_PASTA_D = 'M2.4 7.3H18.9L21.6 10V19.4H2.4Z';
 
+// Sub-paths compartilhados por 'olho' e 'olho-riscado' (o par precisa casar no toggle).
+const OLHO_AMENDOA_D =
+	'M1.8 12C4.2 7.4 7.9 5.2 12 5.2C16.1 5.2 19.8 7.4 22.2 12C19.8 16.6 16.1 18.8 12 18.8C7.9 18.8 4.2 16.6 1.8 12Z';
+const OLHO_ANEL_D = 'M12 7.4A4.6 4.6 0 1 0 12 16.6A4.6 4.6 0 1 0 12 7.4Z';
+const OLHO_IRIS_D = 'M12 9A3 3 0 1 1 12 15A3 3 0 1 1 12 9Z';
+
 export type AppIconId =
 	| 'criacao'
 	| 'edicao'
@@ -28,7 +34,12 @@ export type AppIconId =
 	| 'tarefas'
 	| 'calendario'
 	| 'busca'
-	| 'kebab';
+	| 'kebab'
+	| 'usuario'
+	| 'cadeado'
+	| 'chave'
+	| 'olho'
+	| 'olho-riscado';
 
 export const APP_ICONS: Record<AppIconId, AppIconPath[]> = {
 	criacao: [{ d: 'M10 3.4H14V10H19.2L20.6 11.4V14H14V20.6H10V14H3.4V10H10Z' }],
@@ -120,5 +131,37 @@ export const APP_ICONS: Record<AppIconId, AppIconPath[]> = {
 		{ d: 'M13.8 5A1.8 1.8 0 1 1 10.2 5A1.8 1.8 0 1 1 13.8 5Z', opacity: '.48' },
 		{ d: 'M13.8 12A1.8 1.8 0 1 1 10.2 12A1.8 1.8 0 1 1 13.8 12Z' },
 		{ d: 'M13.8 19A1.8 1.8 0 1 1 10.2 19A1.8 1.8 0 1 1 13.8 19Z', opacity: '.48' }
+	],
+	// Tela de login (campos e toggles); substituem fa-user/fa-lock/fa-key/fa-eye(-slash).
+	// Pessoa: corpo a .48, cabeça sólida.
+	usuario: [
+		{ d: 'M3.8 20.6A8.2 8.2 0 0 1 20.2 20.6Z', opacity: '.48' },
+		{ d: 'M12 3.4A4 4 0 1 1 12 11.4A4 4 0 1 1 12 3.4Z' }
+	],
+	// Cadeado: alça a .48, corpo sólido com a fenda da chave vazada.
+	cadeado: [
+		{
+			d: 'M7.4 10.4V7.6A4.6 4.6 0 0 1 16.6 7.6V10.4H14.6V7.6A2.6 2.6 0 0 0 9.4 7.6V10.4Z',
+			opacity: '.48'
+		},
+		{ d: 'M4.6 10.4H17.6L19.4 12.2V21.2H4.6ZM10.9 14.2H13.1V18H10.9Z', fillRule: 'evenodd' }
+	],
+	// Chave: haste com dentes a .48 (desenhada antes, a argola cobre a junção), argola sólida.
+	chave: [
+		{ d: 'M11.6 10.7H20.1L21.6 12.2V13.3H20.2V17H18.4V13.3H17V16H15.2V13.3H11.6Z', opacity: '.48' },
+		{
+			d: 'M7.6 7.4A4.6 4.6 0 1 1 7.6 16.6A4.6 4.6 0 1 1 7.6 7.4ZM7.6 10.1A1.9 1.9 0 1 0 7.6 13.9A1.9 1.9 0 1 0 7.6 10.1Z',
+			fillRule: 'evenodd'
+		}
+	],
+	// Olho: amêndoa a .48 com um anel vazado em volta da íris sólida.
+	olho: [
+		{ d: `${OLHO_AMENDOA_D}${OLHO_ANEL_D}`, opacity: '.48', fillRule: 'evenodd' },
+		{ d: OLHO_IRIS_D }
+	],
+	// Olho riscado: o mesmo olho inteiro a .48 (íris inclusa) sob o risco sólido.
+	'olho-riscado': [
+		{ d: `${OLHO_AMENDOA_D}${OLHO_ANEL_D}${OLHO_IRIS_D}`, opacity: '.48', fillRule: 'evenodd' },
+		{ d: 'M4.1 2.7L21.3 19.9L19.9 21.3L2.7 4.1Z' }
 	]
 };

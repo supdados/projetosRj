@@ -2,9 +2,10 @@
  * Testes do `getQuiet` (GET de fundo do polling do sino): desempacota o
  * envelope como o `get`, mas sessão expirada NÃO navega para /login — sobe
  * como `unauthenticated` para o polling parar sem derrubar o rascunho aberto.
+ * E do `get` no 401: navega para /login levando a tela atual como `next`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, getQuiet } from './client';
+import { ApiClientError, get, getQuiet } from './client';
 
 /** Resposta mínima de `fetch` com status e corpo JSON. */
 class RespostaFalsa {
@@ -60,5 +61,27 @@ describe('getQuiet', () => {
 		const erro = (await getQuiet('/x').catch((e: unknown) => e)) as ApiClientError;
 		expect(erro.code).toBe('internal');
 		expect(erro.status).toBe(500);
+	});
+});
+
+describe('get no 401', () => {
+	const SESSAO_EXPIRADA = new RespostaFalsa(401, {
+		ok: false,
+		error: { code: 'unauthenticated', message: 'Sessão expirada.' }
+	});
+
+	it('navega para /login com a tela atual (pathname + query) como next', async () => {
+		vi.stubGlobal('window', { location: { assign, pathname: '/projetos/5', search: '?aba=etapas' } });
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(SESSAO_EXPIRADA));
+		const erro = await get('/api/projetos/5').catch((e: unknown) => e);
+		expect((erro as ApiClientError).code).toBe('unauthenticated');
+		expect(assign).toHaveBeenCalledWith('/login?next=%2Fprojetos%2F5%3Faba%3Detapas');
+	});
+
+	it('já na tela de login, navega para /login sem next', async () => {
+		vi.stubGlobal('window', { location: { assign, pathname: '/login', search: '?local=1' } });
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(SESSAO_EXPIRADA));
+		await get('/api/me').catch(() => undefined);
+		expect(assign).toHaveBeenCalledWith('/login');
 	});
 });

@@ -44,13 +44,14 @@ ALLOWLIST: frozenset[str] = frozenset(
 # restante é `_can_manage_task_restricted_actions`, intocado por decisão de
 # produto) => 18 usos em 12 arquivos; S4/F3-8 pagou 1 uso de `routes/dashboard.py`
 # (escopo de projeto centralizado em `project_visibility_criterion`) => 17 usos;
-# Pendentes (views_pending.py) passou a usar `apply_project_visibility` => 16 usos.
+# Pendentes (views_pending.py) passou a usar `apply_project_visibility` => 16 usos;
+# a faxina do Jinja (login na SPA) apagou o context processor de `app.py` e o
+# `admin_required` de `routes/decorators.py`, sem consumidor => 12 usos (soma
+# da BASELINE abaixo).
 # Baixar um número aqui só depois de trocar o uso por chamada ao serviço (S3/S4).
 BASELINE: dict[str, int] = {
-    "app.py": 1,
     "routes/api/calendars.py": 1,
     "routes/dashboard.py": 2,
-    "routes/decorators.py": 1,
     "routes/projects/views.py": 3,
     "routes/search.py": 1,
     "routes/tasks/creation.py": 1,

@@ -4,7 +4,9 @@ from services.calendar_core import to_local_datetime, to_utc_naive
 from time_utils import utc_now
 
 
-def test_login_renders_when_datetime_utc_alias_is_unavailable(client, monkeypatch):
+def test_login_renders_when_datetime_utc_alias_is_unavailable(
+    client, monkeypatch, fake_spa_shell
+):
     monkeypatch.delattr(datetime, "UTC", raising=False)
 
     response = client.get("/login")

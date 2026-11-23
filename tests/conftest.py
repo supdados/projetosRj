@@ -2,6 +2,7 @@ import datetime
 import os
 import time
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy.pool import NullPool
@@ -28,10 +29,30 @@ from models import (
     db,
 )
 from catalogs.objectives import sync_goal_catalog_to_db
+import routes.spa as spa_module
 from routes.orgao_tree import backfill_orgao_tipo_ids, ensure_default_orgao_tipos
 from routes.tasks.constants import _get_upload_folder
 
 TEST_PASSWORD = "senha123"
+
+# Shell mínimo com os MESMOS placeholders/metas de frontend/src/app.html. Os
+# testes que conferem o conteúdo do shell usam este arquivo e não o build real
+# do frontend, que pode estar ausente ou defasado em relação aos fontes.
+FAKE_SPA_SHELL_HTML = """<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<title>ProjetosRJ</title>
+<meta name="csrf-token" content="%CSRF_TOKEN%" />
+<meta name="chatbot-base-url" content="%CHATBOT_BASE_URL%" />
+<meta name="server-flashes" content="%SERVER_FLASHES%" />
+<script nonce="%CSP_NONCE%">window.__fakeSpaShell = true;</script>
+</head>
+<body data-sveltekit-preload-data="hover">
+<div style="display: contents"></div>
+</body>
+</html>
+"""
 
 
 @pytest.fixture(autouse=True)
@@ -150,6 +171,26 @@ def app(tmp_path):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def fake_spa_shell(tmp_path, monkeypatch) -> Path:
+    """Aponta ``_render_spa()`` para um ``index.html`` falso em ``tmp_path``.
+
+    Torna determinístico todo teste que inspeciona o shell (``/login``,
+    ``/dashboard``...), sem depender do ``npm run build``. Não é autouse: os
+    testes de build real seguem usando ``static/spa/``.
+
+    Exemplo:
+        >>> def test_x(client, fake_spa_shell):
+        ...     assert client.get("/login").status_code == 200
+    """
+    shell_dir = tmp_path / "fake_spa_shell"
+    shell_dir.mkdir()
+    index_path = shell_dir / "index.html"
+    index_path.write_text(FAKE_SPA_SHELL_HTML, encoding="utf-8")
+    monkeypatch.setattr(spa_module, "_BUNDLE_INDEX_PATH", str(index_path))
+    return index_path
 
 
 @pytest.fixture

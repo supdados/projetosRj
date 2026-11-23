@@ -5,9 +5,9 @@
  * (script-src 'self' 'nonce-{nonce}', app.py:55).
  *
  * O SvelteKit emite um <script> de bootstrap inline SEM nonce; sob a CSP estrita
- * ele seria bloqueado. routes/spa.py (ETAPA 2) serve este index via Jinja e
- * substitui %CSP_NONCE% pelo nonce real da request. Aqui apenas inserimos o
- * placeholder nas tags inline que ainda nao o tem.
+ * ele seria bloqueado. routes/spa.py (_render_spa) serve este index e troca
+ * %CSP_NONCE% pelo nonce real da request (substituicao de texto, sem Jinja).
+ * Aqui apenas inserimos o placeholder nas tags inline que ainda nao o tem.
  *
  * Idempotente: nao duplica nonce em tags que ja o possuem.
  */

@@ -25,9 +25,8 @@ from extensions import (
     limiter,
     migrate,
 )  # noqa: F401 — db re-exported for scripts
-from models import User, UserNotification
-from routes import inject_current_year, main_bp
-from services.govbr_oidc import is_govbr_oidc_enabled
+from models import User
+from routes import main_bp
 from services.integrations_status import log_integration_statuses
 from startup import verify_schema_version
 from time_utils import register_sqlite_adapters
@@ -131,37 +130,6 @@ def _register_request_hooks(app):
                 nonce, chatbot_origin
             )
         return response
-
-
-def _register_context_processors(app):
-    app.context_processor(inject_current_year)
-
-    @app.context_processor
-    def inject_csp_nonce():
-        return {"csp_nonce": getattr(g, "csp_nonce", "")}
-
-    @app.context_processor
-    def inject_user_info_to_templates():
-        from flask import session as flask_session
-
-        current_user_obj = g.user if hasattr(g, "user") else None
-        is_admin = bool(current_user_obj and current_user_obj.is_admin)
-        unread_notifications_count = 0
-        if current_user_obj:
-            unread_notifications_count = UserNotification.query.filter(
-                UserNotification.recipient_user_id == current_user_obj.id,
-                UserNotification.is_read.is_(False),
-            ).count()
-        return {
-            "current_user_obj": current_user_obj,
-            "is_admin_user": is_admin,
-            "unread_notifications_count": unread_notifications_count,
-            "govbr_login_enabled": is_govbr_oidc_enabled(app.config),
-            "chatbot_enabled": bool(app.config.get("CHATBOT_ENABLED")),
-            "chatbot_base_url": str(app.config.get("CHATBOT_BASE_URL", ""))
-            .strip()
-            .rstrip("/"),
-        }
 
 
 _FLASK_DB_SUBCOMMANDS = frozenset(
@@ -271,7 +239,6 @@ def create_app(test_config=None):
 
     app.register_blueprint(main_bp)
     _register_request_hooks(app)
-    _register_context_processors(app)
 
     # TESTING usa create_all sem alembic_version; SKIP_STARTUP_DB_INIT cobre
     # scripts de backfill que rodam contra banco em migração.

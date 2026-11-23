@@ -8,13 +8,13 @@ from flask import (
     flash,
     g,
     redirect,
-    render_template,
     request,
     session,
     url_for,
 )
+from werkzeug.wrappers import Response as BaseResponse
 
-from models import OrgaoUnidade, Project, Task, User, db
+from models import User, db
 from routes.safe_redirect import safe_internal_path
 from time_utils import utc_now
 from services.govbr_oidc import (
@@ -35,35 +35,19 @@ from extensions import limiter
 
 from .blueprint import main_bp
 from .decorators import login_required
+from .login_form_feedback import (
+    LOGIN_NEXT_FIELD,
+    LOGIN_PASSWORD_FIELD,
+    LOGIN_USERNAME_FIELD,
+    redirect_to_login_form,
+)
+from .spa import _render_spa
 
 LOCAL_LOGIN_MAX_ATTEMPTS = 5
 LOCAL_LOGIN_LOCKOUT_MINUTES = 15
-LOGIN_STATS_CACHE_KEY = "login_public_stats"
-
-
-def _query_login_stats():
-    count_vigente = Project.query.filter_by(status="Vigente").count()
-    count_finalizado = Project.query.filter_by(status="Finalizado").count()
-    total_tasks = Task.query.count()
-    count_areas = OrgaoUnidade.query.filter_by(ativo=True).count()
-    return count_vigente, count_finalizado, total_tasks, count_areas
-
-
-def _login_stats():
-    ttl_seconds = int(current_app.config.get("LOGIN_PUBLIC_STATS_CACHE_SECONDS", 300))
-    if ttl_seconds <= 0:
-        return _query_login_stats()
-
-    cache = current_app.extensions.setdefault(LOGIN_STATS_CACHE_KEY, {})
-    now = time.monotonic()
-    cached_stats = cache.get("stats")
-    if cached_stats is not None and cache.get("expires_at", 0) > now:
-        return cached_stats
-
-    stats = _query_login_stats()
-    cache["stats"] = stats
-    cache["expires_at"] = now + ttl_seconds
-    return stats
+# Mesma mensagem para senha errada, usuário inexistente e conta em lockout:
+# respostas idênticas impedem enumerar contas (anti-enumeração, CWE-204).
+_INVALID_CREDENTIALS_MESSAGE = "Credenciais inválidas. Tente novamente."
 
 
 def _user_is_locked_out(user):
@@ -148,7 +132,7 @@ def _find_user_by_cpf_for_govbr(cpf):
 
 def _login_redirect_target():
     next_page = _resolve_safe_next_url(
-        request.form.get("next") or request.args.get("next")
+        request.form.get(LOGIN_NEXT_FIELD) or request.args.get(LOGIN_NEXT_FIELD)
     )
     return next_page or url_for("main.dashboard")
 
@@ -226,73 +210,73 @@ def _login_rate_key():
     """Chave de rate-limit por (IP + username): throttla brute-force contra UMA
     conta a partir de um IP sem afetar o login legítimo do dono (cujo IP é outro
     balde). Username normalizado para evitar bypass por variação de caixa."""
-    username = (request.form.get("username") or "").strip().lower()
+    username = (request.form.get(LOGIN_USERNAME_FIELD) or "").strip().lower()
     return f"{get_remote_address()}|{username}"
 
 
-def _render_login_page(safe_next, *, show_local_form=False):
-    cv, cf, tt, ca = _login_stats()
-    return render_template(
-        "auth/login.html",
-        next_page=safe_next,
-        show_local_form=show_local_form,
-        count_vigente=cv,
-        count_finalizado=cf,
-        total_tasks=tt,
-        count_areas=ca,
-    )
+def _complete_local_login(user: User, password: str) -> BaseResponse:
+    """Abre a sessão do login local já validado e redireciona ao destino.
+
+    Sem flash de sucesso: o destino é sempre uma tela da SPA e o toast seria só
+    ruído a cada login.
+
+    Exemplo:
+        >>> _complete_local_login(user, "senha-digitada")  # 302 -> next ou /dashboard
+    """
+    if user.needs_password_rehash():
+        user.set_password(password)
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+    _register_successful_login(user)
+    _remember_auth_session(user, provider="local")
+    g.user = user
+    _log_auth_event("login_success", user=user, provider="local")
+    return redirect(_login_redirect_target())
 
 
 @main_bp.route("/login", methods=["GET", "POST"])
 @limiter.limit("10 per minute", methods=["POST"])  # geral, por IP (credential stuffing)
 @limiter.limit("5 per minute", key_func=_login_rate_key, methods=["POST"])  # por conta
-def login_page():
+def login_page() -> BaseResponse | str:
+    """KEEP-ENDPOINT: GET serve a shell da SPA; POST autentica o formulário nativo.
+
+    O path e o endpoint ``main.login_page`` ficam (redirects do Gov.br, do
+    ``login_required`` e da sessão expirada apontam para cá). O GET não lê a
+    query string: ``next`` e ``local=1`` são lidos pela página SvelteKit. O POST
+    segue sendo formulário nativo (o rate limit por conta lê ``request.form``)
+    e todo erro volta à tela por PRG (``303 → /login?local=1[&next=]``, ver
+    ``routes/login_form_feedback.py``).
+
+    Exemplo:
+        >>> # POST /login username=ana password=errada -> 303 /login?local=1
+        >>> # POST /login username=ana password=certa  -> 302 /dashboard
+    """
     if "user_id" in session and g.user:
         return redirect(url_for("main.dashboard"))
-
-    safe_next = _resolve_safe_next_url(
-        request.args.get("next") or request.form.get("next")
-    )
-
     if request.method != "POST":
-        return _render_login_page(safe_next)
+        return _render_spa()
 
-    username = request.form.get("username")
-    password = request.form.get("password")
-
+    username = request.form.get(LOGIN_USERNAME_FIELD)
+    password = request.form.get(LOGIN_PASSWORD_FIELD)
     if not username or not password:
-        flash("Usuário e senha são obrigatórios.", "warning")
-        return _render_login_page(safe_next, show_local_form=True)
+        return redirect_to_login_form("Usuário e senha são obrigatórios.", "warning")
 
     user = User.query.filter_by(username=username).first()
 
-    # Durante o lockout, nega o login mesmo com a senha correta (CWE-307). Usa a
-    # MESMA mensagem genérica do caminho de falha para não permitir enumeração de
-    # usuários (conta bloqueada x inexistente respondem idêntico).
+    # Durante o lockout, nega o login mesmo com a senha correta (CWE-307), com a
+    # MESMA resposta do caminho de falha (conta bloqueada x inexistente idênticas).
     if _user_is_locked_out(user):
         _log_auth_event("login_blocked", user=user, username=username, provider="local")
-        flash("Credenciais inválidas. Tente novamente.", "danger")
-        return _render_login_page(safe_next, show_local_form=True)
+        return redirect_to_login_form(_INVALID_CREDENTIALS_MESSAGE, "danger")
 
     if user and user.check_password(password):
-        if user.needs_password_rehash():
-            user.set_password(password)
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
-        _register_successful_login(user)
-        _remember_auth_session(user, provider="local")
-        g.user = user
-
-        _log_auth_event("login_success", user=user, provider="local")
-        flash(f"Login bem-sucedido, {user.name}!", "success")
-        return redirect(_login_redirect_target())
+        return _complete_local_login(user, password)
 
     _register_failed_login(user)
     _log_auth_event("login_failure", user=user, username=username, provider="local")
-    flash("Credenciais inválidas. Tente novamente.", "danger")
-    return _render_login_page(safe_next, show_local_form=True)
+    return redirect_to_login_form(_INVALID_CREDENTIALS_MESSAGE, "danger")
 
 
 @main_bp.route("/login/govbr", methods=["GET"])
@@ -471,7 +455,6 @@ def login_govbr_callback():
     _remember_auth_session(user, provider="govbr", id_token=id_token)
     _log_auth_event("login_success", user=user, provider="govbr")
     g.user = user
-    flash(f"Login gov.br bem-sucedido, {user.name}!", "success")
     # O access/refresh token Gov.br morre aqui: a identidade já veio do par
     # verificado e quem governa o login daqui em diante é a sessão Flask (8h).
     return redirect(next_page or url_for("main.dashboard"))

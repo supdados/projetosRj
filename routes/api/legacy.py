@@ -5,7 +5,8 @@ existiam em ``routes/api.py`` antes da migração para o pacote ``routes.api``.
 As funções continuam anexadas a ``main_bp`` (logo ``url_for("main.<fn>")`` e os
 endpoints registrados permanecem idênticos). Novos endpoints da SPA devem usar
 o envelope canônico (``routes/api/envelope.py``); estes legados ainda retornam
-payloads crus/`{"error": ...}` por compatibilidade com o frontend Jinja atual.
+payloads crus/`{"error": ...}` porque a SPA os consome nesse formato
+(``/api/resultados``, ``/api/indicadores`` e ``/api/templates*``).
 """
 
 import json
