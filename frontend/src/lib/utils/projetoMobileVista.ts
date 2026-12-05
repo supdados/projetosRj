@@ -58,3 +58,22 @@ function definirId(busca: URLSearchParams, nome: string, id: number | null): voi
 	if (id === null) busca.delete(nome);
 	else busca.set(nome, String(id));
 }
+
+/**
+ * Para onde o "voltar" do cabeçalho do projeto leva: a página do app de onde a
+ * pessoa veio (coleção, Início, Tarefas, busca…) ou `null` quando ela entrou
+ * direto no projeto ou veio da própria lista de Projetos — aí vale o padrão
+ * (`/projetos`). Navegações dentro do mesmo projeto (abas, etapa, tarefa)
+ * não contam como origem.
+ *
+ * Exemplo:
+ *   origemDoVoltar(new URL('https://x/colecoes/7'), 114) // → '/colecoes/7'
+ *   origemDoVoltar(new URL('https://x/projetos/114?aba=etapas'), 114) // → null
+ */
+export function origemDoVoltar(de: URL | null, projetoId: number, base = ''): string | null {
+	if (de === null) return null;
+	const caminho = de.pathname;
+	if (caminho === `${base}/projetos` || caminho === `${base}/projetos/`) return null;
+	if (caminho === `${base}/projetos/${projetoId}`) return null;
+	return `${caminho}${de.search}`;
+}

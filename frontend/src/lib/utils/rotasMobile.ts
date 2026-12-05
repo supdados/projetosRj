@@ -12,11 +12,14 @@
  *          `usaShellMobile('/projetos/pendentes', '')` → `false`.
  */
 
-/** Caminhos (sem o `base`) das telas mobile: Início, Projetos e Detalhe do projeto. */
+/** Caminhos (sem o `base`) das telas mobile: Início, Projetos, Detalhe do projeto, Coleções e Tarefas. */
 const ROTAS_DO_SHELL_MOBILE: readonly RegExp[] = [
 	/^\/dashboard$/,
 	/^\/projetos$/,
-	/^\/projetos\/\d+$/
+	/^\/projetos\/\d+$/,
+	/^\/colecoes$/,
+	/^\/colecoes\/\d+$/,
+	/^\/tarefas$/
 ];
 
 /** Tira o `base` do começo e a barra final (`/projetos/` → `/projetos`). */

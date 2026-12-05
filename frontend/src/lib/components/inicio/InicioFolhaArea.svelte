@@ -8,6 +8,11 @@
 	 * não há tooltip). Abre expandida e rolada até a área escolhida.
 	 *
 	 * Tocar na linha escolhe e fecha; tocar no chevron só expande/recolhe.
+	 *
+	 * Na busca, cada resultado vem em 3 linhas: a sigla sozinha (nunca cortada),
+	 * o nome e o caminho curto "em … › GABSEC › SUBEDD" (`caminhoCurtoDaArea`:
+	 * 2 ancestrais mais próximos, sem o GOVRJ). Antes o caminho inteiro dividia
+	 * o span da sigla e as reticências comiam justamente a sigla buscada.
 	 */
 	import { tick } from 'svelte';
 	import FolhaInferior from '$lib/components/mobile/FolhaInferior.svelte';
@@ -15,7 +20,9 @@
 	import {
 		buildOrgaoTree,
 		buildOrgaoTreeRows,
+		caminhoCurtoDaArea,
 		computeDefaultExpanded,
+		textoDoCaminhoCurto,
 		type OrgaoTreeNode,
 		type OrgaoTreeRow
 	} from '$lib/utils/orgaoTree';
@@ -56,6 +63,17 @@
 	const linhas = $derived<OrgaoTreeRow<OrgaoSelectOption>[]>(
 		buildOrgaoTreeRows(arvore, estaAberto, termo)
 	);
+
+	const opcaoPorId = $derived(new Map(opcoes.map((opcao) => [opcao.value, opcao])));
+
+	/** 3ª linha do resultado da busca ("em SETD › GABSEC"); `null` no 1º nível. */
+	function caminhoDoResultado(id: number): string | null {
+		const ancestrais = ancestraisDoOrgao(id, opcoes)
+			.reverse()
+			.map((ancestral) => opcaoPorId.get(ancestral))
+			.filter((opcao): opcao is OrgaoSelectOption => opcao !== undefined);
+		return textoDoCaminhoCurto(caminhoCurtoDaArea(ancestrais));
+	}
 
 	function alternar(id: number): void {
 		const proximo = new Map(manual);
@@ -143,13 +161,15 @@
 					aria-current={escolhida ? 'true' : undefined}
 					onclick={() => escolher(linha.option)}
 				>
-					<span class="sigla">
-						{#if linha.path}<span class="caminho">{linha.path} › </span>{/if}{linha.option.sigla ??
-							linha.option.nome ??
-							''}
+					<span class="sigla" class:inteira={linha.isSearch}>
+						{linha.option.sigla ?? linha.option.nome ?? ''}
 					</span>
 					{#if linha.option.nome && linha.option.sigla}
 						<span class="nome">{linha.option.nome}</span>
+					{/if}
+					{#if linha.isSearch}
+						{@const caminho = caminhoDoResultado(linha.value)}
+						{#if caminho}<span class="caminho">{caminho}</span>{/if}
 					{/if}
 				</button>
 				{#if escolhida}{@render marcaDeEscolhida()}{/if}
@@ -265,9 +285,21 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	/* Resultado da busca: a sigla é o que se procura — quebra em vez de sumir
+	   nas reticências (sigla longa sem espaço quebra em qualquer ponto). */
+	.sigla.inteira {
+		white-space: normal;
+		overflow: visible;
+		overflow-wrap: anywhere;
+	}
+	/* 3ª linha do resultado: caminho curto, 13 neutral-400, 1 linha. */
 	.caminho {
-		font-weight: 500;
-		color: var(--ds-color-text-muted);
+		font-size: 13px;
+		line-height: 18px;
+		color: var(--ds-color-neutral-400);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.nome {
 		font-size: 15px;

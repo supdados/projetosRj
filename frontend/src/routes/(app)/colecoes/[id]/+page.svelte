@@ -39,6 +39,8 @@
 	 * ColecaoAdicionarProjetosModal (a página passava de 1000 linhas).
 	 */
 	import { onMount, tick } from 'svelte';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import ColecaoMobile from '$lib/components/colecoes-mobile/ColecaoMobile.svelte';
 	import { page } from '$app/stores';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -212,6 +214,8 @@
 	let idCarregado = -1;
 	$effect(() => {
 		const id = collectionId;
+		// No celular quem carrega é o ColecaoMobile; ao virar desktop, carrega aqui.
+		if ($telaMobile) return;
 		if (id === idCarregado) return;
 		idCarregado = id;
 		const cached = peekColecaoProjetos(id);
@@ -469,9 +473,16 @@
 </script>
 
 <svelte:head>
-	<title>ProjetosRJ — {colecao?.nome ?? convite?.nome ?? 'Coleção'}</title>
+	<!-- No celular o título vem do ColecaoMobile. -->
+	{#if !$telaMobile}
+		<title>ProjetosRJ — {colecao?.nome ?? convite?.nome ?? 'Coleção'}</title>
+	{/if}
 </svelte:head>
 
+<!-- Celular (até 767px): detalhe no desenho mobile; o desktop abaixo não muda. -->
+{#if $telaMobile}
+	<ColecaoMobile {collectionId} />
+{:else}
 <section aria-labelledby="colecao-title" class="flex flex-col gap-4">
 	{#if loadState === 'loading' && !data}
 		<p role="status" aria-live="polite" class="sr-only">Carregando coleção…</p>
@@ -814,6 +825,7 @@
 		</div>
 	{/if}
 </section>
+{/if}
 
 <!-- Compartilhar: gestão de acessos da coleção (só dono). -->
 {#if shareOpen && colecao}

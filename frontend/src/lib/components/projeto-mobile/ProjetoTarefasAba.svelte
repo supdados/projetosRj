@@ -1,31 +1,50 @@
 <script lang="ts">
 	/**
-	 * Aba "Tarefas" do detalhe do projeto no app mobile: chips Abertas N /
-	 * Concluídas N, "+ Nova tarefa" e um cartão com as tarefas (ícone de
-	 * situação, descrição em até 2 linhas, "Em andamento · Alta" e o avatar do
-	 * responsável). Tocar abre a tarefa (`onAbrirTarefa`).
+	 * Aba "Tarefas" do detalhe do projeto no app mobile (desenhos 6B e 3C de
+	 * 05/12/2026):
 	 *
-	 * Dados: `GET /api/tarefas?project=<id>` (o hub em modo lista, que já traz
-	 * as finalizadas não arquivadas e respeita o acesso do usuário). Abertas =
-	 * tudo antes de Finalizada; Concluídas = Finalizada. A ordem é a do servidor.
-	 * Reabre com o último payload (SWR) e revalida; `versao` mudou → recarrega.
+	 * - Topo: botão de ajustes com selo + pílulas rápidas "Minhas", "Alta
+	 *   prioridade" e "Criadas por mim"; com filtro, "4 de 26 tarefas · Limpar".
+	 *   As pílulas e a folha "Filtros" são o MESMO estado (`FiltrosDeTarefas`),
+	 *   guardado em memória por projeto (recarregar a página zera).
+	 * - Lista: cartão das abertas terminando em "Nova tarefa +" e o grupo
+	 *   recolhido "Concluídas N ›" (`TarefasDoProjetoLista`).
+	 * - Vazios: projeto sem nenhuma tarefa = sem a fileira de filtros e o
+	 *   `CartaoVazio` cheio ("Nenhuma tarefa neste projeto." + "Nova tarefa +");
+	 *   filtro sem resultado = `CartaoVazio` leve com "Limpar filtros".
+	 *
+	 * Dados: `GET /api/tarefas?project=<id>` (o hub em modo lista: não
+	 * arquivadas, já com as finalizadas, respeitando o acesso do usuário); o
+	 * filtro roda no aparelho. "Mostrar arquivadas" busca `?modo=arquivadas` uma
+	 * vez. Reabre com o último payload (SWR) e revalida; `versao` mudou → recarrega.
 	 *
 	 * Sem margem externa: o container dá a margem lateral (20) e o espaço abaixo
 	 * do controle segmentado.
 	 *
 	 * Exemplo:
-	 *   <ProjetoTarefasAba projetoId={114} versao={versaoTarefas}
+	 *   <ProjetoTarefasAba projetoId={114} versao={versaoTarefas} podeCriar={podeEditar}
 	 *     onAbrirTarefa={(id) => (tarefaAberta = id)} onNovaTarefa={() => (nova = true)}
 	 *     onContagem={(abertas, total) => (totalTarefas = total)} />
 	 */
 	import { untrack } from 'svelte';
-	import ChipEscolha from '$lib/components/mobile/ChipEscolha.svelte';
-	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
-	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
-	import TarefaResponsaveisResumo from '$lib/components/tarefa-mobile/TarefaResponsaveisResumo.svelte';
+	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
+	import TarefasDoProjetoLista from './TarefasDoProjetoLista.svelte';
+	import TarefasFiltrosLinha from './TarefasFiltrosLinha.svelte';
+	import TarefasFolhaFiltros from './TarefasFolhaFiltros.svelte';
 	import { fetchTarefas, peekTarefas } from '$lib/api/tasks';
+	import { auth } from '$lib/stores/auth';
 	import { accessErrorMessage, MSG_PROJETO_INACESSIVEL } from '$lib/utils/accessErrorMessages';
-	import { linhaDeSituacao, separarPorConclusao, tarefasDoProjeto } from '$lib/utils/tarefaMobile';
+	import { separarPorConclusao, tarefasDoProjeto } from '$lib/utils/tarefaMobile';
+	import {
+		filtrarTarefas,
+		filtrosLembrados,
+		filtrosVazios,
+		juntarComArquivadas,
+		lembrarFiltros,
+		temFiltro,
+		vazioDoFiltro,
+		type FiltrosDeTarefas
+	} from '$lib/utils/filtrosTarefasMobile';
 	import type { TaskCard } from '$lib/types/tasks';
 
 	interface Props {
@@ -34,23 +53,45 @@
 		onNovaTarefa: () => void;
 		/** Muda → recarrega a lista. */
 		versao?: number;
+		/** Sem permissão de criar, as linhas "Nova tarefa +" somem. */
+		podeCriar?: boolean;
 		onContagem?: (abertas: number, total: number) => void;
 	}
 
-	let { projetoId, onAbrirTarefa, onNovaTarefa, versao = 0, onContagem }: Props = $props();
+	let {
+		projetoId,
+		onAbrirTarefa,
+		onNovaTarefa,
+		versao = 0,
+		podeCriar = true,
+		onContagem
+	}: Props = $props();
 
 	let tarefas = $state<TaskCard[] | null>(null);
+	let arquivadas = $state<TaskCard[] | null>(null);
 	let erro = $state<string | null>(null);
-	let filtro = $state<'abertas' | 'concluidas'>('abertas');
+	let filtros = $state<FiltrosDeTarefas>(filtrosVazios());
+	let folhaAberta = $state(false);
+	let pedidoDeArquivadas: AbortController | null = null;
 
-	const grupos = $derived(separarPorConclusao(tarefas ?? []));
-	const visiveis = $derived(filtro === 'abertas' ? grupos.abertas : grupos.concluidas);
+	const meuId = $derived($auth.user?.id ?? null);
+	const universo = $derived(
+		filtros.arquivadas ? juntarComArquivadas(tarefas ?? [], arquivadas) : (tarefas ?? [])
+	);
+	const filtradas = $derived(filtrarTarefas(universo, filtros, meuId));
+	const grupos = $derived(separarPorConclusao(filtradas));
+	const semNenhuma = $derived(tarefas !== null && tarefas.length === 0 && !temFiltro(filtros));
+	const vazio = $derived(vazioDoFiltro(filtros, meuId));
 
 	$effect(() => {
 		const id = projetoId;
 		void versao;
 		const controle = new AbortController();
-		untrack(() => void carregar(id, controle.signal));
+		untrack(() => {
+			filtros = filtrosLembrados(id);
+			reiniciarArquivadas();
+			void carregar(id, controle.signal);
+		});
 		return () => controle.abort();
 	});
 
@@ -74,6 +115,47 @@
 		onContagem?.(abertas.length, lista.length);
 	}
 
+	/** Projeto ou versão mudou: as arquivadas antigas não valem; rebusca se o filtro pede. */
+	function reiniciarArquivadas(): void {
+		pedidoDeArquivadas?.abort();
+		pedidoDeArquivadas = null;
+		arquivadas = null;
+		if (filtros.arquivadas) carregarArquivadas();
+	}
+
+	/** Busca as arquivadas do projeto uma vez (sem lista = falha tratada como nenhuma). */
+	function carregarArquivadas(): void {
+		if (pedidoDeArquivadas || arquivadas !== null) return;
+		const id = projetoId;
+		const controle = new AbortController();
+		pedidoDeArquivadas = controle;
+		fetchTarefas({ project: String(id), modo: 'arquivadas' }, controle.signal)
+			.then((dados) => {
+				if (!controle.signal.aborted) arquivadas = tarefasDoProjeto(dados, id);
+			})
+			.catch(() => {
+				if (!controle.signal.aborted) arquivadas = [];
+			})
+			.finally(() => {
+				if (pedidoDeArquivadas === controle) pedidoDeArquivadas = null;
+			});
+	}
+
+	function mudarFiltros(novos: FiltrosDeTarefas): void {
+		filtros = novos;
+		lembrarFiltros(projetoId, novos);
+		if (novos.arquivadas) carregarArquivadas();
+	}
+
+	function aplicarDaFolha(novos: FiltrosDeTarefas): void {
+		mudarFiltros(novos);
+		folhaAberta = false;
+	}
+
+	function limpar(): void {
+		mudarFiltros(filtrosVazios());
+	}
+
 	function tentarDeNovo(): void {
 		erro = null;
 		void carregar(projetoId, new AbortController().signal);
@@ -81,129 +163,79 @@
 </script>
 
 <section class="aba" aria-busy={tarefas === null && !erro}>
-	<div class="topo">
-		<div class="chips" role="radiogroup" aria-label="Tarefas">
-			<ChipEscolha
-				rotulo="Abertas"
-				contagem={tarefas ? grupos.abertas.length : null}
-				selecionado={filtro === 'abertas'}
-				onEscolher={() => (filtro = 'abertas')}
-			/>
-			<ChipEscolha
-				rotulo="Concluídas"
-				contagem={tarefas ? grupos.concluidas.length : null}
-				selecionado={filtro === 'concluidas'}
-				onEscolher={() => (filtro = 'concluidas')}
-			/>
-		</div>
-		<button type="button" class="nova" aria-haspopup="dialog" onclick={onNovaTarefa}>
-			<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-				<path d="M10 3.5v13M3.5 10h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-			</svg>
-			Nova tarefa
-		</button>
-	</div>
-
 	{#if erro}
 		<div class="aviso" role="alert">
 			<p>{erro}</p>
 			<button type="button" class="tentar" onclick={tentarDeNovo}>Tentar de novo</button>
 		</div>
-	{:else if tarefas && visiveis.length === 0}
-		<p class="vazio">
-			{filtro === 'abertas' ? 'Nenhuma tarefa aberta.' : 'Nenhuma tarefa concluída.'}
-		</p>
+	{:else if semNenhuma}
+		<CartaoVazio
+			icone="documento"
+			texto="Nenhuma tarefa neste projeto."
+			acao={podeCriar ? { rotulo: 'Nova tarefa', aoTocar: onNovaTarefa, abreDialogo: true } : undefined}
+		/>
 	{:else if tarefas}
-		<div class="cartao">
-			{#each visiveis as tarefa (tarefa.id)}
-				{@const meta = linhaDeSituacao(tarefa.status, tarefa.prioridade)}
-				<LinhaLista rotulo={tarefa.descricao} chevron={false} onEscolher={() => onAbrirTarefa(tarefa.id)}>
-					{#snippet icone()}<IconeSituacao tipo="tarefa" situacao={tarefa.status} />{/snippet}
-					{#snippet detalhe()}
-						{meta.situacao}{#if meta.prioridade}<span aria-hidden="true">{' · '}</span><span
-								class:destaque={meta.prioridadeEmDestaque}
-								><span class="sr-only">, prioridade </span>{meta.prioridade}</span
-							>{/if}
-					{/snippet}
-					{#snippet fim()}<TarefaResponsaveisResumo responsaveis={tarefa.assignees} />{/snippet}
-				</LinhaLista>
-			{/each}
+		<TarefasFiltrosLinha
+			{filtros}
+			{meuId}
+			mostradas={filtradas.length}
+			total={universo.length}
+			onAjustes={() => (folhaAberta = true)}
+			onMudar={mudarFiltros}
+			onLimpar={limpar}
+		/>
+		<div class="lista">
+			{#if filtradas.length === 0}
+				<CartaoVazio
+					leve
+					icone={vazio.icone}
+					texto={vazio.texto}
+					acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }}
+				/>
+			{:else}
+				<TarefasDoProjetoLista
+					abertas={grupos.abertas}
+					concluidas={grupos.concluidas}
+					{podeCriar}
+					{onAbrirTarefa}
+					{onNovaTarefa}
+				/>
+			{/if}
 		</div>
 	{/if}
 </section>
+
+<TarefasFolhaFiltros
+	open={folhaAberta}
+	aplicados={filtros}
+	tarefas={tarefas ?? []}
+	{arquivadas}
+	{meuId}
+	meuNome={$auth.user?.name ?? ''}
+	onPedirArquivadas={carregarArquivadas}
+	onAplicar={aplicarDaFolha}
+	onFechar={() => (folhaAberta = false)}
+/>
 
 <style>
 	.aba {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
 	}
-	.topo {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 4px 8px;
-		min-height: 44px;
-	}
-	.chips {
-		display: flex;
-		gap: 8px;
-	}
-	/* Chips de 15 como no desenho (o ChipEscolha padrão é 17): os dois e o
-	   "+ Nova tarefa" cabem numa linha em 402pt. */
-	.chips :global(.chip) {
-		padding: 0 14px;
-		font-size: 15px;
-		line-height: 20px;
-	}
-	.nova {
-		flex: none;
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--ds-color-primary-600);
-		font: inherit;
-		font-size: 17px;
-		line-height: 22px;
-		font-weight: 600;
-		white-space: nowrap;
-	}
-	.nova:active {
-		opacity: 0.6;
-	}
-	.nova:focus-visible,
-	.tentar:focus-visible {
-		outline: 3px solid var(--ds-color-focus-ring);
-		outline-offset: 2px;
-		border-radius: 8px;
-	}
-	.cartao {
-		display: flex;
-		flex-direction: column;
-		border-radius: 16px;
-		background: var(--ds-color-neutral-0);
-		overflow: hidden;
-	}
-	.destaque {
-		color: var(--ds-color-danger-600);
-	}
-	.vazio,
-	.aviso p {
-		margin: 8px 0 0;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
+	.lista {
+		margin-top: 12px;
 	}
 	.aviso {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 4px;
+	}
+	.aviso p {
+		margin: 8px 0 0;
+		font-size: 15px;
+		line-height: 20px;
+		color: var(--ds-color-neutral-600);
 	}
 	.tentar {
 		min-height: 44px;
@@ -215,12 +247,9 @@
 		font-size: 17px;
 		font-weight: 600;
 	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
+	.tentar:focus-visible {
+		outline: 3px solid var(--ds-color-focus-ring);
+		outline-offset: 2px;
+		border-radius: 8px;
 	}
 </style>

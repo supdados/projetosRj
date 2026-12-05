@@ -28,7 +28,7 @@
 		maisAberto?: boolean;
 		/** Enquanto a ação carrega, o "+" não reage de novo. */
 		maisOcupado?: boolean;
-		/** Telas com campo fixo no rodapé (ex.: comentário da tarefa) escondem a barra. */
+		/** Telas com ação fixa no rodapé (ex.: próximo passo da etapa/tarefa) escondem a barra. */
 		oculta?: boolean;
 	}
 

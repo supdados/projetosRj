@@ -19,7 +19,7 @@
 	 * são de outro módulo desta pasta; aqui só são montadas e ligadas.
 	 */
 	import { tick } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
@@ -45,7 +45,13 @@
 	import { flash } from '$lib/stores/flash';
 	import { hojeIsoUtc } from '$lib/utils/situacaoMobile';
 	import { etapasDoFluxo, posicaoDaEtapa } from '$lib/utils/etapasMobile';
-	import { buscaDaVista, lerVista, type AbaDoProjeto, type VistaDoProjeto } from '$lib/utils/projetoMobileVista';
+	import {
+		buscaDaVista,
+		lerVista,
+		origemDoVoltar,
+		type AbaDoProjeto,
+		type VistaDoProjeto
+	} from '$lib/utils/projetoMobileVista';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { ProjectDetailData } from '$lib/types/projectDetail';
 
@@ -112,6 +118,18 @@
 		menuCriar = false;
 		void irPara({ tarefaId });
 	}
+
+	// Origem do "voltar" do cabeçalho: a 1ª navegação que montou esta tela diz de
+	// onde a pessoa veio (coleção, Início, Tarefas…). Abas/etapa/tarefa do mesmo
+	// projeto não mudam a origem; sem origem o voltar vai para a lista de Projetos.
+	let origemDefinida = false;
+	let voltarPara = $state<string | null>(null);
+	afterNavigate(({ from, type }) => {
+		if (origemDefinida) return;
+		origemDefinida = true;
+		voltarPara = type === 'enter' ? null : origemDoVoltar(from?.url ?? null, projetoId, base);
+	});
+	const hrefDoVoltar = $derived(voltarPara ?? `${base}/projetos`);
 
 	/** Volta do detalhe: pelo histórico quando veio daqui; senão, troca a URL (link direto). */
 	function voltarDoDetalhe(): void {
@@ -213,7 +231,7 @@
 {#if !dados}
 	<div class="tela">
 		<div class="topo-simples">
-			<BotaoIconeMobile icone="voltar" rotulo="Voltar para Projetos" href={`${base}/projetos`} />
+			<BotaoIconeMobile icone="voltar" rotulo="Voltar" href={hrefDoVoltar} />
 		</div>
 		{#if estado === 'error'}
 			<div class="falha" role="alert">
@@ -256,6 +274,7 @@
 			titulo={dados.project.titulo}
 			{area}
 			{favorito}
+			voltarPara={hrefDoVoltar}
 			onFavoritar={alternarFavorito}
 		/>
 		<div class="segmentos">
@@ -295,6 +314,7 @@
 				{projetoId}
 				onAbrirTarefa={abrirTarefa}
 				onNovaTarefa={() => abrirNovaTarefa(null)}
+				podeCriar={podeEditar}
 				versao={versaoTarefas}
 				onContagem={(_abertas, total) => (totalDeTarefas = total)}
 			/>
@@ -302,10 +322,12 @@
 	</section>
 {/if}
 
+<!-- Some nos detalhes da etapa e da tarefa: o rodapé é do botão do próximo
+     passo (desenho 1C). -->
 <BarraAbasMobile
 	ativa="projetos"
 	rotuloMais="Criar no projeto"
-	oculta={vista.tarefaId !== null && dados !== null}
+	oculta={dados !== null && (vista.tarefaId !== null || etapaAberta !== null)}
 	maisAberto={menuCriar}
 	maisOcupado={!podeEditar}
 	onMais={() => (menuCriar = !menuCriar)}

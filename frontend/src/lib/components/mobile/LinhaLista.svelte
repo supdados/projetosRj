@@ -8,6 +8,8 @@
 	 * Vira link com `href`, botão com `onEscolher`, ou texto parado sem os dois.
 	 * Com `marcada` definido é uma opção de escolha única (`role="radio"`, o
 	 * contêiner deve ter `role="radiogroup"`) e mostra o check quando marcada.
+	 * Com `multipla`, a mesma linha é uma opção de escolha MÚLTIPLA
+	 * (`role="checkbox"`, contêiner `role="group"`), com o mesmo check.
 	 * Recuo lateral: `--linha-x` (16 nos cartões; a `FolhaInferior` já usa 20).
 	 *
 	 * Exemplo:
@@ -27,6 +29,8 @@
 		onEscolher?: () => void;
 		/** Escolha única: `true`/`false` liga o papel de rádio e o check. */
 		marcada?: boolean;
+		/** Com `marcada`: escolha múltipla (`role="checkbox"`) em vez de rádio. */
+		multipla?: boolean;
 		/** Chevron à direita; padrão: só em link/botão que não é rádio. */
 		chevron?: boolean;
 		desativada?: boolean;
@@ -46,6 +50,7 @@
 		href,
 		onEscolher,
 		marcada,
+		multipla = false,
 		chevron,
 		desativada = false,
 		semFio = false,
@@ -102,7 +107,7 @@
 		type="button"
 		class="linha interativa"
 		class:sem-fio={semFio}
-		role={ehRadio ? 'radio' : undefined}
+		role={ehRadio ? (multipla ? 'checkbox' : 'radio') : undefined}
 		aria-checked={ehRadio ? marcada : undefined}
 		disabled={desativada}
 		onclick={onEscolher}

@@ -45,10 +45,25 @@
 	}
 </script>
 
+<!-- Faixa da cor do fundo atrás da barra de status: o conteúdo que rola não passa
+     por baixo dela. Sem um fixo opaco no topo, o Safari do iOS 26 desfoca o que
+     estiver sob a barra de status (o Início não sofria disso porque tem o topo
+     fixo/sticky dele). -->
+<div class="faixa-status" aria-hidden="true"></div>
 {@render children()}
 <AvisoMobile />
 
 <style>
+	.faixa-status {
+		position: fixed;
+		z-index: 25;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: env(safe-area-inset-top);
+		background: var(--ds-color-neutral-50);
+		pointer-events: none;
+	}
 	:global(html.shell-mobile) {
 		/* Menu solto, inteiro acima da barra do Safari (o Safari do iOS 26 trata
 		   um fixo largo colado embaixo como barra do site). */

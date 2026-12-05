@@ -1,10 +1,13 @@
 <script lang="ts">
 	/**
-	 * Detalhe da TAREFA no app mobile (tela cheia dentro do projeto): voltar,
-	 * contexto (projeto), título, pílula de situação + próximo passo, cartão de
-	 * detalhes, cartão de anexos, comentários e o campo de comentário fixo no
-	 * rodapé (o container esconde a barra de abas enquanto esta tela está
-	 * aberta).
+	 * Detalhe da TAREFA no app mobile (tela cheia dentro do projeto): barra com
+	 * voltar + contexto (projeto) e a descrição como corpo de texto (desenho
+	 * 7A), cartão de detalhes com a Situação na 1ª linha (desenho 1C), cartão
+	 * de anexos e a seção de comentários, que termina na linha "Adicionar
+	 * comentário +" (abre a folha de página de escrever). No rodapé, sozinho
+	 * como na etapa, o botão do próximo passo (Iniciar / Pedir validação /
+	 * Finalizar; some sem passo). O container esconde a barra de abas
+	 * enquanto esta tela está aberta.
 	 *
 	 * Dados e gravações pelos endpoints do drawer do desktop (store
 	 * `createTaskDrawerStore`): `GET /api/tarefas/<id>/detalhe`, `/status`,
@@ -21,17 +24,19 @@
 	 *     onVoltar={() => (tarefaAberta = null)} onMudou={() => versaoTarefas++} />
 	 */
 	import { tick, untrack } from 'svelte';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
 	import TarefaCabecalho from '$lib/components/tarefa-mobile/TarefaCabecalho.svelte';
 	import TarefaCartaoDetalhes from '$lib/components/tarefa-mobile/TarefaCartaoDetalhes.svelte';
 	import TarefaCartaoAnexos from '$lib/components/tarefa-mobile/TarefaCartaoAnexos.svelte';
 	import TarefaComentarios from '$lib/components/tarefa-mobile/TarefaComentarios.svelte';
-	import TarefaCampoComentario from '$lib/components/tarefa-mobile/TarefaCampoComentario.svelte';
+	import TarefaComentarioFolha from '$lib/components/tarefa-mobile/TarefaComentarioFolha.svelte';
 	import TarefaFolhasDoDetalhe from '$lib/components/tarefa-mobile/TarefaFolhasDoDetalhe.svelte';
+	import TarefaPassoDoRodape from '$lib/components/tarefa-mobile/TarefaPassoDoRodape.svelte';
 	import { gravarSituacao } from '$lib/components/tarefa-mobile/tarefaAcoes';
 	import { createTaskDrawerStore } from '$lib/stores/taskDrawer';
+	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import {
 		ACEITA_NO_ANEXO,
+		alturaDoPassoNoRodape,
 		erroDeTamanhoDoAnexo,
 		proximoPassoDaTarefa,
 		type CampoDaTarefa,
@@ -56,6 +61,7 @@
 	let erroDoPasso = $state<string | null>(null);
 	let anexando = $state(false);
 	let erroDoAnexo = $state<string | null>(null);
+	let folhaComentario = $state(false);
 	let enviandoComentario = $state(false);
 	let erroDoComentario = $state<string | null>(null);
 	let seletorDeArquivo = $state<HTMLInputElement | null>(null);
@@ -64,6 +70,8 @@
 	const passo = $derived(
 		detalhe ? proximoPassoDaTarefa(detalhe.status, detalhe.permissions.can_finalize) : null
 	);
+	/** Altura do botão do passo no rodapé, para o respiro do fim e a base do aviso. */
+	const fixosDoRodape = $derived(alturaDoPassoNoRodape(passo !== null));
 
 	$effect(() => {
 		const id = tarefaId;
@@ -73,11 +81,12 @@
 	// Sai da tela: fecha a store (descarta pedidos em voo).
 	$effect(() => () => store.discardAndClose());
 
-	// Sem barra de abas aqui: o aviso desce para logo acima do campo fixo.
+	// Sem barra de abas aqui: o aviso fica logo acima do botão do passo.
 	$effect(() => {
 		const raiz = document.documentElement;
 		const anterior = raiz.style.getPropertyValue('--aviso-base');
-		raiz.style.setProperty('--aviso-base', 'calc(var(--menu-base, 12px) + 64px)');
+		const base = `calc(var(--menu-base, 12px) + ${fixosDoRodape + 12}px)`;
+		raiz.style.setProperty('--aviso-base', base);
 		return () => {
 			if (anterior) raiz.style.setProperty('--aviso-base', anterior);
 			else raiz.style.removeProperty('--aviso-base');
@@ -86,12 +95,20 @@
 
 	function abrir(id: number): void {
 		folha = null;
+		folhaComentario = false;
 		erroDoPasso = erroDoAnexo = erroDoComentario = null;
 		window.scrollTo(0, 0);
 		void store.open(id, { mode: 'list' });
 	}
 
+	/** A folha de situação é outro caminho para o mesmo passo: a recusa anterior sai. */
+	function abrirSituacao(): void {
+		erroDoPasso = null;
+		folha = 'situacao';
+	}
+
 	async function avancar(proximo: ProximoPasso): Promise<void> {
+		erroDoPasso = null;
 		avancando = true;
 		erroDoPasso = await gravarSituacao(store, tarefaId, proximo.destino);
 		avancando = false;
@@ -116,7 +133,15 @@
 		if (!ok) erroDoAnexo = $store.error ?? 'Não foi possível enviar o anexo.';
 	}
 
+	/** A recusa anterior não reaparece numa folha nova. */
+	function abrirComentario(): void {
+		erroDoComentario = null;
+		folhaComentario = true;
+	}
+
+	/** Grava pela store (a lista atualiza sozinha); com sucesso, fecha e mostra o novo. */
 	async function comentar(texto: string): Promise<boolean> {
+		if (enviandoComentario) return false;
 		enviandoComentario = true;
 		erroDoComentario = null;
 		const ok = await store.addComment(texto);
@@ -125,6 +150,8 @@
 			erroDoComentario = $store.error ?? 'Não foi possível adicionar o comentário.';
 			return false;
 		}
+		folhaComentario = false;
+		avisoMobile.mostrar({ texto: 'Comentário adicionado' });
 		await tick();
 		document
 			.querySelector('[data-comentario]:last-of-type')
@@ -133,33 +160,23 @@
 	}
 </script>
 
-<div class="tela">
-	<nav class="barra" aria-label="Tarefa">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={onVoltar} />
-	</nav>
+<div class="tela" style:--fixos-do-rodape={`${fixosDoRodape}px`}>
+	<TarefaCabecalho contexto={projetoTitulo} descricao={detalhe?.descricao ?? null} {onVoltar} />
 
 	{#if $store.status === 'error'}
-		<p class="contexto">{projetoTitulo}</p>
 		<div class="falha" role="alert">
 			<p>{$store.error ?? 'Não foi possível carregar a tarefa.'}</p>
 			<button type="button" class="tentar" onclick={() => abrir(tarefaId)}>Tentar de novo</button>
 		</div>
 	{:else if !detalhe}
-		<p class="contexto">{projetoTitulo}</p>
 		<p class="carregando" role="status">Carregando tarefa…</p>
 	{:else}
-		<TarefaCabecalho
-			contexto={projetoTitulo}
-			titulo={detalhe.descricao}
-			status={detalhe.status}
-			{passo}
-			ocupado={avancando}
-			erro={erroDoPasso}
-			onAbrirSituacao={() => (folha = 'situacao')}
-			onPasso={avancar}
-		/>
 		<div class="cartoes">
-			<TarefaCartaoDetalhes {detalhe} onEditar={(campo) => (folha = campo)} />
+			<TarefaCartaoDetalhes
+				{detalhe}
+				onEditar={(campo) => (folha = campo)}
+				onAbrirSituacao={abrirSituacao}
+			/>
 			<TarefaCartaoAnexos
 				anexos={detalhe.anexos}
 				enviando={anexando}
@@ -168,9 +185,21 @@
 			/>
 		</div>
 		<div class="comentarios">
-			<TarefaComentarios comentarios={detalhe.comentarios} tituloId={tituloComentariosId} />
-			{#if erroDoComentario}<p class="erro" role="alert">{erroDoComentario}</p>{/if}
+			<TarefaComentarios
+				comentarios={detalhe.comentarios}
+				tituloId={tituloComentariosId}
+				onAdicionar={abrirComentario}
+			/>
 		</div>
+
+		<TarefaComentarioFolha
+			open={folhaComentario}
+			contexto={detalhe.descricao}
+			enviando={enviandoComentario}
+			erro={erroDoComentario}
+			onEnviar={comentar}
+			onCancelar={() => (folhaComentario = false)}
+		/>
 
 		<TarefaFolhasDoDetalhe
 			{store}
@@ -182,13 +211,8 @@
 	{/if}
 </div>
 
-{#if detalhe}
-	<TarefaCampoComentario
-		enviando={enviandoComentario}
-		{anexando}
-		onEnviar={comentar}
-		onAnexar={escolherArquivo}
-	/>
+{#if detalhe && passo}
+	<TarefaPassoDoRodape {passo} enviando={avancando} erro={erroDoPasso} onAcionar={avancar} />
 {/if}
 <input
 	bind:this={seletorDeArquivo}
@@ -204,23 +228,11 @@
 	.tela {
 		display: flex;
 		flex-direction: column;
-		/* Respiro de baixo: campo fixo (52) + barra do Safari + folga. */
+		/* Respiro de baixo: botão do passo no rodapé (quando há) + barra do
+		   Safari + folga. */
 		padding: calc(env(safe-area-inset-top) + 10px) var(--borda, 20px)
-			calc(var(--menu-base, 12px) + 52px + 28px);
+			calc(var(--menu-base, 12px) + var(--fixos-do-rodape, 0px) + 28px);
 		color: var(--ds-color-neutral-900);
-	}
-	.barra {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		min-height: 44px;
-		margin-left: -4px;
-	}
-	.contexto {
-		margin: 16px 0 0;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
 	}
 	.carregando,
 	.falha p {
@@ -253,12 +265,6 @@
 	}
 	.comentarios {
 		margin-top: 28px;
-	}
-	.erro {
-		margin: 8px 0 0;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-danger-600);
 	}
 	.arquivo {
 		position: fixed;

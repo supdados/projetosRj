@@ -7,7 +7,7 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
 ## Shell: como uma tela vira "mobile"
 
 - `utils/rotasMobile.ts` → `usaShellMobile(caminho, base)` é a lista ÚNICA das rotas com
-  desenho mobile: `/dashboard`, `/projetos`, `/projetos/<id>`. Tela nova redesenhada = uma
+  desenho mobile: `/dashboard`, `/projetos`, `/projetos/<id>`, `/colecoes`, `/colecoes/<id>`. Tela nova redesenhada = uma
   linha a mais ali.
 - Nessas rotas, no celular, `routes/(app)/+layout.svelte` monta `ShellMobile` no lugar de
   AppTopnav + `<main>` rolável + AppFooter. A página rola o **documento**.
@@ -40,7 +40,7 @@ Pílula branca (Início `/dashboard`, Projetos `/projetos`, Tarefas `/tarefas`) 
 | `rotuloMais?` | `string` = `'Criar'` | nome acessível do "+" |
 | `maisAberto?` | `boolean` | menu de criar aberto: "+" vira "×" num círculo neutral-900 (`aria-expanded`). Omitido = "+" abre diálogo |
 | `maisOcupado?` | `boolean` | desativa o "+" enquanto carrega |
-| `oculta?` | `boolean` | não renderiza (ex.: detalhe da tarefa com campo de comentário fixo) |
+| `oculta?` | `boolean` | não renderiza (ex.: detalhes da etapa e da tarefa, com o próximo passo no rodapé) |
 
 ```svelte
 <BarraAbasMobile ativa="projetos" maisAberto={menuCriar} onMais={() => (menuCriar = !menuCriar)} />
@@ -159,10 +159,53 @@ Props: `rotulo`, `selecionado`, `onEscolher()`, `contagem?`, `modo?: 'unico' | '
 
 ### `PilulaFiltro`
 32 de altura, raio 16, borda neutral-200, 15 semibold, chevron. Ativa: primary-50/200/700.
-Props: `rotulo`, `ativa?`, `onAbrir()`, `rotuloAcessivel?`.
+Props: `rotulo`, `ativa?`, `onAbrir()`, `rotuloAcessivel?`, `pressionada?` (definido = pílula
+rápida liga/desliga: sem chevron, `aria-pressed`, ativa = `pressionada`).
 
 ```svelte
 <PilulaFiltro rotulo={situacao ?? 'Situação'} ativa={situacao !== null} onAbrir={() => (folha = 'situacao')} />
+<PilulaFiltro rotulo="Minhas" pressionada={minhas} onAbrir={alternarMinhas} />
+```
+
+### `BotaoAjustesFiltro`
+Botão 40×32 que abre a folha "Filtros", com selo azul contando os campos filtrados (nome
+acessível "Filtros, 2 ativos"). Props: `selo`, `onAbrir()`. Primeiro item das fileiras de
+filtro (Projetos, aba Tarefas do projeto).
+
+```svelte
+<BotaoAjustesFiltro selo={2} onAbrir={() => (folha = true)} />
+```
+
+### `LinhaAcaoMobile`
+Linha de ação no fim de um cartão ("Nova etapa +", "Nova tarefa +", "Limpar filtros"): 17
+primary-600, "+" de 20 à direita, mínimo 50. Props: `rotulo`, `onAcionar()`, `mais?` (= true),
+`fioAcima?` (fio recuado 16, quando a linha de cima não traz o dela), `abreDialogo?`.
+
+```svelte
+<div class="cartao">…linhas…<LinhaAcaoMobile rotulo="Nova etapa" abreDialogo onAcionar={nova} /></div>
+```
+
+### `CartaoVazio`
+Vazio dentro do cartão da lista (desenho 3C). Cheio: ícone 40 neutral-400 + frase 15
+neutral-600 centralizados (mín. 164) e, abaixo do fio, a ação com "+". `leve`: uma linha (ícone
+22 + frase) e a ação sem "+". Props: `texto`, `icone: 'documento' | 'etapas' | 'check' |
+'filtro'`, `leve?`, `acao?: { rotulo; aoTocar; abreDialogo? }` (sem `acao` = só a frase).
+
+```svelte
+<CartaoVazio icone="documento" texto="Nenhuma tarefa neste projeto."
+  acao={{ rotulo: 'Nova tarefa', aoTocar: nova, abreDialogo: true }} />
+<CartaoVazio leve icone="check" texto="Nenhuma tarefa finalizada."
+  acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }} />
+```
+
+### `TituloDoGrupo`
+Título de grupo 20 bold com selo de contagem ("Vencidas 4" com `perigo`; "Concluídas 8 ›"
+com `recolher: { aberto; controla; onAlternar }`, que gira a seta). Props: `id`, `rotulo`,
+`contagem`, `perigo?`, `recolher?`.
+
+```svelte
+<TituloDoGrupo id="g-c" rotulo="Concluídas" contagem={8}
+  recolher={{ aberto, controla: 'g-c-lista', onAlternar: () => (aberto = !aberto) }} />
 ```
 
 ### `LinhaLista`
@@ -171,7 +214,8 @@ Rótulo 17, valor 17 neutral-600, chevron 7×12 neutral-400, mínimo 50, fio 0,5
 botão com `onEscolher`, texto parado sem os dois.
 
 Props: `rotulo`, `valor?`, `tomValor?: 'padrao' | 'perigo' | 'apagado'`, `href?`,
-`onEscolher?`, `marcada?` (escolha única: rádio + check), `chevron?`, `desativada?`,
+`onEscolher?`, `marcada?` (escolha única: rádio + check), `multipla?` (com `marcada`:
+`role="checkbox"`, contêiner `role="group"`), `chevron?`, `desativada?`,
 `semFio?`, snippets `icone?` (22), `detalhe?` (2ª linha 15 neutral-600), `fim?` (avatar,
 cadeado…). Recuo lateral: `--linha-x` (16 padrão; 20 dentro da `FolhaInferior`).
 
@@ -203,12 +247,35 @@ Círculo 36 branco, borda neutral-200 (alvo 44). Props: `rotulo` (aria-label), `
 Props: `concluidas`, `total`, `vencidas` (`number | null`), `atrasado?` (`boolean | null`).
 Sem o número de vencidas (`vencidas={null}`, cartão da lista de Projetos: a API só diz SE o
 projeto está atrasado) a direita vem de `atrasado`: "Com atraso" (vermelho), "No prazo" ou
-nada (`null`, ainda não se sabe).
+nada (`null`, ainda não se sabe). `legenda?: { etapas; prazo; atrasado }` troca só os textos
+(resumo do detalhe da coleção: "55 de 110 etapas concluídas" · "40 atrasadas",
+`legendaDoAndamento` em `$lib/utils/colecoesMobile`).
 
 ```svelte
 <BarraProgressoEtapas concluidas={8} total={13} vencidas={4} />
 <BarraProgressoEtapas concluidas={6} total={15} vencidas={null} atrasado={true} />
+<BarraProgressoEtapas concluidas={55} total={110} vencidas={40} legenda={legendaDoAndamento(colecao)} />
 ```
+
+### `CampoBuscaMobile`
+Busca do topo das listas (desenho de Projetos): 40 de altura, raio 12, neutral-100, lupa e "×"
+para limpar; Enter fecha o teclado. `bind:valor`, `placeholder`, `rotulo?`. Quem usa filtra.
+
+```svelte
+<CampoBuscaMobile bind:valor={busca} placeholder="Buscar tarefa ou projeto" />
+```
+
+### `InterruptorMobile`
+Linha 50 com rótulo 17 e interruptor 51×31 (`role="switch"`, a linha toda é o alvo). Props:
+`rotulo`, `ligado`, `onAlternar`, `fio?` (fio embaixo, recuado 20 dos dois lados).
+
+### `BotaoMostrarFolha`
+Botão largo do rodapé das folhas de filtro ("Mostrar 38 tarefas"): 50, pílula primary-600.
+Props: `rotulo`, `onAcionar`. Vai no snippet `rodape` da `FolhaInferior`.
+
+Seções das folhas de filtro de TAREFAS (aba do projeto e página Tarefas) ficam em
+`$lib/components/tarefas-mobile/`: `SecaoDoFiltro` (cabeçalho em caixa alta + espaço de 22),
+`FiltroSituacaoTarefas`, `FiltroChipsTarefas`, `FiltroResponsavelTarefas`.
 
 ## Tipos e utilitários
 
@@ -218,3 +285,13 @@ nada (`null`, ainda não se sabe).
 - `$lib/utils/inicioMobile`: `hrefProjetosVigentes(base)` → `/projetos`,
   `hrefProjetosComAtraso(base)` → `/projetos?atraso=atrasado` (valores aceitos por
   `GET /api/projetos`: `atrasado` | `no_prazo`).
+- `$lib/utils/filtrosTarefasMobile`: estado único dos filtros da aba Tarefas do projeto
+  (`FiltrosDeTarefas`), pílulas rápidas (`alternarMinhas`, `alternarAltaPrioridade` = Urgente +
+  Alta, `alternarCriadasPorMim`), `filtrarTarefas`, selo (`contarCamposAtivos`), contagens da
+  folha e memória por projeto (`lembrarFiltros`/`filtrosLembrados`, zera ao recarregar).
+- `$lib/utils/tarefasPaginaMobile`: página Tarefas (`/tarefas` no celular) sobre o MESMO
+  `FiltrosDeTarefas` (+ `projeto` do escopo): `tarefasDoHub` (hub de `?todas=1` achatado, com
+  `projeto_titulo`), `agruparPorSituacao` (Para validação, Para ajustes, Em andamento, Não
+  iniciada + concluídas), `buscarTarefas`, pílula "Para eu validar" (`alternarParaEuValidar`),
+  contagem só das abertas (`contarParaOResultado`), links (`hrefDaTarefa`, `filtrosDoLink`,
+  `tarefaEmFocoDoLink`) e a escolha de projeto da Nova tarefa (`projetosParaNovaTarefa`).

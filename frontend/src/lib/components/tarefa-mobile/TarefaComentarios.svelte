@@ -5,12 +5,15 @@
 	 * com o avatar de iniciais, autor, data e o texto com as menções em
 	 * destaque. Sem comentários: "Nenhum comentário ainda.".
 	 *
-	 * Escrever fica no campo fixo do rodapé (`TarefaCampoComentario`).
+	 * A linha "Adicionar comentário +" (`LinhaAcaoMobile`, como "Nova etapa +")
+	 * fecha o cartão da lista; sem comentários, fica num cartão só dela. Tocar
+	 * abre a folha de escrever (`TarefaComentarioFolha`, montada por quem chama).
 	 *
 	 * Exemplo:
-	 *   <TarefaComentarios comentarios={detalhe.comentarios} />
+	 *   <TarefaComentarios comentarios={detalhe.comentarios} onAdicionar={abrirComentario} />
 	 */
 	import type { TaskComment } from '$lib/types/taskDrawer';
+	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import {
 		formatCommentDate,
 		initialsFromName,
@@ -21,11 +24,13 @@
 
 	interface Props {
 		comentarios: readonly TaskComment[];
-		/** Id do título (o campo do rodapé aponta para ele). */
+		/** Id do título (a seção aponta para ele). */
 		tituloId?: string;
+		/** Abre a folha de escrever comentário. */
+		onAdicionar: () => void;
 	}
 
-	let { comentarios, tituloId }: Props = $props();
+	let { comentarios, tituloId, onAdicionar }: Props = $props();
 
 	/** Menções resolvidas pelo servidor; comentário antigo cai na heurística do desktop. */
 	function trechos(comentario: TaskComment): CommentSegment[] {
@@ -40,22 +45,31 @@
 	</h2>
 	{#if comentarios.length === 0}
 		<p class="vazio">Nenhum comentário ainda.</p>
-	{:else}
-		<ol class="cartao">
-			{#each comentarios as comentario (comentario.id)}
-				<li class="comentario" data-comentario={comentario.id}>
-					<span class="avatar" aria-hidden="true">{initialsFromName(comentario.author_name)}</span>
-					<div class="corpo">
-						<p class="autor">
-							<span class="nome">{comentario.author_name}</span>
-							<span class="data">{formatCommentDate(comentario.created_at)}</span>
-						</p>
-						<p class="texto">{#each trechos(comentario) as trecho, i (i)}{#if trecho.isMention}<span class="mencao">{trecho.text}</span>{:else}{trecho.text}{/if}{/each}</p>
-					</div>
-				</li>
-			{/each}
-		</ol>
 	{/if}
+	<div class="cartao">
+		{#if comentarios.length > 0}
+			<ol class="lista">
+				{#each comentarios as comentario (comentario.id)}
+					<li class="comentario" data-comentario={comentario.id}>
+						<span class="avatar" aria-hidden="true">{initialsFromName(comentario.author_name)}</span>
+						<div class="corpo">
+							<p class="autor">
+								<span class="nome">{comentario.author_name}</span>
+								<span class="data">{formatCommentDate(comentario.created_at)}</span>
+							</p>
+							<p class="texto">{#each trechos(comentario) as trecho, i (i)}{#if trecho.isMention}<span class="mencao">{trecho.text}</span>{:else}{trecho.text}{/if}{/each}</p>
+						</div>
+					</li>
+				{/each}
+			</ol>
+		{/if}
+		<LinhaAcaoMobile
+			rotulo="Adicionar comentário"
+			fioAcima={comentarios.length > 0}
+			abreDialogo
+			onAcionar={onAdicionar}
+		/>
+	</div>
 </section>
 
 <style>
@@ -81,11 +95,15 @@
 		color: var(--ds-color-neutral-600);
 	}
 	.cartao {
-		margin: 4px 0 0;
-		padding: 0;
-		list-style: none;
+		margin-top: 4px;
 		border-radius: 16px;
 		background: var(--ds-color-neutral-0);
+		overflow: hidden;
+	}
+	.lista {
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 	.comentario {
 		position: relative;

@@ -17,7 +17,7 @@
 	 * lateral com `?modo=arquivadas` próprio). Estados de loading/erro/
 	 * vazio são anunciados via aria-live.
 	 */
-	import { onMount, setContext } from 'svelte';
+	import { onMount, setContext, untrack } from 'svelte';
 	import { base } from '$app/paths';
 	import { slide, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -83,6 +83,8 @@
 		type CelebrationOriginLike
 	} from '$lib/celebration/confettiEpic';
 	import '$lib/celebration/confetti.css';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import TarefasMobile from '$lib/components/tarefas-mobile/TarefasMobile.svelte';
 
 	type LoadState = 'loading' | 'ready' | 'error';
 
@@ -654,7 +656,27 @@
 		reloadActiveView();
 	}
 
+	// Celular: a página é a TarefasMobile (busca própria, `?todas=1`); o desktop
+	// só monta (deep-links + 1ª busca) quando a tela vira desktop.
+	let desktopPendente = $state(false);
 	onMount(() => {
+		if (readStore(telaMobile)) desktopPendente = true;
+		else iniciarDesktop();
+		return pararDesktop;
+	});
+	$effect(() => {
+		if (!desktopPendente || $telaMobile) return;
+		desktopPendente = false;
+		untrack(iniciarDesktop);
+	});
+
+	function pararDesktop(): void {
+		if (searchDebounce) clearTimeout(searchDebounce);
+		inFlight?.abort();
+		boardInFlight?.abort();
+	}
+
+	function iniciarDesktop(): void {
 		// Filtros por deep-link (ex.: chips "Por tipo" do Dashboard -> ?tipo=bug).
 		// Lidos uma vez na entrada; o servidor aplica o filtro na lista.
 		const params = new URLSearchParams(window.location.search);
@@ -674,12 +696,7 @@
 		const focusTaskId = Number(params.get('focus_task'));
 		if (Number.isInteger(focusTaskId) && focusTaskId > 0) openTask(focusTaskId, 'list');
 		void load();
-		return () => {
-			if (searchDebounce) clearTimeout(searchDebounce);
-			inFlight?.abort();
-			boardInFlight?.abort();
-		};
-	});
+	}
 
 	// O mesmo escopo global alimenta as duas visões e as ações em lote.
 	let lastScopeId: number | null | undefined;
@@ -693,6 +710,8 @@
 		}
 		if (scopeId === lastScopeId) return;
 		lastScopeId = scopeId;
+		// No celular quem recarrega é a TarefasMobile (ouve o mesmo escopo).
+		if (desktopPendente) return;
 		reloadActiveView();
 	});
 
@@ -789,6 +808,9 @@
 	<span class="flex shrink-0"><TaskTipoIcon tipo={opt.value} size={14} /></span>
 {/snippet}
 
+{#if $telaMobile}
+	<TarefasMobile />
+{:else}
 <section
 	aria-labelledby="tarefas-title"
 	class="flex flex-col motion-safe:transition-[gap] {expandMotion} {boardExpanded
@@ -1230,3 +1252,4 @@
 	onOpenTask={openTaskFromArchived}
 	onUnarchived={onTaskUnarchived}
 />
+{/if}

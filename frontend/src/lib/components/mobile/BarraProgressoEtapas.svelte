@@ -11,8 +11,21 @@
 	 * Exemplo:
 	 *   <BarraProgressoEtapas concluidas={8} total={13} vencidas={4} />
 	 *   <BarraProgressoEtapas concluidas={6} total={15} vencidas={null} atrasado={true} />
+	 *
+	 * `legenda` troca só os textos (a barra é a mesma): o resumo do detalhe da
+	 * coleção diz "55 de 110 etapas concluídas" e "40 atrasadas".
+	 *   <BarraProgressoEtapas concluidas={55} total={110} vencidas={40}
+	 *     legenda={legendaDoAndamento(colecao)} />
 	 */
 	import { progressoDasEtapas } from '$lib/utils/progressoEtapas';
+
+	/** Textos próprios da legenda (a conta da barra continua a mesma). */
+	interface LegendaPropria {
+		etapas: string;
+		prazo: string;
+		/** A direita fica vermelha. */
+		atrasado: boolean;
+	}
 
 	interface Props {
 		concluidas: number;
@@ -21,11 +34,18 @@
 		vencidas: number | null;
 		/** Só com `vencidas={null}`: `true` "Com atraso", `false` "No prazo", `null` nada. */
 		atrasado?: boolean | null;
+		/** Troca os textos da legenda (ex.: resumo do detalhe da coleção). */
+		legenda?: LegendaPropria;
 	}
 
-	let { concluidas, total, vencidas, atrasado = null }: Props = $props();
+	let { concluidas, total, vencidas, atrasado = null, legenda }: Props = $props();
 
-	const progresso = $derived(progressoDasEtapas({ concluidas, total, vencidas, atrasado }));
+	const conta = $derived(progressoDasEtapas({ concluidas, total, vencidas, atrasado }));
+	const progresso = $derived(
+		legenda
+			? { ...conta, textoEtapas: legenda.etapas, textoPrazo: legenda.prazo, atrasado: legenda.atrasado }
+			: conta
+	);
 </script>
 
 <div class="progresso">

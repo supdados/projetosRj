@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * Cabeçalho do projeto no celular: voltar (círculo) para a lista de
-	 * Projetos e a estrela de favorito (coleção de sistema "Favoritos", o mesmo
+	 * Cabeçalho do projeto no celular: voltar (círculo) para a página de origem
+	 * (`voltarPara`; padrão: lista de Projetos) e a estrela de favorito (coleção de sistema "Favoritos", o mesmo
 	 * mecanismo da lista do desktop); título 28 bold em até 2 linhas e a área do
 	 * projeto em 15 cinza.
 	 */
@@ -14,14 +14,16 @@
 		/** `null` enquanto o estado da estrela não chegou (botão desativado). */
 		favorito: boolean | null;
 		onFavoritar: () => void;
+		/** Destino do voltar (página de onde a pessoa veio); padrão: `/projetos`. */
+		voltarPara?: string;
 	}
 
-	let { titulo, area, favorito, onFavoritar }: Props = $props();
+	let { titulo, area, favorito, onFavoritar, voltarPara }: Props = $props();
 </script>
 
 <header class="cabecalho">
 	<div class="botoes">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar para Projetos" href={`${base}/projetos`} />
+		<BotaoIconeMobile icone="voltar" rotulo="Voltar" href={voltarPara ?? `${base}/projetos`} />
 		<BotaoIconeMobile
 			icone="estrela"
 			rotulo="Favorito"

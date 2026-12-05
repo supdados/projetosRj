@@ -1,25 +1,31 @@
 <script lang="ts">
 	/**
-	 * Aba "Etapas" do projeto no celular: "N etapas" com "+ Nova etapa" (só para
-	 * quem pode editar) e os grupos Vencidas (selo vermelho), Em andamento,
-	 * A fazer e Concluídas (recolhido), cada um com selo de contagem. Cada linha:
-	 * ícone de situação, nome, legenda de prazo ("Venceu em 19/08" em vermelho)
-	 * · siglas das áreas responsáveis, e chevron para o detalhe.
+	 * Aba "Etapas" do projeto no celular (desenho 5A de 05/12/2026): os grupos
+	 * Vencidas (selo vermelho), Em andamento, A fazer e Concluídas (recolhido),
+	 * cada um com selo de contagem, começando logo abaixo do controle
+	 * segmentado (o total já está em "Etapas N"). Cada linha: ícone de situação,
+	 * nome, legenda de prazo ("Venceu em 19/08" em vermelho) · siglas das áreas
+	 * responsáveis, e chevron para o detalhe.
+	 *
+	 * Criar: a linha "Nova etapa +" fecha o cartão do ÚLTIMO grupo aberto (só
+	 * para quem pode criar); sem etapas abertas, ela vai num cartão próprio
+	 * antes de Concluídas; projeto sem nenhuma etapa mostra o `CartaoVazio`.
 	 *
 	 * Grupos pela regra de `utils/etapasMobile.ts` (`iniciada`/`done`/prazo);
 	 * reuniões Google não entram. `destaqueId` pinta a linha de primary-50
 	 * (etapa recém-criada).
+	 *
+	 * Exemplo:
+	 *   <ProjetoEtapasAba etapas={dados.etapas} {hojeIso} podeCriar={podeEditar}
+	 *     {destaqueId} onNovaEtapa={abrirNovaEtapa} onAbrirEtapa={abrirEtapa} />
 	 */
+	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
+	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
+	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
-	import {
-		agruparEtapas,
-		etapasDoFluxo,
-		legendaDoPrazo,
-		siglasDosResponsaveis
-	} from '$lib/utils/etapasMobile';
-	import { plural } from '$lib/utils/colecaoCapa';
+	import { agruparEtapas, legendaDoPrazo, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
 	import type { EtapaDetail } from '$lib/types/projectDetail';
 
 	interface Props {
@@ -35,48 +41,46 @@
 
 	let concluidasAbertas = $state(false);
 
-	const total = $derived(etapasDoFluxo(etapas).length);
 	const grupos = $derived(agruparEtapas(etapas, hojeIso));
+	/** Grupo cujo cartão termina com "Nova etapa +" (`null` = não há etapa aberta). */
+	const grupoDaNovaEtapa = $derived(
+		[...grupos].reverse().find((g) => g.grupo !== 'concluidas')?.grupo ?? null
+	);
 	const idDoGrupo = $props.id();
 </script>
 
+{#snippet novaEtapa()}
+	<LinhaAcaoMobile rotulo="Nova etapa" abreDialogo onAcionar={onNovaEtapa} />
+{/snippet}
+
 <div class="etapas">
-	<div class="contagem">
-		<p>{plural(total, 'etapa')}</p>
-		{#if podeCriar}
-			<button type="button" class="nova" aria-haspopup="dialog" onclick={onNovaEtapa}>
-				<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-					<path d="M10 3.5v13M3.5 10h13" />
-				</svg>
-				Nova etapa
-			</button>
-		{/if}
-	</div>
+	{#if grupos.length === 0}
+		<CartaoVazio
+			icone="etapas"
+			texto="Nenhuma etapa neste projeto."
+			acao={podeCriar ? { rotulo: 'Nova etapa', aoTocar: onNovaEtapa, abreDialogo: true } : undefined}
+		/>
+	{:else if podeCriar && grupoDaNovaEtapa === null}
+		<div class="cartao sozinho">{@render novaEtapa()}</div>
+	{/if}
 
 	{#each grupos as grupo (grupo.grupo)}
 		{@const recolhivel = grupo.grupo === 'concluidas'}
 		{@const aberto = !recolhivel || concluidasAbertas}
 		<section class="grupo" aria-labelledby={`${idDoGrupo}-${grupo.grupo}`}>
-			<h2 class="titulo-grupo" id={`${idDoGrupo}-${grupo.grupo}`}>
-				{#if recolhivel}
-					<button
-						type="button"
-						class="recolher"
-						aria-expanded={concluidasAbertas}
-						aria-controls={`${idDoGrupo}-${grupo.grupo}-lista`}
-						onclick={() => (concluidasAbertas = !concluidasAbertas)}
-					>
-						<svg class="seta" class:girada={concluidasAbertas} viewBox="0 0 8 14" width="8" height="14" aria-hidden="true">
-							<path d="M1.5 1.5 6.5 7l-5 5.5" />
-						</svg>
-						{grupo.rotulo}
-						<span class="selo">{grupo.etapas.length}</span>
-					</button>
-				{:else}
-					{grupo.rotulo}
-					<span class="selo" class:perigo={grupo.grupo === 'vencidas'}>{grupo.etapas.length}</span>
-				{/if}
-			</h2>
+			<TituloDoGrupo
+				id={`${idDoGrupo}-${grupo.grupo}`}
+				rotulo={grupo.rotulo}
+				contagem={grupo.etapas.length}
+				perigo={grupo.grupo === 'vencidas'}
+				recolher={recolhivel
+					? {
+							aberto: concluidasAbertas,
+							controla: `${idDoGrupo}-${grupo.grupo}-lista`,
+							onAlternar: () => (concluidasAbertas = !concluidasAbertas)
+						}
+					: undefined}
+			/>
 			{#if aberto}
 				<div class="cartao" id={`${idDoGrupo}-${grupo.grupo}-lista`}>
 					{#each grupo.etapas as etapa (etapa.id)}
@@ -98,6 +102,7 @@
 							</LinhaLista>
 						</div>
 					{/each}
+					{#if podeCriar && grupo.grupo === grupoDaNovaEtapa}{@render novaEtapa()}{/if}
 				</div>
 			{/if}
 		</section>
@@ -105,98 +110,14 @@
 </div>
 
 <style>
-	.contagem {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		min-height: 44px;
-	}
-	.contagem p {
-		margin: 0;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
-	}
-	.nova {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 44px;
-		margin-right: -2px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--ds-color-primary-600);
-		font: inherit;
-		font-size: 17px;
-		font-weight: 600;
-	}
-	.nova path {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-	}
 	.grupo {
 		margin-top: 4px;
 	}
 	.grupo + .grupo {
 		margin-top: 24px;
 	}
-	.titulo-grupo {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 32px;
-		margin: 0 0 8px;
-		font-size: 20px;
-		line-height: 24px;
-		font-weight: 700;
-	}
-	.recolher {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 44px;
-		margin: -6px 0;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: inherit;
-		font: inherit;
-	}
-	.seta {
-		margin-right: 4px;
-		color: var(--ds-color-neutral-600);
-		transition: transform 0.16s ease;
-	}
-	.seta.girada {
-		transform: rotate(90deg);
-	}
-	.seta path {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	.selo {
-		min-width: 22px;
-		height: 22px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: 0 7px;
-		border-radius: 7px;
-		background: var(--ds-color-neutral-100);
-		color: var(--ds-color-neutral-600);
-		font-size: 15px;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-	.selo.perigo {
-		background: var(--ds-color-danger-50);
-		color: var(--ds-color-danger-600);
+	.cartao.sozinho {
+		margin: 4px 0 20px;
 	}
 	.cartao {
 		border-radius: 16px;
@@ -215,14 +136,7 @@
 	.perigo {
 		color: var(--ds-color-danger-600);
 	}
-	.nova:focus-visible,
-	.recolher:focus-visible {
-		outline: 3px solid var(--ds-color-focus-ring);
-		outline-offset: 2px;
-		border-radius: 8px;
-	}
 	@media (prefers-reduced-motion: reduce) {
-		.seta,
 		.item.destaque {
 			transition: none;
 		}

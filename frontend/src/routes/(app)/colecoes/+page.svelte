@@ -24,8 +24,10 @@
 	 * catálogo de `/projetos`. A lista se re-busca quando o sino percebe que o
 	 * conjunto de convites mudou (convite novo chegou ou foi revogado).
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { base } from '$app/paths';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import ColecoesMobile from '$lib/components/colecoes-mobile/ColecoesMobile.svelte';
 	import {
 		apagarColecao,
 		fetchColecoes,
@@ -161,12 +163,22 @@
 	});
 
 	onMount(() => {
-		void load();
-		void loadConvites();
 		return () => {
 			inFlight?.abort();
 			convitesInFlight?.abort();
 		};
+	});
+
+	// A 1ª carga é do desktop; no celular quem carrega é o ColecoesMobile. Ao
+	// virar desktop (giro, janela alargada) a carga acontece aqui, uma vez.
+	let carregouNoDesktop = false;
+	$effect(() => {
+		if ($telaMobile || carregouNoDesktop) return;
+		carregouNoDesktop = true;
+		untrack(() => {
+			void load();
+			void loadConvites();
+		});
 	});
 
 	const COMBINING_MARKS = /[̀-ͯ]/g;
@@ -281,6 +293,10 @@
 	<title>ProjetosRJ — Coleções</title>
 </svelte:head>
 
+<!-- Celular (até 767px): lista no desenho mobile; o desktop abaixo não muda. -->
+{#if $telaMobile}
+	<ColecoesMobile />
+{:else}
 <section aria-labelledby="colecoes-title" class="flex flex-col gap-4">
 	<!-- CARD ÚNICO header + toolbar (padrão de Projetos/Pendentes/Tarefas). -->
 	<div class="rounded-xl border border-border-subtle bg-surface shadow-sm">
@@ -421,6 +437,7 @@
 		{/if}
 	{/if}
 </section>
+{/if}
 
 <!-- Antes do NovaColecaoModal no DOM: o de criação empilha por cima e fica com o Esc. -->
 <SugerirColecoesModal

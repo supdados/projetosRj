@@ -221,3 +221,46 @@ export function buildOrgaoTreeRows<T extends OrgaoTreeOptionLike>(
 	flatten(tree, 0);
 	return out;
 }
+
+/** Marca de "há mais níveis acima" no caminho curto da folha "Área" mobile. */
+export const RETICENCIAS_DO_CAMINHO = '…';
+
+/** Rótulo de um ancestral no caminho: a sigla, ou o nome quando não há sigla. */
+function rotuloDoAncestral(ancestral: OrgaoTreeOptionLike): string {
+	return ancestral.sigla || ancestral.nome || '';
+}
+
+/**
+ * Caminho CURTO de uma área nos resultados de busca da folha "Área" mobile:
+ * só os `max` ancestrais mais próximos, sem a raiz absoluta (a de `pai_id`
+ * nulo, o GOVRJ — prefixo comum a tudo, logo ruído), com "…" na frente quando
+ * sobram níveis acima. A raiz de um escopo parcial (não-admin: o vínculo vira
+ * raiz, mas tem `pai_id`) é um ancestral comum e entra no caminho.
+ *
+ * `ancestrais` vem da raiz ao pai. Área de 1º nível (filha direta da raiz)
+ * devolve `[]` — sem 3ª linha.
+ *
+ * Exemplo:
+ *   caminhoCurtoDaArea([GOVRJ, SETD, GABSEC, SUBEDD]) // → ['…', 'GABSEC', 'SUBEDD']
+ *   caminhoCurtoDaArea([GOVRJ, SETD, GABSEC])         // → ['SETD', 'GABSEC']
+ *   caminhoCurtoDaArea([GOVRJ])                       // → []
+ */
+export function caminhoCurtoDaArea(ancestrais: readonly OrgaoTreeOptionLike[], max = 2): string[] {
+	const semRaiz = ancestrais.filter((ancestral) => ancestral.pai_id != null);
+	const proximos = semRaiz.slice(Math.max(semRaiz.length - max, 0)).map(rotuloDoAncestral);
+	if (semRaiz.length <= max) return proximos;
+	return [RETICENCIAS_DO_CAMINHO, ...proximos];
+}
+
+/**
+ * Texto da 3ª linha do resultado: "em " + segmentos unidos por " › "; `null`
+ * quando não há caminho (a linha some).
+ *
+ * Exemplo:
+ *   textoDoCaminhoCurto(['…', 'GABSEC', 'SUBEDD']) // → 'em … › GABSEC › SUBEDD'
+ *   textoDoCaminhoCurto([])                        // → null
+ */
+export function textoDoCaminhoCurto(segmentos: readonly string[]): string | null {
+	if (segmentos.length === 0) return null;
+	return `em ${segmentos.join(' › ')}`;
+}

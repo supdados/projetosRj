@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * Folha "Situação" da etapa no celular (abre pela pílula do detalhe): as
-	 * três situações do fluxo da etapa — Não iniciada, Em andamento, Concluída —
-	 * com o ícone de cada uma e o check na atual. A troca usa os endpoints do
+	 * Folha "Situação" da etapa no celular (abre pela linha "Situação" do
+	 * cartão de detalhes): as três situações do fluxo da etapa — Não iniciada,
+	 * Em andamento, Concluída — com o ícone de cada uma e o check na atual. A troca usa os endpoints do
 	 * desktop (`toggle-iniciada` / `toggle`); quando o backend recusa (ex.:
 	 * tarefas abertas, sem responsável), a mensagem dele aparece aqui.
 	 */

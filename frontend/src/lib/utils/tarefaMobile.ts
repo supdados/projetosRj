@@ -56,7 +56,7 @@ export const TIPOS_DA_TAREFA: readonly OpcaoDeTarefa[] = [
 export const MENSAGEM_SO_O_CRIADOR_FINALIZA =
 	'Apenas o criador da tarefa pode movê-la para Finalizada.';
 
-/** Botão primário ao lado da pílula de situação. */
+/** Próximo passo da tarefa: o botão fixo do rodapé, acima do campo de comentário. */
 export interface ProximoPasso {
 	rotulo: string;
 	destino: TaskStatus;
@@ -209,4 +209,31 @@ export function erroDeTamanhoDoAnexo(bytes: number): string | null {
 	if (bytes <= LIMITE_DO_ANEXO_BYTES) return null;
 	const mb = (bytes / (1024 * 1024)).toFixed(1).replace('.', ',');
 	return `O arquivo tem ${mb} MB; o limite é 10 MB.`;
+}
+
+/** Botão do próximo passo no rodapé (`BotaoAcaoRodape`, 50) + a folga acima dele (12). */
+const ALTURA_DO_PASSO_NO_RODAPE_PX = 50 + 12;
+
+/**
+ * Altura (px) que o botão do próximo passo ocupa no rodapé do detalhe da
+ * tarefa, acima de `--menu-base`. A tela soma isso ao respiro do fim da
+ * página e à base do aviso; sem passo não há nada fixo embaixo.
+ *
+ * Exemplo:
+ *   alturaDoPassoNoRodape(true)  // → 62 (botão 50 + folga 12)
+ *   alturaDoPassoNoRodape(false) // → 0
+ */
+export function alturaDoPassoNoRodape(temPasso: boolean): number {
+	return temPasso ? ALTURA_DO_PASSO_NO_RODAPE_PX : 0;
+}
+
+/**
+ * Começo da descrição da tarefa numa linha só (quebras e espaços repetidos
+ * viram um espaço), para a linha de contexto das folhas; o corte com "…" é do CSS.
+ *
+ * Exemplo:
+ *   contextoDaTarefa('Revisar edital\n\ncom o jurídico') // → 'Revisar edital com o jurídico'
+ */
+export function contextoDaTarefa(descricao: string): string {
+	return descricao.replace(/\s+/g, ' ').trim();
 }

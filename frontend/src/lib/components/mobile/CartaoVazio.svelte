@@ -1,0 +1,117 @@
+<script lang="ts">
+	/**
+	 * Vazio dentro do cartão da lista no app mobile (desenho 3C de 05/12/2026).
+	 *
+	 * - Cheio (padrão): o cartão branco aparece mesmo sem itens, com ícone 40
+	 *   neutral-400 e a frase 15 neutral-600 centralizados (mínimo 164 de
+	 *   altura); embaixo, separada por fio, a linha de ação ("Nova tarefa +").
+	 *   Ex.: projeto sem nenhuma tarefa / sem nenhuma etapa.
+	 * - Leve (`leve`): uma linha só, ícone 22 + frase, e a ação sem "+"
+	 *   ("Limpar filtros"). Ex.: o filtro não achou nada.
+	 *
+	 * Sem `acao` (ex.: quem não pode criar), fica só o ícone e a frase.
+	 *
+	 * Exemplo:
+	 *   <CartaoVazio icone="documento" texto="Nenhuma tarefa neste projeto."
+	 *     acao={{ rotulo: 'Nova tarefa', aoTocar: onNovaTarefa, abreDialogo: true }} />
+	 *   <CartaoVazio leve icone="check" texto="Nenhuma tarefa finalizada."
+	 *     acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }} />
+	 */
+	import LinhaAcaoMobile from './LinhaAcaoMobile.svelte';
+	import type { AcaoDoVazio, IconeDoVazio } from './tipos';
+
+	interface Props {
+		texto: string;
+		icone: IconeDoVazio;
+		leve?: boolean;
+		acao?: AcaoDoVazio;
+	}
+
+	let { texto, icone, leve = false, acao }: Props = $props();
+
+	const tamanho = $derived(leve ? 22 : 40);
+</script>
+
+{#snippet desenho()}
+	<svg class="icone" viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true">
+		{#if icone === 'documento'}
+			<path d="M6.5 3h7.2L18.5 8v11a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM13.5 3v5h5M8.5 13h7M8.5 16.5h4.5" />
+		{:else if icone === 'etapas'}
+			<circle cx="6" cy="6.5" r="1.8" />
+			<circle cx="6" cy="12" r="1.8" />
+			<circle cx="6" cy="17.5" r="1.8" />
+			<path d="M10.5 6.5H20M10.5 12H20M10.5 17.5H20" />
+		{:else if icone === 'check'}
+			<path class="grosso" d="M5 12.5 9.8 17 19 7.5" />
+		{:else}
+			<path d="M3.5 8h8.5M17 8h3.5M3.5 16h3M12 16h8.5" />
+			<circle cx="14.5" cy="8" r="2.5" />
+			<circle cx="9.5" cy="16" r="2.5" />
+		{/if}
+	</svg>
+{/snippet}
+
+<div class="cartao">
+	{#if leve}
+		<div class="linha-leve">{@render desenho()}<p>{texto}</p></div>
+	{:else}
+		<div class="corpo">{@render desenho()}<p>{texto}</p></div>
+	{/if}
+	{#if acao}
+		<LinhaAcaoMobile
+			rotulo={acao.rotulo}
+			mais={!leve}
+			fioAcima
+			abreDialogo={acao.abreDialogo ?? false}
+			onAcionar={acao.aoTocar}
+		/>
+	{/if}
+</div>
+
+<style>
+	.cartao {
+		display: flex;
+		flex-direction: column;
+		border-radius: 16px;
+		background: var(--ds-color-neutral-0);
+		overflow: hidden;
+	}
+	.corpo {
+		min-height: 164px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		padding: 24px 16px;
+		text-align: center;
+	}
+	.linha-leve {
+		min-height: 50px;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 10px 16px;
+	}
+	p {
+		margin: 0;
+		font-size: 15px;
+		line-height: 20px;
+		color: var(--ds-color-neutral-600);
+	}
+	.icone {
+		flex: none;
+		color: var(--ds-color-neutral-400);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.linha-leve .icone {
+		stroke-width: 1.8;
+	}
+	.icone .grosso {
+		stroke-width: 2.4;
+	}
+</style>

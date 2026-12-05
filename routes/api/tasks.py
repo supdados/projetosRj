@@ -42,6 +42,9 @@ from .serializers import serialize_orgao_option, serialize_task_card
 #: ativo filtrado por status, espelhando o atalho Jinja sem duplicar query.
 _HUB_LIST_MODES = {"ativas", "arquivadas", "finalizadas"}
 
+#: Valores de ``?todas=`` que desligam a paginação por grupo (lista mobile).
+_TODAS_VERDADEIRO = {"1", "true", "sim"}
+
 
 def _serialize_hub_group(
     group: dict[str, Any], counts: dict[int, TaskCardCounts]
@@ -142,6 +145,22 @@ def _resolve_hub_list_mode(raw_mode: str) -> tuple[bool, str, str]:
     return False, "", modo
 
 
+def _hub_groups_per_page(raw_todas: str | None) -> int | None:
+    """Grupos por página do hub: ``None`` (sem paginação) quando ``?todas=1``.
+
+    A página Tarefas do celular agrupa por SITUAÇÃO e filtra no aparelho, então
+    precisa do escopo inteiro do usuário numa chamada só (paginar por projeto
+    repetiria ``project_options`` a cada página). Sem o parâmetro, segue a
+    paginação de ``HUB_GROUPS_PER_PAGE`` grupos do desktop.
+
+    Exemplo: ``_hub_groups_per_page("1")`` -> ``None``;
+    ``_hub_groups_per_page(None)`` -> ``HUB_GROUPS_PER_PAGE``.
+    """
+    if (raw_todas or "").strip().lower() in _TODAS_VERDADEIRO:
+        return None
+    return HUB_GROUPS_PER_PAGE
+
+
 @main_bp.route("/api/tarefas", methods=["GET"])
 @api_login_required
 def api_tarefas() -> Response | tuple[Response, int]:
@@ -155,7 +174,9 @@ def api_tarefas() -> Response | tuple[Response, int]:
     espelham os filtros do hub; ``?search=`` busca por substring na descrição da
     tarefa ou no título do projeto; ``?modo=`` alterna entre ``ativas`` (default),
     ``arquivadas`` e ``finalizadas``. ``?page=`` pagina por GRUPO de projeto
-    (``HUB_GROUPS_PER_PAGE`` grupos/página; metadados em ``pagination``).
+    (``HUB_GROUPS_PER_PAGE`` grupos/página; metadados em ``pagination``);
+    ``?todas=1`` (opcional, usado pela página Tarefas do celular) devolve todos
+    os grupos numa página só.
 
     Returns:
         Envelope ``{"ok": true, "data": {...}}`` com HTTP 200; ou
@@ -189,6 +210,6 @@ def api_tarefas() -> Response | tuple[Response, int]:
         apenas_orgao=filter_values["apenas_orgao_filter"],
         include_archived=include_archived,
         page=request.args.get("page", 1, type=int),
-        per_page=HUB_GROUPS_PER_PAGE,
+        per_page=_hub_groups_per_page(request.args.get("todas")),
     )
     return ok(_serialize_task_hub_context(context))

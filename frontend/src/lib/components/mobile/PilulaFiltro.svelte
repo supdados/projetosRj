@@ -5,9 +5,14 @@
 	 * (filtro aplicado) = fundo primary-50, borda primary-200, texto primary-700.
 	 * Abre a escolha numa folha (`aria-haspopup="dialog"`).
 	 *
+	 * Com `pressionada` definido vira pílula RÁPIDA liga/desliga (aba Tarefas do
+	 * projeto: "Minhas", "Alta prioridade"): sem chevron, `aria-pressed`, e o
+	 * visual ativo segue `pressionada`. `onAbrir` então alterna o filtro.
+	 *
 	 * Exemplo:
 	 *   <PilulaFiltro rotulo={situacao ?? 'Situação'} ativa={situacao !== null}
 	 *     onAbrir={() => (folha = 'situacao')} />
+	 *   <PilulaFiltro rotulo="Minhas" pressionada={minhas} onAbrir={alternarMinhas} />
 	 */
 	interface Props {
 		rotulo: string;
@@ -15,30 +20,38 @@
 		onAbrir: () => void;
 		/** Nome acessível mais completo (ex.: "Situação: No prazo. Trocar"). */
 		rotuloAcessivel?: string;
+		/** Definido = pílula liga/desliga (sem chevron, `aria-pressed`). */
+		pressionada?: boolean;
 	}
 
-	let { rotulo, ativa = false, onAbrir, rotuloAcessivel }: Props = $props();
+	let { rotulo, ativa = false, onAbrir, rotuloAcessivel, pressionada }: Props = $props();
+
+	const alterna = $derived(pressionada !== undefined);
 </script>
 
 <button
 	type="button"
 	class="pilula"
-	class:ativa
-	aria-haspopup="dialog"
+	class:ativa={alterna ? pressionada : ativa}
+	class:alterna
+	aria-haspopup={alterna ? undefined : 'dialog'}
+	aria-pressed={pressionada}
 	aria-label={rotuloAcessivel}
 	onclick={onAbrir}
 >
 	<span class="nome">{rotulo}</span>
-	<svg viewBox="0 0 12 8" aria-hidden="true">
-		<path
-			d="M1.5 1.5 6 6l4.5-4.5"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		/>
-	</svg>
+	{#if !alterna}
+		<svg viewBox="0 0 12 8" aria-hidden="true">
+			<path
+				d="M1.5 1.5 6 6l4.5-4.5"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+	{/if}
 </button>
 
 <style>
@@ -59,6 +72,10 @@
 		font-size: 15px;
 		line-height: 18px;
 		font-weight: 600;
+	}
+	/* Sem chevron, o respiro fica igual dos dois lados (desenho 6B). */
+	.pilula.alterna {
+		padding: 0 14px;
 	}
 	/* Alvo de toque de 44px sem engordar a pílula. */
 	.pilula::after {

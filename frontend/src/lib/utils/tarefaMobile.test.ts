@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
 	MENSAGEM_SO_O_CRIADOR_FINALIZA,
+	alturaDoPassoNoRodape,
 	alternarEscolha,
 	alternarPessoa,
+	contextoDaTarefa,
 	erroDeTamanhoDoAnexo,
 	filtrarPessoas,
 	linhaDeSituacao,
@@ -240,5 +242,27 @@ describe('formulário e comentário', () => {
 	it('anexo acima de 10 MB tem mensagem; dentro do limite não', () => {
 		expect(erroDeTamanhoDoAnexo(10 * 1024 * 1024)).toBeNull();
 		expect(erroDeTamanhoDoAnexo(12.5 * 1024 * 1024)).toBe('O arquivo tem 12,5 MB; o limite é 10 MB.');
+	});
+});
+
+describe('rodapé do detalhe da tarefa', () => {
+	it('com próximo passo, reserva o botão (50) e a folga (12)', () => {
+		expect(alturaDoPassoNoRodape(true)).toBe(62);
+	});
+
+	it('sem próximo passo, nada fixo embaixo', () => {
+		expect(alturaDoPassoNoRodape(false)).toBe(0);
+	});
+});
+
+describe('contexto da folha de comentário', () => {
+	it('junta as linhas da descrição numa só', () => {
+		expect(contextoDaTarefa('Revisar edital\n\n  com o   jurídico ')).toBe(
+			'Revisar edital com o jurídico'
+		);
+	});
+
+	it('descrição vazia vira texto vazio', () => {
+		expect(contextoDaTarefa('  \n ')).toBe('');
 	});
 });

@@ -213,6 +213,16 @@ export function textoDoBotaoMostrar(total: number | null): string {
 }
 
 /**
+ * O que o cartão de projeto mobile (`projetos-mobile/ProjetoCartaoMobile`)
+ * desenha. Um `Project` da lista serve inteiro; a linha da coleção vira este
+ * formato em `utils/colecoesMobile.ts` (`projetoDoCartao`).
+ */
+export type ProjetoDoCartao = Pick<
+	Project,
+	'id' | 'titulo' | 'etapas_concluidas' | 'total_workflow_etapas' | 'orgao' | 'orgao_sigla'
+>;
+
+/**
  * Linha cinza do cartão: o órgão (campo `orgao`, como no desenho) e, se vazio,
  * a sigla da área responsável.
  */

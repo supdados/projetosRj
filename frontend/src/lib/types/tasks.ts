@@ -114,6 +114,8 @@ export interface TaskHubQuery extends TaskHubFilterValues {
 	modo?: TaskHubModo;
 	/** Página (1-based) da lista paginada por grupo de projeto. */
 	page?: number;
+	/** `?todas=1`: todos os grupos numa página só (página Tarefas do celular). */
+	todas?: boolean;
 }
 
 /**

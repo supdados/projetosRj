@@ -190,7 +190,7 @@ export function chamadaDoFluxo(atual: FluxoDaEtapa, alvo: FluxoDaEtapa): 'toggle
 	return 'toggle';
 }
 
-/** Botão primário do detalhe: o próximo passo real da etapa, ou `null` se concluída. */
+/** Botão fixo do rodapé do detalhe: o próximo passo real da etapa, ou `null` se concluída. */
 export function proximoPasso(
 	etapa: Pick<EtapaDoFluxo, 'iniciada' | 'done'>
 ): { rotulo: string; alvo: FluxoDaEtapa } | null {

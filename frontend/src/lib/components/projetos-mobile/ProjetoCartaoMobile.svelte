@@ -8,16 +8,18 @@
 	 * "Com atraso" / "No prazo" quando se sabe (`utils/atrasoDosCartoes.ts`) e
 	 * fica vazia enquanto não se sabe.
 	 *
+	 * Também é o cartão dos projetos no detalhe da coleção (mesma aparência).
+	 *
 	 * Exemplo:
 	 *   <ProjetoCartaoMobile projeto={p} atrasado={atrasoDoProjeto(p, '', mapa)} />
 	 */
 	import { base } from '$app/paths';
 	import BarraProgressoEtapas from '$lib/components/mobile/BarraProgressoEtapas.svelte';
-	import type { Project } from '$lib/types/entities';
-	import { orgaoDoCartao } from '$lib/utils/projetosMobile';
+	import { orgaoDoCartao, type ProjetoDoCartao } from '$lib/utils/projetosMobile';
 
 	interface Props {
-		projeto: Project;
+		/** Projeto da lista ou linha de coleção (`colecoesMobile.projetoDoCartao`). */
+		projeto: ProjetoDoCartao;
 		/** `true` com atraso, `false` no prazo, `null` não se sabe. */
 		atrasado: boolean | null;
 	}

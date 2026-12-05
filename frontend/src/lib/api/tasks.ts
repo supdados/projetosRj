@@ -33,6 +33,7 @@ function buildQuery(query: TaskHubQuery): string {
 	const params = taskFilterParams(query);
 	if (query.modo) params.set('modo', query.modo);
 	if (query.page && query.page > 1) params.set('page', String(query.page));
+	if (query.todas) params.set('todas', '1');
 	const qs = params.toString();
 	return qs ? `?${qs}` : '';
 }
