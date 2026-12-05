@@ -12,18 +12,26 @@
 	 *   aviso warning/danger (o foco ficaria disputando a leitura do aviso).
 	 *
 	 * O POST continua formulário nativo (`LocalLoginForm`), sem fetch.
+	 *
+	 * Celular (até 767px de largura, `$telaMobile` — o mesmo corte do Início):
+	 * outra tela, `LoginMobile` (formulário numa folha), com o mesmo contexto e a
+	 * mesma URL; acima disso, o desktop de sempre. A troca é pela media query (SPA
+	 * sem SSR: o valor já é o certo na 1ª renderização) e não por CSS, para não
+	 * haver dois formulários com os mesmos `id` no DOM.
 	 */
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import AppFooter from '$lib/components/AppFooter.svelte';
 	import LoginBackdrop from '$lib/components/login/LoginBackdrop.svelte';
 	import LoginHero from '$lib/components/login/LoginHero.svelte';
+	import LoginMobile from '$lib/components/login/LoginMobile.svelte';
 	import LoginPanel from '$lib/components/login/LoginPanel.svelte';
 	import { fetchLoginContexto } from '$lib/api/loginContext';
 	import type { LoginContexto } from '$lib/types/login';
 	import { resolveLoginActions, type LoginContextoStatus } from '$lib/utils/loginActions';
 	import { readLoginUrlState } from '$lib/utils/loginParams';
 	import { hasBlockingServerFlash, readServerFlashes } from '$lib/utils/serverFlashes';
+	import { telaMobile } from '$lib/stores/telaMobile';
 
 	/** Teto de espera do contexto; passou disso, a tela segue como se tivesse falhado. */
 	const CONTEXTO_TIMEOUT_MS = 5000;
@@ -84,27 +92,36 @@
 	<title>Login - ProjetosRJ</title>
 </svelte:head>
 
-<!-- `overflow-x-clip`: o body da SPA não corta o eixo x (a tela Jinja cortava),
-     e a entrada lateral do painel faria a página rolar no celular. `clip` (e não
-     `hidden`) não cria contêiner de rolagem nem afeta o eixo y. -->
-<div class="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-canvas text-text-primary">
-	<LoginBackdrop />
+{#if $telaMobile}
+	<LoginMobile
+		next={urlState.next}
+		localAberto={urlState.localAberto}
+		{status}
+		govbrHabilitado={contexto?.govbr_habilitado ?? null}
+	/>
+{:else}
+	<!-- `overflow-x-clip`: o body da SPA não corta o eixo x (a tela Jinja cortava),
+	     e a entrada lateral do painel faria a página rolar no celular. `clip` (e não
+	     `hidden`) não cria contêiner de rolagem nem afeta o eixo y. -->
+	<div class="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-canvas text-text-primary">
+		<LoginBackdrop />
 
-	<!-- Landmark principal: o hero some abaixo de 960px e o painel com o
-	     formulário precisa estar dentro de um `<main>` em qualquer largura. -->
-	<main class="relative z-[1] flex flex-1">
-		<LoginHero estatisticas={contexto?.estatisticas ?? null} carregando={status === 'carregando'} />
-		<LoginPanel
-			next={urlState.next}
-			{view}
-			autofocus={autofoco}
-			onExpandir={() => (expandido = true)}
-		/>
-	</main>
+		<!-- Landmark principal: o hero some abaixo de 960px e o painel com o
+		     formulário precisa estar dentro de um `<main>` em qualquer largura. -->
+		<main class="relative z-[1] flex flex-1">
+			<LoginHero estatisticas={contexto?.estatisticas ?? null} carregando={status === 'carregando'} />
+			<LoginPanel
+				next={urlState.next}
+				{view}
+				autofocus={autofoco}
+				onExpandir={() => (expandido = true)}
+			/>
+		</main>
 
-	<!-- Acima do fundo decorativo (fixo, z-0): os motivos da faixa inferior não
-	     passam por cima da assinatura. -->
-	<div class="relative z-[1]">
-		<AppFooter />
+		<!-- Acima do fundo decorativo (fixo, z-0): os motivos da faixa inferior não
+		     passam por cima da assinatura. -->
+		<div class="relative z-[1]">
+			<AppFooter />
+		</div>
 	</div>
-</div>
+{/if}

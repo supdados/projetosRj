@@ -42,9 +42,15 @@
 	interface Props {
 		/** Usuário logado; `null` (boot/sem sessão) não consulta nada. */
 		userId: number | null;
+		/**
+		 * `topnav` (padrão): o botão quadrado da barra do desktop. `clara`: o
+		 * topo claro do Início mobile — alvo de 44px e sino de traço de 22px;
+		 * muda só o botão; o polling, o ponto e o dropdown são os mesmos.
+		 */
+		aparencia?: 'topnav' | 'clara';
 	}
 
-	let { userId }: Props = $props();
+	let { userId, aparencia = 'topnav' }: Props = $props();
 
 	/** Leve o bastante para rodar sempre; a aba oculta pula o tique. */
 	const RESUMO_INTERVALO_MS = 60_000;
@@ -229,28 +235,50 @@
 		aria-expanded={notifOpen}
 		title={rotulo}
 		aria-label={rotulo}
+		class:sino-claro={aparencia === 'clara'}
 		class="relative inline-flex h-[1.95rem] w-[1.95rem] items-center justify-center rounded-md border border-transparent text-md transition-ui duration-[180ms] focus:outline-none focus-visible:ring-2 focus-visible:ring-on-brand {notifOpen
 			? 'border-surface-elevated bg-surface-elevated text-brand dark:border-[color-mix(in_srgb,var(--ds-color-neutral-0)_10%,transparent)] dark:bg-[color-mix(in_srgb,var(--ds-color-neutral-0)_15%,transparent)] dark:text-white'
 			: 'bg-transparent text-on-brand-muted hover:bg-on-brand-hover hover:text-on-topnav'}"
 	>
-		<svg
-			width="20"
-			height="20"
-			viewBox="0 0 24 24"
-			fill="currentColor"
-			class="shrink-0"
-			aria-hidden="true"
-		>
-			{#each APP_ICONS.sino as p (p.d)}
-				<path d={p.d} opacity={p.opacity} />
-			{/each}
-			<g class="nav-fade" opacity={notifOpen ? 1 : 0}
-				><circle cx="12" cy="21" r="1.7" opacity=".48" /></g
+		{#if aparencia === 'clara'}
+			<svg
+				width="22"
+				height="22"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.8"
+				stroke-linejoin="round"
+				class="shrink-0"
+				aria-hidden="true"
 			>
-			<g class="nav-fade" opacity={pontoAceso ? 1 : 0}
-				><circle cx="17.4" cy="6.1" r="3.3" fill="#B45A45" /></g
+				<path
+					d="M12 3.2a6 6 0 0 1 6 6v4.6l1.7 2.6c.3.5 0 1.1-.6 1.1H4.9c-.6 0-.9-.6-.6-1.1L6 13.8V9.2a6 6 0 0 1 6-6zM9.8 20.2a2.4 2.4 0 0 0 4.4 0"
+				/>
+				<g class="nav-fade" opacity={pontoAceso ? 1 : 0}
+					><circle class="ponto-sino-claro" cx="18" cy="5.4" r="3.3" /></g
+				>
+			</svg>
+		{:else}
+			<svg
+				width="20"
+				height="20"
+				viewBox="0 0 24 24"
+				fill="currentColor"
+				class="shrink-0"
+				aria-hidden="true"
 			>
-		</svg>
+				{#each APP_ICONS.sino as p (p.d)}
+					<path d={p.d} opacity={p.opacity} />
+				{/each}
+				<g class="nav-fade" opacity={notifOpen ? 1 : 0}
+					><circle cx="12" cy="21" r="1.7" opacity=".48" /></g
+				>
+				<g class="nav-fade" opacity={pontoAceso ? 1 : 0}
+					><circle cx="17.4" cy="6.1" r="3.3" fill="#B45A45" /></g
+				>
+			</svg>
+		{/if}
 	</button>
 
 	{#if notifOpen}
@@ -346,5 +374,30 @@
 		.nav-fade {
 			transition: none;
 		}
+	}
+
+	/* Aparência clara (topo do Início mobile): alvo de 44px, sino escuro.
+	   `[aria-haspopup]` sobe a especificidade acima dos utilitários (inclusive
+	   os de :hover, que no toque ficam presos e pintariam o sino de branco). */
+	.sino-claro[aria-haspopup] {
+		width: 44px;
+		height: 44px;
+		border-color: transparent;
+		border-radius: 22px;
+		background: transparent;
+		color: var(--ds-color-neutral-900);
+	}
+	.sino-claro[aria-haspopup]:active,
+	.sino-claro[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--ds-color-neutral-900) 8%, transparent);
+	}
+	.sino-claro[aria-haspopup]:focus-visible {
+		--tw-ring-color: var(--ds-color-focus-ring);
+	}
+	/* O mesmo ponto do desktop, com um anel da cor do fundo que o descola do traço. */
+	.ponto-sino-claro {
+		fill: #b45a45;
+		stroke: var(--ds-color-neutral-50);
+		stroke-width: 1.6;
 	}
 </style>

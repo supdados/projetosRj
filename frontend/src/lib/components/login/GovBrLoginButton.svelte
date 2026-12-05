@@ -7,29 +7,47 @@
 	 * origens; sem o atributo o router do Kit interceptaria o clique (mesma origem)
 	 * antes de cair na navegação nativa — mesmo padrão do link de logout no topnav.
 	 *
+	 * `variante="celular"`: o mesmo botão na medida da tela do celular (56px de
+	 * altura, texto 17px, borda de 1px, marca com 22px), com retorno ao toque. O
+	 * desenho do desktop (`painel`) não muda.
+	 *
 	 * Exemplo:
 	 *   <GovBrLoginButton next="/projetos/1" />  →  href="/login/govbr?next=%2Fprojetos%2F1"
+	 *   <GovBrLoginButton {next} variante="celular" />
 	 */
 	import { buildGovbrLoginHref } from '$lib/utils/loginParams';
 
 	interface Props {
 		/** Destino depois do login, repassado ao servidor (que o valida). */
 		next: string;
+		/** `painel` (desktop, padrão) ou `celular` (tela de login até 767px). */
+		variante?: 'painel' | 'celular';
 	}
 
-	let { next }: Props = $props();
+	let { next, variante = 'painel' }: Props = $props();
 
 	const href = $derived(buildGovbrLoginHref(next));
+
+	// Classes literais: o Tailwind só gera o que aparece inteiro no fonte.
+	const ESTILO = {
+		painel: {
+			botao:
+				'govbr-btn flex h-[50px] w-full items-center justify-center gap-2 rounded-lg text-base font-semibold no-underline transition-ui duration-fast',
+			marca: 'block h-5 w-auto shrink-0'
+		},
+		celular: {
+			botao:
+				'govbr-btn govbr-btn--celular flex h-14 w-full items-center justify-center gap-2.5 rounded-lg px-4 text-[17px] font-bold no-underline transition-ui duration-fast',
+			marca: 'block h-[22px] w-auto shrink-0'
+		}
+	} as const;
+
+	const estilo = $derived(ESTILO[variante]);
 </script>
 
-<a
-	{href}
-	data-sveltekit-reload
-	aria-label="Entrar com GOV.BR"
-	class="govbr-btn flex h-[50px] w-full items-center justify-center gap-2 rounded-lg text-base font-semibold no-underline transition-ui duration-fast"
->
+<a {href} data-sveltekit-reload aria-label="Entrar com GOV.BR" class={estilo.botao}>
 	<span class="leading-none">Entrar com</span>
-	<img src="/static/img/govbr-colorido-b.png" alt="gov.br" class="block h-5 w-auto shrink-0" />
+	<img src="/static/img/govbr-colorido-b.png" alt="gov.br" class={estilo.marca} />
 </a>
 
 <style>
@@ -83,5 +101,21 @@
 		.govbr-btn:hover {
 			transform: none;
 		}
+	}
+
+	/* Celular: borda de 1px do desenho aprovado. No toque o :hover "gruda" depois
+	   do toque (iOS) e deixaria o botão subido; o retorno é o fundo do hover só
+	   enquanto o dedo está no botão. */
+	.govbr-btn--celular {
+		border-width: 1px;
+	}
+
+	.govbr-btn--celular:hover {
+		transform: none;
+		box-shadow: none;
+	}
+
+	.govbr-btn--celular:active {
+		background: var(--govbr-azul-fundo-hover);
 	}
 </style>

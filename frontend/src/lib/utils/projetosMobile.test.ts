@@ -1,0 +1,243 @@
+import { describe, expect, it } from 'vitest';
+import type { Project } from '$lib/types/entities';
+import {
+	buscaDaUrl,
+	chaveDaConsulta,
+	consultaDaLista,
+	contarFiltrosAtivos,
+	folhaTemFiltro,
+	juntarProjetos,
+	lerFiltrosDaUrl,
+	orgaoDoCartao,
+	prioridadesDaFolha,
+	rotuloDaPilulaArea,
+	rotuloDaPilulaPrioridade,
+	rotuloDaPilulaSituacao,
+	situacaoValida,
+	textoDeProjetos,
+	textoDoBotaoMostrar,
+	trocarPrimeiraPagina,
+	type ConsultaDosProjetos,
+	type FiltrosDaFolha
+} from './projetosMobile';
+
+const SEM_FILTRO: FiltrosDaFolha = { situacao: '', prioridade: '', area: null };
+
+function consulta(parcial: Partial<ConsultaDosProjetos> = {}): ConsultaDosProjetos {
+	return { busca: '', folha: SEM_FILTRO, deFora: {}, ...parcial };
+}
+
+function projeto(id: number): Project {
+	return { id, titulo: `P${id}` } as Project;
+}
+
+describe('lerFiltrosDaUrl', () => {
+	it('lê o link do Início com atraso', () => {
+		expect(lerFiltrosDaUrl(new URLSearchParams('atraso=atrasado'))).toEqual({
+			busca: '',
+			situacao: 'atrasado',
+			prioridade: '',
+			orgao: null,
+			deFora: {}
+		});
+	});
+
+	it('lê os nomes do desktop e guarda o que o celular não mostra', () => {
+		const url = new URLSearchParams(
+			'search=painel&orgao=61&apenas_orgao=1&status=Finalizado&prioridade=alta&delivery_type=Sistema&colecao=12&objetivo=3'
+		);
+		expect(lerFiltrosDaUrl(url)).toEqual({
+			busca: 'painel',
+			situacao: '',
+			prioridade: 'alta',
+			orgao: 61,
+			deFora: {
+				status: 'Finalizado',
+				apenas_orgao: true,
+				delivery_type: 'Sistema',
+				objetivo: '3',
+				colecao: 12
+			}
+		});
+	});
+
+	it('aceita `q` como busca e status vazio como "todos os status"', () => {
+		const lido = lerFiltrosDaUrl(new URLSearchParams('q=sei&status='));
+		expect(lido.busca).toBe('sei');
+		expect(lido.deFora.status).toBe('');
+	});
+
+	it('ignora valores inválidos', () => {
+		const lido = lerFiltrosDaUrl(new URLSearchParams('atraso=talvez&orgao=abc&colecao=-2'));
+		expect(lido.situacao).toBe('');
+		expect(lido.orgao).toBeNull();
+		expect(lido.deFora.colecao).toBeUndefined();
+	});
+});
+
+describe('situacaoValida', () => {
+	it('só aceita os valores da API', () => {
+		expect(situacaoValida('no_prazo')).toBe('no_prazo');
+		expect(situacaoValida('atrasado')).toBe('atrasado');
+		expect(situacaoValida('Atrasado')).toBe('');
+		expect(situacaoValida(null)).toBe('');
+	});
+});
+
+describe('consultaDaLista', () => {
+	it('sem filtros pede a página e o tamanho padrão', () => {
+		expect(consultaDaLista(consulta(), 1)).toEqual({ page: 1, per_page: 40 });
+	});
+
+	it('monta os filtros da folha, a busca e os de fora', () => {
+		const query = consultaDaLista(
+			consulta({
+				busca: '  sei ',
+				folha: { situacao: 'no_prazo', prioridade: 'urgente', area: 61 },
+				deFora: { status: 'Vigente', apenas_orgao: true }
+			}),
+			3
+		);
+		expect(query).toEqual({
+			status: 'Vigente',
+			apenas_orgao: true,
+			orgao: 61,
+			atraso: 'no_prazo',
+			prioridade: 'urgente',
+			q: 'sei',
+			page: 3,
+			per_page: 40
+		});
+	});
+
+	it('contagem usa 1 por página; sem área não manda apenas_orgao', () => {
+		const query = consultaDaLista(consulta({ deFora: { apenas_orgao: true } }), 1, 1);
+		expect(query).toEqual({ page: 1, per_page: 1 });
+	});
+});
+
+describe('chaveDaConsulta', () => {
+	it('muda com o filtro e não com a página', () => {
+		const a = chaveDaConsulta(consulta());
+		const b = chaveDaConsulta(consulta({ folha: { ...SEM_FILTRO, situacao: 'atrasado' } }));
+		expect(a).not.toBe(b);
+		expect(chaveDaConsulta(consulta())).toBe(a);
+	});
+});
+
+describe('buscaDaUrl', () => {
+	it('sem filtros fica vazia', () => {
+		expect(buscaDaUrl(consulta(), null)).toBe('');
+	});
+
+	it('usa os nomes do desktop; a área só vai se veio da URL', () => {
+		const filtrada = consulta({
+			busca: 'radar',
+			folha: { situacao: 'no_prazo', prioridade: 'alta', area: 61 },
+			deFora: { status: '' }
+		});
+		expect(buscaDaUrl(filtrada, null)).toBe('?search=radar&status=&prioridade=alta&atraso=no_prazo');
+		expect(buscaDaUrl(filtrada, 61)).toBe(
+			'?search=radar&orgao=61&status=&prioridade=alta&atraso=no_prazo'
+		);
+	});
+});
+
+describe('contarFiltrosAtivos / folhaTemFiltro', () => {
+	it('conta área, situação e prioridade', () => {
+		expect(contarFiltrosAtivos(SEM_FILTRO)).toBe(0);
+		expect(contarFiltrosAtivos({ ...SEM_FILTRO, area: 61 })).toBe(1);
+		expect(contarFiltrosAtivos({ situacao: 'no_prazo', prioridade: '', area: 61 })).toBe(2);
+		expect(contarFiltrosAtivos({ situacao: 'atrasado', prioridade: 'alta', area: 61 })).toBe(3);
+		expect(folhaTemFiltro(SEM_FILTRO)).toBe(false);
+		expect(folhaTemFiltro({ ...SEM_FILTRO, prioridade: 'baixa' })).toBe(true);
+	});
+});
+
+describe('rótulos das pílulas', () => {
+	it('mostram o nome do filtro ou o valor escolhido', () => {
+		expect(rotuloDaPilulaSituacao('')).toBe('Situação');
+		expect(rotuloDaPilulaSituacao('no_prazo')).toBe('No prazo');
+		expect(rotuloDaPilulaSituacao('atrasado')).toBe('Com atraso');
+		expect(rotuloDaPilulaPrioridade('')).toBe('Prioridade');
+		expect(rotuloDaPilulaPrioridade('media')).toBe('Média');
+	});
+});
+
+describe('prioridadesDaFolha', () => {
+	it('ordena como o desenho (Urgente, Alta, Média, Baixa) com os valores da API', () => {
+		expect(prioridadesDaFolha(['alta', 'baixa', 'media', 'urgente'])).toEqual([
+			{ valor: 'urgente', rotulo: 'Urgente' },
+			{ valor: 'alta', rotulo: 'Alta' },
+			{ valor: 'media', rotulo: 'Média' },
+			{ valor: 'baixa', rotulo: 'Baixa' }
+		]);
+	});
+
+	it('sem a lista da API usa as 4; valor desconhecido vai para o fim', () => {
+		expect(prioridadesDaFolha(null).map((p) => p.valor)).toEqual(['urgente', 'alta', 'media', 'baixa']);
+		expect(prioridadesDaFolha(['nova', 'baixa']).map((p) => p.valor)).toEqual(['baixa', 'nova']);
+	});
+});
+
+describe('textos', () => {
+	it('contagem no singular, plural e com milhar', () => {
+		expect(textoDeProjetos(1)).toBe('1 projeto');
+		expect(textoDeProjetos(777)).toBe('777 projetos');
+		expect(textoDeProjetos(1542)).toBe('1.542 projetos');
+	});
+
+	it('botão da folha', () => {
+		expect(textoDoBotaoMostrar(528)).toBe('Mostrar 528 projetos');
+		expect(textoDoBotaoMostrar(0)).toBe('Mostrar 0 projetos');
+		expect(textoDoBotaoMostrar(null)).toBe('Mostrar projetos');
+	});
+});
+
+describe('orgaoDoCartao', () => {
+	it('prefere o órgão; sem ele, a sigla da área', () => {
+		expect(orgaoDoCartao({ orgao: 'Prefeitura de Resende', orgao_sigla: 'GERII' })).toBe(
+			'Prefeitura de Resende'
+		);
+		expect(orgaoDoCartao({ orgao: '  ', orgao_sigla: 'SUPDADOS' })).toBe('SUPDADOS');
+		expect(orgaoDoCartao({ orgao: null, orgao_sigla: null })).toBe('');
+	});
+});
+
+describe('juntarProjetos', () => {
+	it('acrescenta sem repetir', () => {
+		const junto = juntarProjetos([projeto(1), projeto(2)], [projeto(2), projeto(3)]);
+		expect(junto.map((p) => p.id)).toEqual([1, 2, 3]);
+	});
+});
+
+describe('trocarPrimeiraPagina', () => {
+	const atuais = [projeto(1), projeto(2), projeto(3), projeto(4)];
+
+	it('mesma ordem: troca a 1ª página e mantém o resto', () => {
+		const nova = [{ ...projeto(1), titulo: 'novo' }, projeto(2)];
+		const junto = trocarPrimeiraPagina(atuais, nova, false);
+		expect(junto?.map((p) => p.id)).toEqual([1, 2, 3, 4]);
+		expect(junto?.[0].titulo).toBe('novo');
+	});
+
+	it('ordem mudou: recomeça', () => {
+		expect(trocarPrimeiraPagina(atuais, [projeto(1), projeto(5)], false)).toBeNull();
+		expect(trocarPrimeiraPagina(atuais, [], false)).toBeNull();
+	});
+
+	it('lista de uma página só: vale a nova inteira', () => {
+		expect(trocarPrimeiraPagina(atuais, [projeto(1)], true)?.map((p) => p.id)).toEqual([1]);
+	});
+});
+
+describe('rotuloDaPilulaArea', () => {
+	const opcoes = [{ value: 61, label: 'GERII', sigla: 'GERII', nome: 'Gerência', pai_id: null }];
+
+	it('sem área, o nome do filtro; com área, a sigla', () => {
+		expect(rotuloDaPilulaArea(null, null, opcoes)).toBe('Área');
+		expect(rotuloDaPilulaArea(61, null, opcoes)).toBe('GERII');
+		expect(rotuloDaPilulaArea(61, 'GER', opcoes)).toBe('GER');
+		expect(rotuloDaPilulaArea(99, null, opcoes)).toBe('Área');
+	});
+});

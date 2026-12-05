@@ -91,6 +91,8 @@
 		type AccessErrorKind
 	} from '$lib/utils/accessErrorMessages';
 	import MeetingDisplay from '$lib/components/MeetingDisplay.svelte';
+	import ProjetoMobile from '$lib/components/projeto-mobile/ProjetoMobile.svelte';
+	import { telaMobile } from '$lib/stores/telaMobile';
 	import CalendarEventModal from '$lib/components/CalendarEventModal.svelte';
 	import { CALENDAR_ENABLED } from '$lib/config/features';
 	import {
@@ -1380,6 +1382,18 @@
 </svelte:head>
 
 {#key projectId}
+<!-- Celular (até 767px): desenho mobile com os MESMOS dados e endpoints. O
+	 shell (app) já tirou topnav, rodapé e o <main> rolável nesta rota. -->
+{#if $telaMobile}
+	<ProjetoMobile
+		projetoId={projectId}
+		dados={data && belongsToRoute ? data : null}
+		estado={loadState}
+		mensagemDeErro={errorMessage}
+		onTentarDeNovo={load}
+		onRecarregar={() => refresh()}
+	/>
+{:else}
 <section aria-labelledby="project-detail-title" class="flex flex-col gap-6">
 	{#if loadState === 'loading' || (data !== null && !belongsToRoute)}
 		<p role="status" aria-live="polite" class="sr-only">Carregando projeto…</p>
@@ -1900,6 +1914,7 @@
 		{/if}
 	{/if}
 </section>
+{/if}
 
 {#if dateMenu && belongsToRoute}
 	<button

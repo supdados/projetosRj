@@ -9,9 +9,13 @@
 	 */
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { base } from '$app/paths';
 	import { page } from '$app/stores';
 	import type { Snippet } from 'svelte';
 	import { auth, loadCurrentUser } from '$lib/stores/auth';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import { usaShellMobile } from '$lib/utils/rotasMobile';
+	import ShellMobile from '$lib/components/mobile/ShellMobile.svelte';
 	import AppTopnav from '$lib/components/AppTopnav.svelte';
 	import AppFooter from '$lib/components/AppFooter.svelte';
 	import FlashToasts from '$lib/components/FlashToasts.svelte';
@@ -38,6 +42,13 @@
 			/^\/(projetos|colecoes)\/\d+$/.test($page.url.pathname)
 	);
 
+	// Telas com desenho mobile (Início, Projetos, Detalhe do projeto — lista em
+	// utils/rotasMobile.ts), até 767px: sem topnav, sem rodapé e SEM o <main>
+	// rolável. A página rola o DOCUMENTO, para o Safari do iPhone mostrar o
+	// conteúdo por trás da barra de endereço; cada tela traz o próprio topo e a
+	// barra de abas. Fundo, fonte, barra de status e aviso: ShellMobile.
+	const shellMobile = $derived($telaMobile && usaShellMobile($page.url.pathname, base));
+
 	// O scroller da pagina agora e o <main> (nao mais a janela), entao a
 	// restauracao de scroll do Kit nao se aplica: reposiciona no topo a cada
 	// navegacao para nao herdar o scroll da pagina anterior.
@@ -52,6 +63,47 @@
 	});
 </script>
 
+<!-- Guard do conteúdo protegido (carregando / erro / tela), comum aos dois shells. -->
+{#snippet appContent()}
+	{#if $auth.status === 'authenticated'}
+		{@render children()}
+	{:else if $auth.status === 'unauthenticated' && $auth.error}
+		<div
+			role="alert"
+			class="rounded-lg border border-danger bg-surface px-5 py-4 text-text-primary"
+		>
+			{$auth.error}
+		</div>
+	{:else}
+		<div
+			class="flex items-center gap-3 text-text-secondary"
+			role="status"
+			aria-live="polite"
+		>
+			<span
+				class="h-4 w-4 animate-spin rounded-full border-2 border-border-subtle border-t-primary-600"
+				aria-hidden="true"
+			></span>
+			<span>Carregando…</span>
+		</div>
+	{/if}
+{/snippet}
+
+{#if shellMobile}
+	<!-- Telas mobile: rolam o documento e trazem o próprio topo e a barra de abas.
+	     Ficam os anfitriões globais (toasts, Novidades, confirmação). O assistente
+	     virtual fica de fora: o lançador fixo no canto cobriria o botão "+". -->
+	<ShellMobile>
+		<FlashToasts />
+		{#if $auth.status === 'authenticated'}
+			{@render children()}
+		{:else}
+			<div class="px-5 py-6">{@render appContent()}</div>
+		{/if}
+		<NovidadesHost />
+		<ConfirmHost />
+	</ShellMobile>
+{:else}
 <div class="app-shell flex flex-col overflow-hidden bg-canvas text-text-primary">
 	<AppTopnav user={$auth.user} />
 
@@ -68,31 +120,6 @@
 	     relative: e o containing block dos descendentes position:absolute (ex.: inputs
 	     sr-only de anexo por linha na lista de tarefas). Sem isso eles se ancoram no
 	     <html> e esticam o scrollHeight do documento -> 2a barra rolando pagina vazia. -->
-	{#snippet appContent()}
-		{#if $auth.status === 'authenticated'}
-			{@render children()}
-		{:else if $auth.status === 'unauthenticated' && $auth.error}
-			<div
-				role="alert"
-				class="rounded-lg border border-danger bg-surface px-5 py-4 text-text-primary"
-			>
-				{$auth.error}
-			</div>
-		{:else}
-			<div
-				class="flex items-center gap-3 text-text-secondary"
-				role="status"
-				aria-live="polite"
-			>
-				<span
-					class="h-4 w-4 animate-spin rounded-full border-2 border-border-subtle border-t-primary-600"
-					aria-hidden="true"
-				></span>
-				<span>Carregando…</span>
-			</div>
-		{/if}
-	{/snippet}
-
 	{#if footerInScroll}
 		<!-- Rotas que rolam o proprio <main>: rodape vive DENTRO do scroll, no fim
 		     da pagina. flex-1 no wrapper empurra o rodape para o fim da viewport
@@ -133,3 +160,4 @@
 		<ChatbotWidget />
 	{/if}
 </div>
+{/if}

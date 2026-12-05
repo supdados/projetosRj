@@ -2,7 +2,10 @@
 <html lang="pt-br">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<!-- viewport-fit=cover: no iPhone a página vai até as bordas (por trás da barra
+		     do Safari) e env(safe-area-inset-*) passa a valer — o Início mobile usa
+		     isso para o topo e o menu solto. Sem efeito no desktop. -->
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<meta name="description" content="Sistema de gerenciamento de projetos - Controle e acompanhe seus projetos de forma eficiente" />
 		<title>ProjetosRJ</title>
 
@@ -10,7 +13,15 @@
 		<link rel="icon" type="image/svg+xml" href="/static/img/brand/favicon.svg?v=20260801c" />
 		<link rel="icon" type="image/png" sizes="32x32" href="/static/img/brand/favicon-32.png?v=20260801c" />
 		<link rel="icon" type="image/png" sizes="16x16" href="/static/img/brand/favicon-16.png?v=20260801c" />
-		<link rel="apple-touch-icon" sizes="180x180" href="/static/img/brand/logo-blue.png?v=20260304h" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/static/img/brand/app-icone-180.png?v=20261204" />
+		<!-- Manifesto de app: na tela de início do iPhone (iOS 26+) o sistema abre em tela
+		     cheia, sem os controles do Safari (voltar, compartilhar, recarregar, endereço).
+		     NÃO usar apple-mobile-web-app-status-bar-style black-translucent: no iOS 26.1+
+		     o sistema desenha um degradê por cima do topo. -->
+		<link rel="manifest" href="/static/manifest.webmanifest?v=20261204" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="ProjetosRJ" />
 		<!-- Só a Chivo normal: é a do texto da primeira tela (login incluído). O href
 		     tem de ser IDÊNTICO ao do @font-face em app.css, senão o navegador baixa
 		     a fonte duas vezes. Itálico e mono chegam sob demanda. -->

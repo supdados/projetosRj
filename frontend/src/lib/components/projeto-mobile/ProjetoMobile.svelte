@@ -1,0 +1,383 @@
+<script lang="ts">
+	/**
+	 * Detalhe do projeto no celular (até 767px), no desenho aprovado: cabeçalho
+	 * (voltar, favorito, título, área), controle segmentado Resumo | Etapas N |
+	 * Tarefas N, o detalhe da etapa, o detalhe da tarefa, o menu do "+" e as
+	 * folhas de Nova etapa e Nova tarefa.
+	 *
+	 * Estado na URL (`utils/projetoMobileVista.ts`): `?aba=`, `?etapa=<id>` e
+	 * `?tarefa=<id>` — o voltar do navegador e o link direto funcionam. Abrir um
+	 * detalhe empilha a URL; trocar de aba só substitui.
+	 *
+	 * Dados: o MESMO detalhe da página (`GET /api/projetos/<id>/detalhe`, com o
+	 * cache SWR dela). As mutações chamam os endpoints do desktop e pedem
+	 * `onRecarregar` (a cascata de datas e os derivados são do servidor).
+	 * Permissões: só quem edita (`permissions.can_edit`) e com o projeto fora de
+	 * Finalizado vê as ações de criar e mudar.
+	 *
+	 * As telas de TAREFA (`ProjetoTarefasAba`, `TarefaMobile`, `NovaTarefaFolha`)
+	 * são de outro módulo desta pasta; aqui só são montadas e ligadas.
+	 */
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { base } from '$app/paths';
+	import { page } from '$app/state';
+	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
+	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
+	import ProjetoCabecalho from './ProjetoCabecalho.svelte';
+	import ProjetoResumo from './ProjetoResumo.svelte';
+	import ProjetoEtapasAba from './ProjetoEtapasAba.svelte';
+	import EtapaMobile from './EtapaMobile.svelte';
+	import MenuCriarProjeto from './MenuCriarProjeto.svelte';
+	import NovaEtapaFolha from './NovaEtapaFolha.svelte';
+	import ProjetoTarefasAba from './ProjetoTarefasAba.svelte';
+	import TarefaMobile from './TarefaMobile.svelte';
+	import NovaTarefaFolha from './NovaTarefaFolha.svelte';
+	import {
+		fetchColecaoProjetos,
+		fetchColecoes,
+		peekColecaoProjetos,
+		peekColecoes,
+		toggleFavorito
+	} from '$lib/api/collections';
+	import { avisoMobile } from '$lib/stores/avisoMobile';
+	import { flash } from '$lib/stores/flash';
+	import { hojeIsoUtc } from '$lib/utils/situacaoMobile';
+	import { etapasDoFluxo, posicaoDaEtapa } from '$lib/utils/etapasMobile';
+	import { buscaDaVista, lerVista, type AbaDoProjeto, type VistaDoProjeto } from '$lib/utils/projetoMobileVista';
+	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
+	import type { ProjectDetailData } from '$lib/types/projectDetail';
+
+	interface Props {
+		projetoId: number;
+		/** Detalhe deste projeto; `null` enquanto carrega (ou se falhou sem cache). */
+		dados: ProjectDetailData | null;
+		estado: 'loading' | 'ready' | 'error';
+		mensagemDeErro: string;
+		onTentarDeNovo: () => void;
+		/** Re-busca o detalhe depois de uma mutação. */
+		onRecarregar: () => Promise<void>;
+	}
+
+	let { projetoId, dados, estado, mensagemDeErro, onTentarDeNovo, onRecarregar }: Props = $props();
+
+	/** Quanto tempo a etapa recém-criada fica destacada (o aviso some em 4s). */
+	const DESTAQUE_MS = 6000;
+	const hojeIso = hojeIsoUtc();
+
+	const vista = $derived(lerVista(page.url.searchParams));
+	const projeto = $derived(dados?.project ?? null);
+	const podeEditar = $derived(
+		dados !== null && (dados.permissions.can_edit ?? false) && dados.project.status !== 'Finalizado'
+	);
+	const etapas = $derived(dados ? etapasDoFluxo(dados.etapas) : []);
+	const etapaAberta = $derived(
+		vista.etapaId === null || !dados ? null : (dados.etapas.find((e) => e.id === vista.etapaId) ?? null)
+	);
+	const area = $derived((projeto?.orgao ?? '').trim() || projeto?.orgao_sigla || '');
+	const etapasParaTarefa = $derived(
+		etapas.filter((etapa) => !etapa.done).map((etapa) => ({ id: etapa.id, titulo: etapa.descricao?.trim() || 'Etapa sem nome' }))
+	);
+
+	let favorito = $state<boolean | null>(null);
+	let favoritando = $state(false);
+	let totalDeTarefas = $state<number | null>(null);
+	let versaoTarefas = $state(0);
+	let menuCriar = $state(false);
+	let novaEtapaAberta = $state(false);
+	let novaTarefa = $state<{ etapaId: number | null } | null>(null);
+	let destaqueId = $state<number | null>(null);
+	let destaqueTimer: ReturnType<typeof setTimeout> | null = null;
+
+	// --- Navegação (a URL é a fonte do que está na tela) --------------------
+
+	function irPara(mudancas: Partial<VistaDoProjeto>, substituir = false): Promise<void> {
+		const url = `${page.url.pathname}${buscaDaVista(page.url.searchParams, mudancas)}`;
+		if (substituir) return goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		// Marca a entrada como aberta daqui: o "voltar" do detalhe pode usar o histórico.
+		return goto(url, { state: { interno: true } as App.PageState });
+	}
+
+	function escolherAba(aba: AbaDoProjeto): void {
+		void irPara({ aba }, true);
+	}
+
+	function abrirEtapa(etapaId: number): void {
+		menuCriar = false;
+		void irPara({ etapaId, tarefaId: null });
+	}
+
+	function abrirTarefa(tarefaId: number): void {
+		menuCriar = false;
+		void irPara({ tarefaId });
+	}
+
+	/** Volta do detalhe: pelo histórico quando veio daqui; senão, troca a URL (link direto). */
+	function voltarDoDetalhe(): void {
+		if ((page.state as { interno?: boolean }).interno) {
+			history.back();
+			return;
+		}
+		void irPara(vista.tarefaId !== null ? { tarefaId: null } : { etapaId: null }, true);
+	}
+
+	// --- Favorito (coleção de sistema "Favoritos") ----------------------------
+
+	async function carregarFavorito(id: number): Promise<void> {
+		const colecoes = peekColecoes() ?? (await fetchColecoes());
+		const favoritos = colecoes.find((colecao) => colecao.tipo === 'favoritos');
+		if (!favoritos || favoritos.projetos === 0) {
+			favorito = false;
+			return;
+		}
+		const emCache = peekColecaoProjetos(favoritos.id);
+		if (emCache) favorito = emCache.projetos.some((linha) => linha.id === id);
+		const atual = await fetchColecaoProjetos(favoritos.id);
+		favorito = atual.projetos.some((linha) => linha.id === id);
+	}
+
+	$effect(() => {
+		const id = projetoId;
+		favorito = null;
+		// Sem o estado real a estrela fica desativada (alternar às cegas inverteria errado).
+		carregarFavorito(id).catch(() => undefined);
+	});
+
+	async function alternarFavorito(): Promise<void> {
+		if (favorito === null || favoritando) return;
+		const antes = favorito;
+		favorito = !antes;
+		favoritando = true;
+		try {
+			favorito = await toggleFavorito(projetoId);
+		} catch (falha) {
+			favorito = antes;
+			if (!semSessao(falha)) flash.danger(mensagemDoErro(falha, 'Falha ao atualizar o favorito.'));
+		} finally {
+			favoritando = false;
+		}
+	}
+
+	// --- Criar (menu do "+", Nova etapa, Nova tarefa) -------------------------
+
+	function abrirNovaEtapa(): void {
+		menuCriar = false;
+		if (podeEditar) novaEtapaAberta = true;
+	}
+
+	function abrirNovaTarefa(etapaId: number | null): void {
+		menuCriar = false;
+		if (podeEditar) novaTarefa = { etapaId };
+	}
+
+	function destacar(etapaId: number): void {
+		destaqueId = etapaId;
+		if (destaqueTimer) clearTimeout(destaqueTimer);
+		destaqueTimer = setTimeout(() => (destaqueId = null), DESTAQUE_MS);
+		void tick().then(() => {
+			const linha = document.querySelector(`[data-etapa-id="${etapaId}"]`);
+			const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			linha?.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+		});
+	}
+
+	async function aoCriarEtapa(etapaId: number): Promise<void> {
+		novaEtapaAberta = false;
+		await onRecarregar();
+		await irPara({ aba: 'etapas', etapaId: null, tarefaId: null }, true);
+		destacar(etapaId);
+		avisoMobile.mostrar({
+			texto: 'Etapa adicionada',
+			acao: { rotulo: 'Ver', aoTocar: () => abrirEtapa(etapaId) }
+		});
+	}
+
+	/** O aviso "Tarefa adicionada" sai da própria `NovaTarefaFolha`. */
+	function aoCriarTarefa(): void {
+		novaTarefa = null;
+		versaoTarefas += 1;
+		void onRecarregar();
+	}
+
+	function aoMudarTarefa(): void {
+		versaoTarefas += 1;
+		void onRecarregar();
+	}
+
+	$effect(() => () => {
+		if (destaqueTimer) clearTimeout(destaqueTimer);
+	});
+</script>
+
+{#if !dados}
+	<div class="tela">
+		<div class="topo-simples">
+			<BotaoIconeMobile icone="voltar" rotulo="Voltar para Projetos" href={`${base}/projetos`} />
+		</div>
+		{#if estado === 'error'}
+			<div class="falha" role="alert">
+				<p>{mensagemDeErro || 'Não foi possível carregar o projeto.'}</p>
+				<button type="button" class="tentar" onclick={onTentarDeNovo}>Tentar de novo</button>
+			</div>
+		{:else}
+			<p class="sr-only" role="status">Carregando projeto…</p>
+		{/if}
+	</div>
+{:else if vista.tarefaId !== null}
+	<TarefaMobile
+		tarefaId={vista.tarefaId}
+		{projetoId}
+		projetoTitulo={dados.project.titulo}
+		onVoltar={voltarDoDetalhe}
+		onMudou={aoMudarTarefa}
+	/>
+{:else if etapaAberta}
+	<div class="tela">
+		{#key etapaAberta.id}
+			<EtapaMobile
+				{projetoId}
+				projetoTitulo={dados.project.titulo}
+				etapa={etapaAberta}
+				posicao={posicaoDaEtapa(dados.etapas, etapaAberta.id)}
+				{hojeIso}
+				{podeEditar}
+				{versaoTarefas}
+				onVoltar={voltarDoDetalhe}
+				onAbrirTarefa={abrirTarefa}
+				onNovaTarefa={abrirNovaTarefa}
+				{onRecarregar}
+			/>
+		{/key}
+	</div>
+{:else}
+	<section class="tela" aria-labelledby="projeto-mobile-titulo">
+		<ProjetoCabecalho
+			titulo={dados.project.titulo}
+			{area}
+			{favorito}
+			onFavoritar={alternarFavorito}
+		/>
+		<div class="segmentos">
+			<ControleSegmentado
+				rotulo="Seções do projeto"
+				controla="projeto-aba"
+				valor={vista.aba}
+				onEscolher={escolherAba}
+				itens={[
+					{ valor: 'resumo', rotulo: 'Resumo' },
+					{ valor: 'etapas', rotulo: 'Etapas', contagem: etapas.length },
+					{ valor: 'tarefas', rotulo: 'Tarefas', contagem: totalDeTarefas }
+				]}
+			/>
+		</div>
+
+		<div id="projeto-aba-resumo" role="tabpanel" aria-label="Resumo" hidden={vista.aba !== 'resumo'}>
+			{#if vista.aba === 'resumo'}
+				<ProjetoResumo {dados} {hojeIso} onAbrirEtapa={abrirEtapa} />
+			{/if}
+		</div>
+		<div id="projeto-aba-etapas" role="tabpanel" aria-label="Etapas" hidden={vista.aba !== 'etapas'}>
+			{#if vista.aba === 'etapas'}
+				<ProjetoEtapasAba
+					etapas={dados.etapas}
+					{hojeIso}
+					podeCriar={podeEditar}
+					{destaqueId}
+					onNovaEtapa={abrirNovaEtapa}
+					onAbrirEtapa={abrirEtapa}
+				/>
+			{/if}
+		</div>
+		<!-- Sempre montada (escondida fora da aba) para o número "Tarefas N" chegar. -->
+		<div id="projeto-aba-tarefas" role="tabpanel" aria-label="Tarefas" hidden={vista.aba !== 'tarefas'}>
+			<ProjetoTarefasAba
+				{projetoId}
+				onAbrirTarefa={abrirTarefa}
+				onNovaTarefa={() => abrirNovaTarefa(null)}
+				versao={versaoTarefas}
+				onContagem={(_abertas, total) => (totalDeTarefas = total)}
+			/>
+		</div>
+	</section>
+{/if}
+
+<BarraAbasMobile
+	ativa="projetos"
+	rotuloMais="Criar no projeto"
+	oculta={vista.tarefaId !== null && dados !== null}
+	maisAberto={menuCriar}
+	maisOcupado={!podeEditar}
+	onMais={() => (menuCriar = !menuCriar)}
+/>
+
+<MenuCriarProjeto
+	aberto={menuCriar}
+	podeNovaTarefa={podeEditar}
+	podeNovaEtapa={podeEditar}
+	onNovaTarefa={() => abrirNovaTarefa(etapaAberta && !etapaAberta.done ? etapaAberta.id : null)}
+	onNovaEtapa={abrirNovaEtapa}
+	onFechar={() => (menuCriar = false)}
+/>
+
+{#if dados}
+	<NovaEtapaFolha
+		open={novaEtapaAberta}
+		{projetoId}
+		projetoTitulo={dados.project.titulo}
+		{etapas}
+		onFechar={() => (novaEtapaAberta = false)}
+		onCriada={aoCriarEtapa}
+	/>
+	<NovaTarefaFolha
+		open={novaTarefa !== null}
+		{projetoId}
+		projetoTitulo={dados.project.titulo}
+		etapaId={novaTarefa?.etapaId ?? null}
+		etapas={etapasParaTarefa}
+		onFechar={() => (novaTarefa = null)}
+		onCriada={aoCriarTarefa}
+	/>
+{/if}
+
+<style>
+	/* A página rola o documento (shell mobile); o fim fica livre da barra de abas. */
+	.tela {
+		max-width: 480px;
+		margin: 0 auto;
+		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
+		color: var(--ds-color-neutral-900);
+	}
+	.segmentos {
+		margin: 16px 0;
+	}
+	.topo-simples {
+		min-height: 36px;
+	}
+	.falha {
+		margin-top: 32px;
+		text-align: center;
+	}
+	.falha p {
+		margin: 0;
+		font-size: 17px;
+		line-height: 22px;
+		color: var(--ds-color-neutral-600);
+	}
+	.tentar {
+		min-height: 44px;
+		margin-top: 12px;
+		padding: 0 16px;
+		border: 0;
+		border-radius: 22px;
+		background: var(--ds-color-primary-600);
+		color: var(--ds-color-neutral-0);
+		font: inherit;
+		font-size: 17px;
+		font-weight: 600;
+	}
+	.tentar:focus-visible {
+		outline: 3px solid var(--ds-color-focus-ring);
+		outline-offset: 2px;
+	}
+</style>

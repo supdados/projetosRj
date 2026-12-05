@@ -31,6 +31,8 @@
 	import { fetchProjects, type CreateProjectResult } from '$lib/api/projects';
 	import { flash } from '$lib/stores/flash';
 	import type { ProjectsListOptions } from '$lib/types/projects';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import InicioMobile from '$lib/components/inicio/InicioMobile.svelte';
 
 	type LoadState = 'loading' | 'ready' | 'error';
 
@@ -330,6 +332,30 @@
 	<title>ProjetosRJ — Início</title>
 </svelte:head>
 
+<!-- Modal de criação aberto no proprio Dashboard (sem navegar para /projetos).
+	 Snippet: o mesmo fluxo serve ao botão do desktop e ao "+" do celular. -->
+{#snippet modalNovoProjeto()}
+	<CriarProjetoModal
+		open={createModalOpen}
+		options={createOptions}
+		onClose={() => (createModalOpen = false)}
+		onCreated={onProjectCreated}
+		onCreatedDismissed={onProjectCreatedDismissed}
+	/>
+{/snippet}
+
+<!-- Celular (até 767px): layout próprio, com os MESMOS dados e o mesmo "Novo
+	 Projeto". O shell (app) já tirou topnav, rodapé e o <main> rolável. -->
+{#if $telaMobile}
+	<InicioMobile
+		dados={data}
+		estado={loadState}
+		onRecarregar={load}
+		onNovoProjeto={openCreateModal}
+		abrindoNovoProjeto={openingCreate}
+	/>
+	{@render modalNovoProjeto()}
+{:else}
 <!-- lg:h-full + min-h-0 ancoram o layout viewport-fit adaptativo da v4.5: a
 	 secao preenche a altura do <main> e distribui o espaco restante para a linha
 	 dos paineis (que rolam internamente). No mobile fica em fluxo normal. -->
@@ -601,15 +627,9 @@
 		</div>
 	{/if}
 
-	<!-- Modal de criação aberto no proprio Dashboard (sem navegar para /projetos). -->
-	<CriarProjetoModal
-		open={createModalOpen}
-		options={createOptions}
-		onClose={() => (createModalOpen = false)}
-		onCreated={onProjectCreated}
-		onCreatedDismissed={onProjectCreatedDismissed}
-	/>
+	{@render modalNovoProjeto()}
 </section>
+{/if}
 
 <style>
 	/* Caixa "hero" do painel de tarefas (anel + legenda): gradiente sutil de

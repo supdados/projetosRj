@@ -1,0 +1,13 @@
+{
+  "name": "ProjetosRJ",
+  "short_name": "ProjetosRJ",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#004973",
+  "theme_color": "#004973",
+  "icons": [
+    { "src": "/static/img/brand/app-icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/static/img/brand/app-icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -17,6 +17,7 @@
 	 * espelhando o `?status=...` do form GET Jinja.
 	 */
 	import { onMount, onDestroy, untrack } from 'svelte';
+	import { get } from 'svelte/store';
 	import { base } from '$app/paths';
 	import { goto, replaceState } from '$app/navigation';
 	import { page as pageState } from '$app/state';
@@ -33,7 +34,11 @@
 	import type { ColecaoResumo } from '$lib/types/collections';
 	import { COLLECTION_ICONS } from '$lib/icons/collectionIcons';
 	import { orgaoScopeQuery } from '$lib/stores/orgaoScope';
-	import type { ProjectsListData, ProjectsListQuery } from '$lib/types/projects';
+	import type {
+		ProjectsListData,
+		ProjectsListOptions,
+		ProjectsListQuery
+	} from '$lib/types/projects';
 	import type { Project } from '$lib/types/entities';
 	import { isAcessoPorConvite } from '$lib/utils/projectMembers';
 	import { formatIsoDateBR } from '$lib/utils/dateFormat';
@@ -60,6 +65,8 @@
 	import { confirmAction } from '$lib/stores/confirm';
 	import { auth } from '$lib/stores/auth';
 	import { projectsRevision } from '$lib/stores/projectsRevision';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import ProjetosMobile from '$lib/components/projetos-mobile/ProjetosMobile.svelte';
 
 	type LoadState = 'loading' | 'ready' | 'error';
 
@@ -111,6 +118,10 @@
 
 	// Modal de criação de projeto (Quick Create).
 	let createModalOpen = $state<boolean>(false);
+	// Celular: a lista é a do ProjetosMobile; dele vêm as opções do "Novo
+	// projeto" e por ele passa o recarregar depois de criar sem sair da tela.
+	let opcoesMobile = $state<ProjectsListOptions | null>(null);
+	let recargaMobile = $state<number>(0);
 	// Modal de exportação de projetos em CSV (todos os logados).
 	let exportModalOpen = $state<boolean>(false);
 
@@ -132,6 +143,10 @@
 	/** Sucesso dispensado sem "Ver o projeto": flash + lista atualizada. */
 	function onProjectCreatedDismissed(result: CreateProjectResult): void {
 		flash.success(result.message);
+		if (get(telaMobile)) {
+			recargaMobile += 1;
+			return;
+		}
 		void load();
 	}
 
@@ -212,9 +227,12 @@
 		abepIndicator = params.get('abep_indicator') ?? '';
 		const pageParam = Number.parseInt(params.get('page') ?? '1', 10);
 		page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
-		// Abre o painel avançado se chegou com filtro avançado ativo.
+		// Abre o painel avançado se chegou com filtro avançado ativo. Os
+		// catálogos do painel só no desktop (no celular não há painel; o efeito
+		// de load os busca se a tela virar desktop).
 		if (hasAdvancedActive) {
 			advancedOpen = true;
+			if (get(telaMobile)) return;
 			void ensureObjetivos();
 			void ensureColecoes();
 		}
@@ -256,7 +274,7 @@
 	let errorMessage = $state<string>('');
 
 	/** Opções do GET /api/projetos repassadas ao modal (órgãos/ABEP/etc.). */
-	const createOptions = $derived(data?.options ?? null);
+	const createOptions = $derived(data?.options ?? opcoesMobile);
 
 	/** Opções de filtro derivadas do payload (com fallbacks canônicos). */
 	const statusOptions = $derived(data?.options.statuses ?? ['Vigente', 'Finalizado']);
@@ -696,10 +714,23 @@
 
 	onMount(() => {
 		// Filtros já foram hidratados da URL no topo do script (antes do peek
-		// inicial); aqui só o atalho "Novo Projeto" e o load/revalidação.
+		// inicial); aqui só o atalho "Novo Projeto". O load vem logo abaixo.
 		openCreateModalFromUrl();
-		void load();
 		return () => inFlight?.abort();
+	});
+
+	// Load/revalidação da lista do desktop. No celular a lista é a do
+	// ProjetosMobile (rolagem infinita, URL própria); ao virar desktop (giro,
+	// janela maior) carrega aqui, como no mount.
+	$effect(() => {
+		if ($telaMobile) return;
+		untrack(() => {
+			if (advancedOpen) {
+				void ensureObjetivos();
+				void ensureColecoes();
+			}
+			void load();
+		});
 	});
 
 	onDestroy(() => {
@@ -716,6 +747,8 @@
 		const revisao = $projectsRevision;
 		if (revisao === revisaoAplicada) return;
 		revisaoAplicada = revisao;
+		// No celular quem recarrega é o ProjetosMobile (ouve a mesma revisão).
+		if (get(telaMobile)) return;
 		untrack(() => void load());
 	});
 
@@ -782,6 +815,15 @@
 	<title>ProjetosRJ — Todos os Projetos</title>
 </svelte:head>
 
+<!-- Celular (até 767px): layout próprio (desenho mobile), com a MESMA API e o
+	 mesmo "Novo Projeto". O shell (app) já tirou topnav, rodapé e o <main> rolável. -->
+{#if $telaMobile}
+	<ProjetosMobile
+		onNovoProjeto={() => (createModalOpen = true)}
+		recarga={recargaMobile}
+		onOpcoes={(opcoes) => (opcoesMobile = opcoes)}
+	/>
+{:else}
 <section aria-labelledby="projetos-title" class="flex flex-col gap-4">
 	<!-- CARD ÚNICO header + filtros (padrão da tela de Tarefas): chrome de card
 		 no wrapper, PageHeader compacto `embedded` e a zona de filtros embutida
@@ -1445,6 +1487,7 @@
 		{/if}
 	{/if}
 </section>
+{/if}
 
 <!-- Modal de criação (Quick Create) com a mesma UX do add_form Jinja. -->
 <CriarProjetoModal
