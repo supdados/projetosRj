@@ -22,6 +22,11 @@
 	 *
 	 * Os `url` dos resultados sao caminhos ABSOLUTOS da app Flask (url_for em
 	 * rotas Jinja) — href direto, sem prefixo `base` da SPA.
+	 *
+	 * Celular (ate 767px): a tela e a `BuscaMobile` (mesmo comportamento e
+	 * textos, forma mobile); os efeitos daqui ficam parados enquanto isso. As
+	 * regras puras (termo minimo, tipos, meta) sao as de `utils/buscaGlobal.ts`,
+	 * as mesmas das duas telas.
 	 */
 	import { onDestroy } from 'svelte';
 	import { page as pageState } from '$app/state';
@@ -31,12 +36,26 @@
 	import { fetchGlobalSearch, peekGlobalSearch, type GlobalSearchParams } from '$lib/api/search';
 	import { orgaoScopeQuery } from '$lib/stores/orgaoScope';
 	import { flash } from '$lib/stores/flash';
+	import { telaMobile } from '$lib/stores/telaMobile';
 	import type {
 		GlobalSearchData,
 		SearchResultItem,
 		SearchResultsByType,
 		SearchTypeKey
 	} from '$lib/types/search';
+	import {
+		alternarTipoDaBusca,
+		ESPERA_DA_DIGITACAO_MS as DEBOUNCE_MS,
+		ITENS_POR_PAGINA_DA_BUSCA as PER_PAGE,
+		paginaDoParametro as parsePageParam,
+		ROTULOS_DOS_TIPOS,
+		rotuloDosTiposEscolhidos,
+		segmentosDaMeta,
+		TERMO_MINIMO_DA_BUSCA as MIN_TERM_LENGTH,
+		TIPOS_DA_BUSCA as ALL_TYPES,
+		tipoTravado,
+		tiposDoParametro as parseTypesParam
+	} from '$lib/utils/buscaGlobal';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import type { AppIconId } from '$lib/icons/appIcons';
@@ -44,29 +63,25 @@
 	import CountBadge from '$lib/components/CountBadge.svelte';
 	import PaginationBar from '$lib/components/PaginationBar.svelte';
 	import BuscaSkeleton from '$lib/components/skeletons/BuscaSkeleton.svelte';
+	import BuscaMobile from '$lib/components/busca-mobile/BuscaMobile.svelte';
 
 	/** Estados da busca: ocioso (termo curto), buscando, pronto ou erro. */
 	type SearchState = 'idle' | 'loading' | 'ready' | 'error';
 
-	/** Termo minimo (mesma regra do backend: < 2 chars nao dispara busca). */
-	const MIN_TERM_LENGTH = 2;
-	const DEBOUNCE_MS = 300;
-	/** Itens por pagina do modo paginado (contrato do backend). */
-	const PER_PAGE = 40;
-	/** Ordem canonica dos tipos (espelha SEARCH_TYPE_KEYS do backend). */
-	const ALL_TYPES: readonly SearchTypeKey[] = ['projects', 'stages', 'tasks', 'events'];
+	/** AppIcon de cada tipo (o rotulo vem de `ROTULOS_DOS_TIPOS`). */
+	const SECTION_ICONS: Readonly<Record<SearchTypeKey, AppIconId>> = {
+		projects: 'projetos',
+		stages: 'etapa',
+		tasks: 'tarefas',
+		events: 'calendario'
+	};
 
 	/** Secoes na ordem de exibicao: rotulo, chave em `results` e AppIcon do tipo. */
 	const SECTIONS: ReadonlyArray<{
 		key: keyof SearchResultsByType;
 		label: string;
 		icon: AppIconId;
-	}> = [
-		{ key: 'projects', label: 'Projetos', icon: 'projetos' },
-		{ key: 'stages', label: 'Etapas', icon: 'etapa' },
-		{ key: 'tasks', label: 'Tarefas', icon: 'tarefas' },
-		{ key: 'events', label: 'Eventos', icon: 'calendario' }
-	];
+	}> = ALL_TYPES.map((key) => ({ key, label: ROTULOS_DOS_TIPOS[key], icon: SECTION_ICONS[key] }));
 
 	// SWR: hidrata o estado inicial a partir da URL (deep-link) + peek do cache
 	// de modulo (mesma chave que fetchGlobalSearch grava) — evita o flash de
@@ -101,13 +116,7 @@
 	let typeMenuEl = $state<HTMLDivElement | null>(null);
 	let typeTriggerEl = $state<HTMLButtonElement | null>(null);
 
-	const typeTriggerLabel = $derived.by<string>(() => {
-		if (selectedTypes.length === ALL_TYPES.length) return 'Todos os tipos';
-		if (selectedTypes.length === 1) {
-			return SECTIONS.find((s) => s.key === selectedTypes[0])?.label ?? 'Tipos';
-		}
-		return `${selectedTypes.length} tipos`;
-	});
+	const typeTriggerLabel = $derived(rotuloDosTiposEscolhidos(selectedTypes));
 
 	function closeTypeMenu(): void {
 		if (!typeMenuOpen) return;
@@ -238,11 +247,8 @@
 
 	/** Liga/desliga um tipo; nunca permite zerar a selecao (ultimo chip e no-op). */
 	function toggleType(key: SearchTypeKey): void {
-		const active = selectedTypes.includes(key);
-		if (active && selectedTypes.length === 1) return;
-		selectedTypes = active
-			? selectedTypes.filter((t) => t !== key)
-			: ALL_TYPES.filter((t) => t === key || selectedTypes.includes(t));
+		if (tipoTravado(selectedTypes, key)) return;
+		selectedTypes = alternarTipoDaBusca(selectedTypes, key);
 		page = 1;
 		if (term.trim().length >= MIN_TERM_LENGTH) void runSearch(term);
 	}
@@ -252,19 +258,6 @@
 		if (target < 1 || target > tp || target === page) return;
 		page = target;
 		void runSearch(term);
-	}
-
-	/** csv -> tipos validos em ordem canonica; ausente/vazio/invalido => todos. */
-	function parseTypesParam(raw: string | null): SearchTypeKey[] {
-		if (!raw) return [...ALL_TYPES];
-		const tokens = raw.split(',').map((token) => token.trim());
-		const valid = ALL_TYPES.filter((key) => tokens.includes(key));
-		return valid.length > 0 ? valid : [...ALL_TYPES];
-	}
-
-	function parsePageParam(raw: string | null): number {
-		const parsed = Number.parseInt(raw ?? '', 10);
-		return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
 	}
 
 	function urlStateKey(query: string, types: readonly SearchTypeKey[], pageNum: number): string {
@@ -296,6 +289,11 @@
 	// reescreve a URL; digitar não mexe na URL, então não sobrescreve o input.
 	let syncedUrlQuery: string | null = null;
 	$effect(() => {
+		// No celular quem busca é a BuscaMobile; ao virar desktop, hidrata daqui.
+		if ($telaMobile) {
+			syncedUrlQuery = null;
+			return;
+		}
 		const urlQuery = (pageState.url.searchParams.get('q') ?? '').trim();
 		const urlTypes = parseTypesParam(pageState.url.searchParams.get('types'));
 		const urlPage = parsePageParam(pageState.url.searchParams.get('page'));
@@ -319,7 +317,7 @@
 		if (lastOrgaoScope === scope) return;
 		const isFirstRun = lastOrgaoScope === null;
 		lastOrgaoScope = scope;
-		if (isFirstRun) return;
+		if (isFirstRun || $telaMobile) return;
 		if (term.trim().length < MIN_TERM_LENGTH) return;
 		if (debounceTimer) clearTimeout(debounceTimer);
 		page = 1;
@@ -328,26 +326,6 @@
 
 	function sectionItems(key: keyof SearchResultsByType): SearchResultItem[] {
 		return data?.results[key] ?? [];
-	}
-
-	/** Segmento de meta: par "Rotulo: valor" ou texto simples (label null). */
-	type MetaSegment = { label: string | null; value: string };
-
-	/**
-	 * Quebra subtitle/meta do backend ("Status: X | Responsavel: Y") em pares
-	 * "Rotulo: valor" para renderizar no padrao de meta da referencia
-	 * (PendingProjectCard: rotulo muted + valor em strong text-secondary, "·").
-	 */
-	function toMetaSegments(raw: string): MetaSegment[] {
-		return raw
-			.split(' | ')
-			.map((part) => part.trim())
-			.filter((part) => part.length > 0)
-			.map((part) => {
-				const sep = part.indexOf(': ');
-				if (sep <= 0) return { label: null, value: part };
-				return { label: part.slice(0, sep), value: part.slice(sep + 2) };
-			});
 	}
 
 	onDestroy(() => {
@@ -362,10 +340,11 @@
 
 <!-- Meta no padrao "Rotulo: valor" da referencia (PendingProjectCard.svelte:430). -->
 {#snippet metaLine(raw: string)}
+	<!-- Pares "Rotulo: valor" de `segmentosDaMeta` (rotulo muted + valor em strong, "·"). -->
 	<span class="truncate text-xs text-text-muted">
-		{#each toMetaSegments(raw) as segment, i (i)}{i > 0 ? ' · ' : ''}{#if segment.label !== null}{segment.label}:
-			<strong class="font-medium text-text-secondary">{segment.value}</strong
-			>{:else}{segment.value}{/if}{/each}
+		{#each segmentosDaMeta(raw) as segment, i (i)}{i > 0 ? ' · ' : ''}{#if segment.rotulo !== null}{segment.rotulo}:
+			<strong class="font-medium text-text-secondary">{segment.valor}</strong
+			>{:else}{segment.valor}{/if}{/each}
 	</span>
 {/snippet}
 
@@ -386,6 +365,9 @@
 	</div>
 {/snippet}
 
+{#if $telaMobile}
+	<BuscaMobile />
+{:else}
 <section aria-labelledby="busca-title" class="flex flex-col gap-4">
 	<!-- Card único (padrão das telas com filtro): header compacto + linha de busca
 		 embutida abaixo de um divisor fino. -->
@@ -596,3 +578,4 @@
 		{/if}
 	{/if}
 </section>
+{/if}

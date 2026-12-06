@@ -24,8 +24,8 @@ export interface AcaoDaFolha {
 /** Ícones prontos do `BotaoIconeMobile`. */
 export type IconeDoBotaoMobile = 'voltar' | 'estrela' | 'mais' | 'fechar';
 
-/** Ícones do `CartaoVazio` (traços do kit): documento = aba Tarefas. */
-export type IconeDoVazio = 'documento' | 'etapas' | 'check' | 'filtro';
+/** Ícones do `CartaoVazio` (traços do kit): documento = aba Tarefas; busca = tela Busca. */
+export type IconeDoVazio = 'documento' | 'etapas' | 'check' | 'filtro' | 'busca';
 
 /** Linha de ação do `CartaoVazio` ("Nova tarefa +", "Limpar filtros"). */
 export interface AcaoDoVazio {

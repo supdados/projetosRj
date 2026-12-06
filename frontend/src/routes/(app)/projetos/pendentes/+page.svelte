@@ -9,8 +9,12 @@
 	 * Mutações: botão de status cíclico por etapa, quick-add de tarefas (drawer
 	 * por etapa reusando o TaskDrawer), expandir/recolher "outras etapas" com
 	 * persistência em localStorage e botões globais Expandir/Recolher todas.
+	 *
+	 * Celular (até 767px): a tela é a `PendentesMobile` (mesma API e mesmos
+	 * textos, com a área do escopo do app) e o "Novo Projeto" é o fluxo mobile.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { get as readStore } from 'svelte/store';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { fetchPendentes, peekPendentes } from '$lib/api/pendentes';
@@ -34,6 +38,9 @@
 	import StageTaskQuickAdd from '$lib/components/StageTaskQuickAdd.svelte';
 	import TaskDrawer from '$lib/components/TaskDrawer.svelte';
 	import CriarProjetoModal from '$lib/components/CriarProjetoModal.svelte';
+	import NovoProjetoMobile from '$lib/components/novo-projeto-mobile/NovoProjetoMobile.svelte';
+	import PendentesMobile from '$lib/components/pendentes-mobile/PendentesMobile.svelte';
+	import { telaMobile } from '$lib/stores/telaMobile';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import { priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
 	import PendentesSkeleton from '$lib/components/skeletons/PendentesSkeleton.svelte';
@@ -113,6 +120,8 @@
 	let createModalOpen = $state(false);
 	let createOptions = $state<ProjectsListOptions | null>(null);
 	let openingCreate = $state(false);
+	// Celular: projeto criado sem sair da tela recarrega a lista da PendentesMobile.
+	let recargaMobile = $state(0);
 
 	async function openCreateModal(): Promise<void> {
 		if (openingCreate) return;
@@ -144,6 +153,10 @@
 	/** Sucesso dispensado sem "Ver o projeto": flash + lista atualizada. */
 	function onProjectCreatedDismissed(result: CreateProjectResult): void {
 		flash.success(result.message);
+		if (readStore(telaMobile)) {
+			recargaMobile += 1;
+			return;
+		}
 		void load();
 	}
 
@@ -347,13 +360,22 @@
 		focusDelta += 1;
 	}
 
+	// Celular: a lista é a da PendentesMobile (consulta própria, com a área do
+	// escopo do app); o desktop só busca quando a tela vira desktop (giro, janela).
+	let desktopPendente = $state(false);
 	onMount(() => {
-		void load();
 		expandedProjects = readExpandedSet();
+		if (readStore(telaMobile)) desktopPendente = true;
+		else void load();
 		return () => {
 			if (debounceTimer) clearTimeout(debounceTimer);
 			inFlight?.abort();
 		};
+	});
+	$effect(() => {
+		if (!desktopPendente || $telaMobile) return;
+		desktopPendente = false;
+		untrack(() => void load());
 	});
 
 	const summary = $derived(data?.summary_counts ?? null);
@@ -421,6 +443,15 @@
 	<title>ProjetosRJ — Projetos Pendentes</title>
 </svelte:head>
 
+<!-- Celular (até 767px): layout próprio (desenho mobile), com a MESMA API e o
+	 mesmo "Novo Projeto". O shell (app) já tirou topnav, rodapé e o <main> rolável. -->
+{#if $telaMobile}
+	<PendentesMobile
+		onNovoProjeto={openCreateModal}
+		abrindoNovoProjeto={openingCreate}
+		recarga={recargaMobile}
+	/>
+{:else}
 <section aria-labelledby="pendentes-title" class="flex flex-col gap-4">
 	<!-- CARD ÚNICO header + filtros (padrão da tela de Tarefas): chrome de card
 		 no wrapper, PageHeader compacto `embedded` e a linha de filtros embutida
@@ -622,6 +653,7 @@
 		{/if}
 	{/if}
 </section>
+{/if}
 
 <!-- Quick-add de tarefas por etapa (drawer lateral). Reusa o TaskDrawer para editar. -->
 {#if quickAdd}
@@ -641,11 +673,22 @@
 <!-- Drawer de tarefa (reusado da lane fe:tarefas-drawer; não reescrito). -->
 <TaskDrawer store={drawer} />
 
-<!-- Modal de criação de projeto (mesmo fluxo de Home/Projetos). -->
-<CriarProjetoModal
-	open={createModalOpen}
-	options={createOptions}
-	onClose={() => (createModalOpen = false)}
-	onCreated={onProjectCreated}
-	onCreatedDismissed={onProjectCreatedDismissed}
-/>
+<!-- Criação de projeto (mesmo fluxo de Home/Projetos): no celular, o fluxo em
+	 passos do app mobile; no desktop, o modal. Mesmas props. -->
+{#if $telaMobile}
+	<NovoProjetoMobile
+		open={createModalOpen}
+		options={createOptions}
+		onClose={() => (createModalOpen = false)}
+		onCreated={onProjectCreated}
+		onCreatedDismissed={onProjectCreatedDismissed}
+	/>
+{:else}
+	<CriarProjetoModal
+		open={createModalOpen}
+		options={createOptions}
+		onClose={() => (createModalOpen = false)}
+		onCreated={onProjectCreated}
+		onCreatedDismissed={onProjectCreatedDismissed}
+	/>
+{/if}

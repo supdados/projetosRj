@@ -22,6 +22,12 @@
 	import { auth } from '$lib/stores/auth';
 	import { flash } from '$lib/stores/flash';
 	import { novidades } from '$lib/stores/novidades';
+	import { telaMobile } from '$lib/stores/telaMobile';
+
+	// Onde rever: no desktop, o botão do topnav; no celular, a linha Novidades
+	// da folha da conta (o avatar do topo do Início).
+	const ONDE_REVER_DESKTOP = 'Para rever, use o botão Novidades, no topo.';
+	const ONDE_REVER_CELULAR = 'Para rever, toque no seu avatar, no Início, e em Novidades.';
 
 	let carregadaPara: number | null = null;
 
@@ -54,7 +60,7 @@
 	function avisarComoRever(slug: string, caminho: string): void {
 		flash.info('Tudo pronto', {
 			key: 'novidades-rever',
-			description: 'Para rever, use o botão Novidades, no topo.',
+			description: $telaMobile ? ONDE_REVER_CELULAR : ONDE_REVER_DESKTOP,
 			action: { label: 'Rever', href: hrefParaRever(caminho, slug) }
 		});
 	}

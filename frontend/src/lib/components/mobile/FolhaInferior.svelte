@@ -39,10 +39,21 @@
 		fixoNoTopo?: Snippet;
 		/** Faixa fixa no fim, fora da rolagem (ex.: "Mostrar 777 projetos"). */
 		rodape?: Snippet;
+		/**
+		 * Depois que a folha fechou de vez (animação feita, foco devolvido e
+		 * rolagem destravada): hora de abrir outro diálogo sem empilhar.
+		 */
+		aoSumir?: () => void;
 		children: Snippet;
 	}
 
-	let { open, titulo, onFechar, acao, fixoNoTopo, rodape, children }: Props = $props();
+	let { open, titulo, onFechar, acao, fixoNoTopo, rodape, aoSumir, children }: Props = $props();
+
+	// O fim da saída do painel (a animação mais longa) vem ANTES de o Svelte
+	// desmontar a folha; o `setTimeout` espera a desmontagem (que devolve o foco).
+	function aoTerminarDeSair(): void {
+		if (aoSumir) setTimeout(aoSumir, 0);
+	}
 
 	const tituloId = $props.id();
 	let painelEl = $state<HTMLDivElement | null>(null);
@@ -110,6 +121,7 @@
 			use:dialogoMobile={{ aoEsc: onFechar }}
 			use:acimaDoTeclado
 			transition:fly={{ y: '100%', duration: duracao(260), easing: cubicOut, opacity: 1 }}
+			onoutroend={aoTerminarDeSair}
 		>
 			<!-- Arrastar é atalho do toque; teclado e leitor de tela fecham pelo X/Esc. -->
 			<div

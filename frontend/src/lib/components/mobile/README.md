@@ -7,7 +7,7 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
 ## Shell: como uma tela vira "mobile"
 
 - `utils/rotasMobile.ts` → `usaShellMobile(caminho, base)` é a lista ÚNICA das rotas com
-  desenho mobile: `/dashboard`, `/projetos`, `/projetos/<id>`, `/colecoes`, `/colecoes/<id>`. Tela nova redesenhada = uma
+  desenho mobile: `/dashboard`, `/projetos`, `/projetos/<id>`, `/projetos/pendentes`, `/colecoes`, `/colecoes/<id>`. Tela nova redesenhada = uma
   linha a mais ali.
 - Nessas rotas, no celular, `routes/(app)/+layout.svelte` monta `ShellMobile` no lugar de
   AppTopnav + `<main>` rolável + AppFooter. A página rola o **documento**.
@@ -62,6 +62,7 @@ a alça/cabeçalho fecham. Fica acima do teclado. Linhas dentro dela recuam 20 (
 | `acao?` | `{ rotulo; aoTocar; desativada? }` | ex.: "Limpar" (primary-600) |
 | `fixoNoTopo?` | `Snippet` | faixa fixa sob o cabeçalho (busca) |
 | `rodape?` | `Snippet` | faixa fixa no fim (botão "Mostrar 777 projetos") |
+| `aoSumir?` | `() => void` | depois que fechou de vez (foco devolvido): abrir outro diálogo sem empilhar |
 | `children` | `Snippet` | conteúdo; rola sozinho |
 
 ```svelte
@@ -216,7 +217,8 @@ primary-600, "+" de 20 à direita, mínimo 50. Props: `rotulo`, `onAcionar()`, `
 Vazio dentro do cartão da lista (desenho 3C). Cheio: ícone 40 neutral-400 + frase 15
 neutral-600 centralizados (mín. 164) e, abaixo do fio, a ação com "+". `leve`: uma linha (ícone
 22 + frase) e a ação sem "+". Props: `texto`, `icone: 'documento' | 'etapas' | 'check' |
-'filtro'`, `leve?`, `acao?: { rotulo; aoTocar; abreDialogo? }` (sem `acao` = só a frase).
+'filtro' | 'busca'`, `leve?`, `acao?: { rotulo; aoTocar; abreDialogo? }` (sem `acao` = só a frase),
+`titulo?` (só no cheio: frase 17 semibold acima do texto, ex.: os vazios da Busca).
 
 ```svelte
 <CartaoVazio icone="documento" texto="Nenhuma tarefa neste projeto."
@@ -287,6 +289,9 @@ nada (`null`, ainda não se sabe). `legenda?: { etapas; prazo; atrasado }` troca
 ### `CampoBuscaMobile`
 Busca do topo das listas (desenho de Projetos): 40 de altura, raio 12, neutral-100, lupa e "×"
 para limpar; Enter fecha o teclado. `bind:valor`, `placeholder`, `rotulo?`. Quem usa filtra.
+Para busca no servidor: `onDigitar?(valor)` (cada mudança, inclusive o "×"), `onEnviar?` (Enter),
+`bind:campo` (o `<input>`, para focar), `descritoPor?` (`aria-describedby`) e `semMargem?`
+(campo numa linha com outros controles, ex.: ao lado do "Cancelar").
 
 ```svelte
 <CampoBuscaMobile bind:valor={busca} placeholder="Buscar tarefa ou projeto" />
@@ -303,6 +308,33 @@ Props: `rotulo`, `onAcionar`. Vai no snippet `rodape` da `FolhaInferior`.
 Seções das folhas de filtro de TAREFAS (aba do projeto e página Tarefas) ficam em
 `$lib/components/tarefas-mobile/`: `SecaoDoFiltro` (cabeçalho em caixa alta + espaço de 22),
 `FiltroSituacaoTarefas`, `FiltroChipsTarefas`, `FiltroResponsavelTarefas`.
+
+### Busca (`$lib/components/busca-mobile/`)
+`BuscaMobile` é a `/busca` no celular (rota `/busca` no shell), aberta pela lupa do topo do Início
+(as Novidades saíram do topo para a folha da conta, `inicio/InicioFolhaConta`, e o avatar leva o
+ponto laranja quando há novidade não vista). Mesmo comportamento e textos do desktop (espera de
+300ms, cancela o pedido anterior, 2 caracteres, escopo `?orgao=`, SWR, `?q=`/`?types=` na URL),
+na forma de busca do iOS: campo + "Cancelar" no topo fixo, SEM barra de abas, pílula "Todos os
+tipos" (folha `BuscaFolhaTipos`, escolha múltipla que nunca zera) com "N referências" ao lado,
+grupos `TituloDoGrupo` + cartões (`BuscaResultadosMobile`) e rolagem infinita no lugar das
+páginas. Projeto → `/projetos/<id>`; etapa → `?aba=etapas&etapa=<id>`; tarefa → pergunta o
+projeto à API e abre `hrefDaTarefa`; evento → o `url` da API (como o desktop). Etapa e tarefa
+abrem com `interno` (o voltar do detalhe cai na busca). Chegando sem termo, o campo vem focado e
+o teclado já de pé (`$lib/actions/tecladoAntecipado`: o iPhone só abre o teclado com foco nascido
+no toque — a lupa foca uma isca e a busca passa o foco ao campo real).
+
+### Pendentes (`$lib/components/pendentes-mobile/`)
+`PendentesMobile` é a `/projetos/pendentes` no celular (atalho "Pendentes ›" do Início; voltar →
+Início, barra de abas em Início, "+" = Novo projeto). MESMA API (`/api/projetos-pendentes`, SWR) e
+MESMOS textos do desktop: "N projetos no foco", janela (pílula "Atrasados"/"Próximos 7 Dias", folha
+`PendentesFolhaPeriodo` com "Projetos Atrasados"…), Área (= escopo do app), Responsável
+(`FolhaEscolhaLista` com "Todos os responsáveis") e Prioridade; folha `PendentesFolhaFiltros` em
+rascunho com "Mostrar N projetos". Lista = um grupo por projeto na ordem do backend
+(`PendentesProjetoMobile`: "ID título" 20 bold, "SIGLA · Maior atraso: N dias" em vermelho, link
+ao projeto), etapas da janela com ícone de situação e "114.3 · Venceu há 12 dias · SUPIM" (o
+código na 2ª linha: na coluna `numero` os ids de 4 dígitos espremiam o nome) e "+ N etapas fora do
+escopo" / "− Recolher" (mesma memória do desktop, `pendingExpandedProjects`). Etapa abre
+`/projetos/<id>?etapa=<id>` com `interno`; rolagem infinita de 15 em 15.
 
 ## Tipos e utilitários
 
@@ -336,3 +368,12 @@ Seções das folhas de filtro de TAREFAS (aba do projeto e página Tarefas) fica
 - `$lib/utils/etapasMobile` → `codigosDasEtapas(projetoId, etapas)`: o código "projeto.posição" da
   tabela de etapas do desktop (contando TODAS as etapas), mostrado na coluna `numero` da `LinhaLista`
   nas folhas que escolhem etapa; `larguraDosCodigos` alinha os nomes (`--numero-largura`).
+- `$lib/utils/buscaGlobal`: regras da Busca comuns ao desktop e ao celular (termo mínimo, tipos e
+  rótulos, `tiposDoParametro`, `alternarTipoDaBusca`, `rotuloDosTiposEscolhidos`, `segmentosDaMeta`,
+  `textoDeReferencias`); `$lib/utils/buscaMobile`: `destinoDoResultado(item, base)`,
+  `juntarPaginasDaBusca`, `temMaisResultados`, `hrefDaBusca`.
+- `$lib/utils/pendentesMobile`: Pendentes no celular — filtros (`FiltrosDePendentes`,
+  `consultaDePendentes`, `contarFiltrosDePendentes`, escolhas lembradas na sessão), rótulos do
+  backend com reserva (`opcoesDosPendentes`), `projetosDaPagina` (linhas prontas: código, situação,
+  `prazoDaEtapaPendente` — "Venceu há N dias" em vermelho ou a marca do desktop, "Termina em 5
+  dias", "Começa amanhã") e a memória de "fora do escopo" aberta (`lerProjetosExpandidos`).

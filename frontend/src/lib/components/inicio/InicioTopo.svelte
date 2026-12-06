@@ -1,13 +1,26 @@
 <script lang="ts">
 	/**
 	 * Topo claro do Início mobile: avatar (abre a conta), "Olá, <primeiro nome>",
-	 * Novidades e o sino de Notificações (os mesmos componentes do desktop, na
-	 * aparência clara, com ícones de traço). Fica fixo no alto se a página rolar
+	 * a lupa da Busca e o sino de Notificações (o mesmo componente do desktop, na
+	 * aparência clara, com ícone de traço). Fica fixo no alto se a página rolar
 	 * (tela pequena) e só então ganha o fio/sombra (`sombraAoRolar`).
+	 *
+	 * As Novidades moraram aqui; agora ficam na folha da conta. Por isso o avatar
+	 * ganha o ponto laranja enquanto houver novidade não vista (padrão de apps
+	 * que guardam o "o que há de novo" no perfil, ex.: Notion).
+	 *
+	 * A lupa abre `/busca` com o teclado já de pé (`anteciparTeclado`: no iPhone
+	 * o teclado só sobe se o foco nascer no toque) e marca a entrada como aberta
+	 * daqui (`interno`), para o "Cancelar" da busca voltar pelo histórico.
 	 */
+	import { goto } from '$app/navigation';
+	import { base } from '$app/paths';
 	import NotificationBell from '$lib/components/NotificationBell.svelte';
-	import NovidadesBotao from '$lib/components/novidades/NovidadesBotao.svelte';
+	import { anteciparTeclado } from '$lib/actions/tecladoAntecipado';
 	import { sombraAoRolar } from '$lib/actions/sombraAoRolar';
+	import { temConteudoNovidade } from '$lib/novidades/conteudo';
+	import { temNovidadeNaoVista } from '$lib/novidades/selecao';
+	import { novidades } from '$lib/stores/novidades';
 	import type { User } from '$lib/types/entities';
 	import { iniciaisDoNome, primeiroNome } from '$lib/utils/inicioMobile';
 
@@ -20,22 +33,35 @@
 
 	const nomeCompleto = $derived(usuario.name?.trim() || usuario.username);
 	const saudacao = $derived(`Olá, ${primeiroNome(nomeCompleto)}`);
+	const naoVista = $derived(temNovidadeNaoVista($novidades.itens, temConteudoNovidade));
+	const rotuloDaConta = $derived(
+		`Sua conta: ${nomeCompleto}${naoVista ? ' (há novidade não vista)' : ''}`
+	);
+	const hrefDaBusca = `${base}/busca`;
+
+	function abrirBusca(evento: MouseEvent): void {
+		// Clique com modificador (nova aba etc.) segue o link comum.
+		if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+		evento.preventDefault();
+		anteciparTeclado();
+		void goto(hrefDaBusca, { state: { interno: true } as App.PageState });
+	}
 </script>
 
 <header class="topo" use:sombraAoRolar={'sombra'}>
 	<div class="linha">
-		<button
-			type="button"
-			class="conta"
-			aria-haspopup="dialog"
-			aria-label={`Sua conta: ${nomeCompleto}`}
-			onclick={onConta}
-		>
+		<button type="button" class="conta" aria-haspopup="dialog" aria-label={rotuloDaConta} onclick={onConta}>
 			{iniciaisDoNome(nomeCompleto)}
+			{#if naoVista}<span class="ponto" aria-hidden="true"></span>{/if}
 		</button>
 		<h1 class="ola">{saudacao}</h1>
 		<div class="icones">
-			<NovidadesBotao aparencia="clara" />
+			<a class="lupa" href={hrefDaBusca} aria-label="Buscar" onclick={abrirBusca}>
+				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+					<circle cx="10.6" cy="10.6" r="6.6" />
+					<path d="m15.5 15.5 5 5" />
+				</svg>
+			</a>
 			<NotificationBell userId={usuario.id} aparencia="clara" />
 		</div>
 	</div>
@@ -93,6 +119,35 @@
 	.conta:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);
 		outline-offset: 2px;
+	}
+	/* Novidade não vista: o ponto laranja que o botão Novidades tinha, no canto
+	   do avatar, com anel da cor do fundo que o descola do círculo. */
+	.ponto {
+		position: absolute;
+		top: -1px;
+		right: -1px;
+		width: 12px;
+		height: 12px;
+		border-radius: 6px;
+		background: var(--ds-color-warning-300);
+		box-shadow: 0 0 0 2px var(--ds-color-neutral-50);
+	}
+	/* Lupa: o mesmo alvo de 44 e traço de 22 do sino ao lado. */
+	.lupa {
+		width: 44px;
+		height: 44px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 22px;
+		color: var(--ds-color-neutral-900);
+	}
+	.lupa:active {
+		background: color-mix(in srgb, var(--ds-color-neutral-900) 8%, transparent);
+	}
+	.lupa:focus-visible {
+		outline: 3px solid var(--ds-color-focus-ring);
+		outline-offset: -3px;
 	}
 	.ola {
 		flex: 1;

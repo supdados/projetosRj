@@ -10,12 +10,15 @@
 	 *   ("Limpar filtros"). Ex.: o filtro não achou nada.
 	 *
 	 * Sem `acao` (ex.: quem não pode criar), fica só o ícone e a frase.
+	 * `titulo` (só no cheio) põe uma frase 17 semibold acima do texto, para
+	 * vazios de duas linhas como os da tela Busca.
 	 *
 	 * Exemplo:
 	 *   <CartaoVazio icone="documento" texto="Nenhuma tarefa neste projeto."
 	 *     acao={{ rotulo: 'Nova tarefa', aoTocar: onNovaTarefa, abreDialogo: true }} />
 	 *   <CartaoVazio leve icone="check" texto="Nenhuma tarefa finalizada."
 	 *     acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }} />
+	 *   <CartaoVazio icone="busca" titulo="Nenhuma referência encontrada" texto="Nada corresponde a …" />
 	 */
 	import LinhaAcaoMobile from './LinhaAcaoMobile.svelte';
 	import type { AcaoDoVazio, IconeDoVazio } from './tipos';
@@ -25,9 +28,11 @@
 		icone: IconeDoVazio;
 		leve?: boolean;
 		acao?: AcaoDoVazio;
+		/** Frase de destaque acima do texto (só no cheio). */
+		titulo?: string;
 	}
 
-	let { texto, icone, leve = false, acao }: Props = $props();
+	let { texto, icone, leve = false, acao, titulo }: Props = $props();
 
 	const tamanho = $derived(leve ? 22 : 40);
 </script>
@@ -43,6 +48,9 @@
 			<path d="M10.5 6.5H20M10.5 12H20M10.5 17.5H20" />
 		{:else if icone === 'check'}
 			<path class="grosso" d="M5 12.5 9.8 17 19 7.5" />
+		{:else if icone === 'busca'}
+			<circle cx="10.5" cy="10.5" r="6.5" />
+			<path d="m15.5 15.5 5 5" />
 		{:else}
 			<path d="M3.5 8h8.5M17 8h3.5M3.5 16h3M12 16h8.5" />
 			<circle cx="14.5" cy="8" r="2.5" />
@@ -55,7 +63,11 @@
 	{#if leve}
 		<div class="linha-leve">{@render desenho()}<p>{texto}</p></div>
 	{:else}
-		<div class="corpo">{@render desenho()}<p>{texto}</p></div>
+		<div class="corpo">
+			{@render desenho()}
+			{#if titulo}<p class="titulo">{titulo}</p>{/if}
+			<p>{texto}</p>
+		</div>
 	{/if}
 	{#if acao}
 		<LinhaAcaoMobile
@@ -98,6 +110,14 @@
 		font-size: 15px;
 		line-height: 20px;
 		color: var(--ds-color-neutral-600);
+	}
+	/* O texto encosta no título (4) e o par fica a 10 do ícone, como a frase sozinha. */
+	p.titulo {
+		margin-bottom: -6px;
+		font-size: 17px;
+		line-height: 22px;
+		font-weight: 600;
+		color: var(--ds-color-neutral-900);
 	}
 	.icone {
 		flex: none;
