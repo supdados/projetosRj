@@ -295,16 +295,17 @@ describe('Nova tarefa sem projeto de antemão', () => {
 		expect(podeCriarTarefaNoProjeto(detalhe(true, 'Finalizado'))).toBe(false);
 	});
 
-	it('etapas que aceitam tarefa: sem reunião e sem concluída', () => {
+	it('etapas que aceitam tarefa: sem reunião e sem concluída, com o código do desktop', () => {
 		const etapas = [
 			{ id: 1, descricao: ' Levantamento ', done: false, is_google_meeting: false },
 			{ id: 2, descricao: 'Reunião', done: false, is_google_meeting: true },
 			{ id: 3, descricao: 'Feita', done: true, is_google_meeting: false },
 			{ id: 4, descricao: null, done: false, is_google_meeting: false }
-		] as unknown as Parameters<typeof etapasParaNovaTarefa>[0];
-		expect(etapasParaNovaTarefa(etapas)).toEqual([
-			{ id: 1, titulo: 'Levantamento' },
-			{ id: 4, titulo: 'Etapa sem nome' }
+		] as unknown as Parameters<typeof etapasParaNovaTarefa>[1];
+		// O código conta TODAS as etapas: a 4ª da lista é 114.4, mesmo com 2 escondidas.
+		expect(etapasParaNovaTarefa(114, etapas)).toEqual([
+			{ id: 1, titulo: 'Levantamento', numero: '114.1' },
+			{ id: 4, titulo: 'Etapa sem nome', numero: '114.4' }
 		]);
 	});
 });

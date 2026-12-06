@@ -59,6 +59,8 @@
 		onPedirArquivadas: () => void;
 		onAplicar: (filtros: FiltrosDeTarefas) => void;
 		onFechar: () => void;
+		/** Código de cada etapa ("114.3", o da tabela do desktop). */
+		codigos?: ReadonlyMap<number, string>;
 	}
 
 	let {
@@ -70,7 +72,8 @@
 		meuNome,
 		onPedirArquivadas,
 		onAplicar,
-		onFechar
+		onFechar,
+		codigos
 	}: Props = $props();
 
 	let rascunho = $state<FiltrosDeTarefas>(filtrosVazios());
@@ -81,7 +84,7 @@
 	const esperandoArquivadas = $derived(rascunho.arquivadas && arquivadas === null);
 	const total = $derived(filtrarTarefas(universo, rascunho, meuId).length);
 	const pessoas = $derived(pessoasDasTarefas(universo, meuId));
-	const etapas = $derived(etapasDasTarefas(universo));
+	const etapas = $derived(etapasDasTarefas(universo, codigos));
 
 	// A cada abertura o rascunho volta ao que está na aba.
 	$effect(() => {

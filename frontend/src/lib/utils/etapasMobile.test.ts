@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	agruparEtapas,
 	chamadaDoFluxo,
+	codigosDasEtapas,
+	larguraDosCodigos,
 	contagemDoProgresso,
 	dataCurta,
 	diasEntre,
@@ -173,5 +175,20 @@ describe('ordemComNovaEtapa', () => {
 
 	it('id desconhecido cai no fim', () => {
 		expect(ordemComNovaEtapa([1, 2], 9, 77)).toEqual([1, 2, 9]);
+	});
+});
+
+describe('codigosDasEtapas', () => {
+	it('numera como o desktop: projeto.posição, contando todas as etapas', () => {
+		const codigos = codigosDasEtapas(114, [{ id: 9 }, { id: 4 }, { id: 30 }]);
+		expect(codigos.get(9)).toBe('114.1');
+		expect(codigos.get(30)).toBe('114.3');
+	});
+});
+
+describe('larguraDosCodigos', () => {
+	it('usa o código mais comprido; sem códigos, nada', () => {
+		expect(larguraDosCodigos(['114.9', '114.10', undefined])).toBe('6ch');
+		expect(larguraDosCodigos([null, undefined])).toBeNull();
 	});
 });

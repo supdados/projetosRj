@@ -34,6 +34,8 @@ export type CampoDaTarefa = 'responsaveis' | 'prioridade' | 'tipo' | 'etapa';
 export interface OpcaoDaFolha {
 	valor: string | null;
 	rotulo: string;
+	/** Código da etapa ("114.3", o da tabela do desktop); só na folha Etapa. */
+	numero?: string;
 }
 
 /** Prioridades aceitas pelo backend (`VALID_PRIORIDADES`), na ordem do desenho. */

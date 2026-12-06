@@ -35,6 +35,11 @@
 		chevron?: boolean;
 		desativada?: boolean;
 		semFio?: boolean;
+		/**
+		 * Código à esquerda (etapa "114.3", como na tabela do desktop), em
+		 * neutral-400; a lista alinha os nomes com `--numero-largura` (ex.: `6ch`).
+		 */
+		numero?: string | null;
 		/** Ícone de 22 à esquerda. */
 		icone?: Snippet;
 		/** Segunda linha (15, neutral-600) sob o rótulo. */
@@ -54,6 +59,7 @@
 		chevron,
 		desativada = false,
 		semFio = false,
+		numero = null,
 		icone,
 		detalhe,
 		fim
@@ -65,6 +71,7 @@
 </script>
 
 {#snippet miolo()}
+	{#if numero}<span class="numero">{numero}</span>{/if}
 	{#if icone}<span class="icone">{@render icone()}</span>{/if}
 	<span class="textos">
 		<span class="rotulo">{rotulo}</span>
@@ -154,6 +161,14 @@
 	}
 	.linha:disabled,
 	.linha.desativada {
+		color: var(--ds-color-neutral-400);
+	}
+	.numero {
+		flex: none;
+		min-width: var(--numero-largura, auto);
+		font-size: 15px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 		color: var(--ds-color-neutral-400);
 	}
 	.icone {

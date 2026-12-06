@@ -19,6 +19,7 @@
 	import FolhaInferior from '$lib/components/mobile/FolhaInferior.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import NovaTarefaFolha from '$lib/components/projeto-mobile/NovaTarefaFolha.svelte';
+	import type { EtapaDaNovaTarefa } from '$lib/utils/etapasMobile';
 	import { fetchProjectDetail, peekProjectDetail } from '$lib/api/projectDetail';
 	import { mensagemDoErro } from '$lib/utils/erroMobile';
 	import {
@@ -47,7 +48,7 @@
 	interface Alvo {
 		id: number;
 		titulo: string;
-		etapas: { id: number; titulo: string }[];
+		etapas: EtapaDaNovaTarefa[];
 	}
 
 	let termo = $state('');
@@ -92,7 +93,7 @@
 				return;
 			}
 			const nome = detalhe.project.titulo?.trim() || titulo;
-			alvo = { id, titulo: nome, etapas: etapasParaNovaTarefa(detalhe.etapas) };
+			alvo = { id, titulo: nome, etapas: etapasParaNovaTarefa(id, detalhe.etapas) };
 			escolhendo = false;
 			novaAberta = true;
 		} catch (falha) {

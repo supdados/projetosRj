@@ -9,6 +9,7 @@
  *   if (erro) mostrar(erro);
  */
 
+import { codigosDasEtapas } from '$lib/utils/etapasMobile';
 import { ApiClientError } from '$lib/api/client';
 import { updateTaskStatus } from '$lib/api/board';
 import { getTaskDetail, saveFields } from '$lib/api/taskDrawer';
@@ -84,7 +85,12 @@ export function candidatosDaTarefa(tarefaId: number): Promise<TaskAssignee[]> {
  */
 export async function etapasQueRecebemTarefa(projetoId: number): Promise<OpcaoDaFolha[]> {
 	const detalhe = peekProjectDetail(projetoId) ?? (await fetchProjectDetail(projetoId));
+	const codigos = codigosDasEtapas(projetoId, detalhe.etapas);
 	return detalhe.etapas
 		.filter((etapa) => !etapa.is_google_meeting && !etapa.done)
-		.map((etapa) => ({ valor: String(etapa.id), rotulo: etapa.descricao ?? `Etapa ${etapa.id}` }));
+		.map((etapa) => ({
+			valor: String(etapa.id),
+			rotulo: etapa.descricao ?? `Etapa ${etapa.id}`,
+			numero: codigos.get(etapa.id)
+		}));
 }

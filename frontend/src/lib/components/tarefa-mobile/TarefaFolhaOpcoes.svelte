@@ -2,7 +2,8 @@
 	/**
 	 * Folha de escolha única das telas de tarefa (Etapa, Prioridade, Tipo):
 	 * linhas com check na opção atual. `valor: null` é a opção "nenhuma"
-	 * (ex.: Etapa "Nenhuma"). Quem chama grava e devolve o erro do servidor.
+	 * (ex.: Etapa "Nenhuma"). Etapas trazem o código do desktop ("114.3") numa
+	 * coluna à esquerda. Quem chama grava e devolve o erro do servidor.
 	 *
 	 * Exemplo:
 	 *   <TarefaFolhaOpcoes open={folha === 'etapa'} titulo="Etapa" valor={etapaId}
@@ -12,6 +13,7 @@
 	import FolhaInferior from '$lib/components/mobile/FolhaInferior.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import type { OpcaoDaFolha } from '$lib/utils/tarefaMobile';
+	import { larguraDosCodigos } from '$lib/utils/etapasMobile';
 
 	interface Props {
 		open: boolean;
@@ -35,6 +37,9 @@
 		onFechar
 	}: Props = $props();
 
+	// Etapas vêm com o código do desktop ("114.3"): os nomes alinham depois dele.
+	const larguraDoNumero = $derived(larguraDosCodigos(opcoes.map((opcao) => opcao.numero)));
+
 	function escolher(opcao: OpcaoDaFolha): void {
 		if (salvando) return;
 		if (opcao.valor === valor) onFechar();
@@ -43,9 +48,20 @@
 </script>
 
 <FolhaInferior {open} {titulo} {onFechar}>
-	<div class="opcoes" role="radiogroup" aria-label={titulo} aria-busy={salvando}>
+	<div
+		class="opcoes"
+		role="radiogroup"
+		aria-label={titulo}
+		aria-busy={salvando}
+		style:--numero-largura={larguraDoNumero}
+	>
 		{#each opcoes as opcao (opcao.valor ?? '')}
-			<LinhaLista rotulo={opcao.rotulo} marcada={opcao.valor === valor} onEscolher={() => escolher(opcao)} />
+			<LinhaLista
+				rotulo={opcao.rotulo}
+				numero={opcao.numero}
+				marcada={opcao.valor === valor}
+				onEscolher={() => escolher(opcao)}
+			/>
 		{/each}
 	</div>
 	{#if erro}

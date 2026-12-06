@@ -228,3 +228,37 @@ export function ordemComNovaEtapa(
 	if (depoisDe !== null && indice === 0) return [...semNova, novaId];
 	return [...semNova.slice(0, indice), novaId, ...semNova.slice(indice)];
 }
+
+/**
+ * Código de cada etapa como o desktop mostra na tabela de etapas
+ * (`StageList.displayNumber`, "projeto.posição"): a posição conta TODAS as
+ * etapas do projeto, na ordem do detalhe — reuniões e concluídas inclusive —,
+ * para o número ser o mesmo em qualquer tela, mesmo quando a lista mostrada
+ * esconde algumas.
+ *
+ * Exemplo: `codigosDasEtapas(114, [{ id: 9 }, { id: 4 }])` → `Map { 9 → '114.1', 4 → '114.2' }`
+ */
+export function codigosDasEtapas(
+	projetoId: number,
+	etapas: readonly { id: number }[]
+): Map<number, string> {
+	return new Map(etapas.map((etapa, indice) => [etapa.id, `${projetoId}.${indice + 1}`]));
+}
+
+/**
+ * Largura da coluna dos códigos numa lista ("114.12" → `6ch`), para os nomes
+ * começarem alinhados; `null` sem códigos.
+ *
+ * Exemplo: `larguraDosCodigos(['114.9', '114.10'])` → `'6ch'`
+ */
+export function larguraDosCodigos(codigos: readonly (string | null | undefined)[]): string | null {
+	const maior = Math.max(0, ...codigos.map((codigo) => codigo?.length ?? 0));
+	return maior > 0 ? `${maior}ch` : null;
+}
+
+/** Etapa oferecida na Nova tarefa: id, nome e o código do desktop ("114.3"). */
+export interface EtapaDaNovaTarefa {
+	id: number;
+	titulo: string;
+	numero: string;
+}

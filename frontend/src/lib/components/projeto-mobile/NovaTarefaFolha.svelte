@@ -20,6 +20,7 @@
 	 *     etapaId={etapaDeOrigem} etapas={etapasAbertas}
 	 *     onFechar={() => (nova = false)} onCriada={(id) => versaoTarefas++} />
 	 */
+	import type { EtapaDaNovaTarefa } from '$lib/utils/etapasMobile';
 	import { untrack } from 'svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
@@ -48,7 +49,7 @@
 		/** Etapa de origem ("Adicionar tarefa à etapa"); `null` = Nenhuma. */
 		etapaId?: number | null;
 		/** Etapas que aceitam tarefa nova (sem concluídas e sem reuniões). */
-		etapas: { id: number; titulo: string }[];
+		etapas: EtapaDaNovaTarefa[];
 		onFechar: () => void;
 		onCriada: (tarefaId: number) => void;
 	}
@@ -71,7 +72,7 @@
 	const podeConfirmar = $derived(descricao.trim() !== '');
 	const opcoesDeEtapa = $derived<OpcaoDaFolha[]>([
 		{ valor: null, rotulo: 'Nenhuma' },
-		...etapas.map((e) => ({ valor: String(e.id), rotulo: e.titulo }))
+		...etapas.map((e) => ({ valor: String(e.id), rotulo: e.titulo, numero: e.numero }))
 	]);
 	const tituloDaEtapa = $derived(etapas.find((e) => e.id === etapa)?.titulo ?? 'Nenhuma');
 

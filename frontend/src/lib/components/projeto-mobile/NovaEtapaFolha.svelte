@@ -31,11 +31,13 @@
 		projetoTitulo: string;
 		/** Etapas de fluxo na ordem do projeto (sem reuniões). */
 		etapas: readonly { id: number; descricao: string | null }[];
+		/** Código de cada etapa ("114.3", o da tabela do desktop). */
+		codigos: ReadonlyMap<number, string>;
 		onFechar: () => void;
 		onCriada: (etapaId: number) => void;
 	}
 
-	let { open, projetoId, projetoTitulo, etapas, onFechar, onCriada }: Props = $props();
+	let { open, projetoId, projetoTitulo, etapas, codigos, onFechar, onCriada }: Props = $props();
 
 	let nome = $state('');
 	let inicio = $state<string | null>(null);
@@ -212,6 +214,7 @@
 <EscolherPosicaoFolha
 	open={open && folha === 'posicao'}
 	{etapas}
+	{codigos}
 	{depoisDe}
 	onEscolher={(posicao) => {
 		depoisDe = posicao;

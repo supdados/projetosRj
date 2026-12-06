@@ -44,7 +44,8 @@
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
 	import { hojeIsoUtc } from '$lib/utils/situacaoMobile';
-	import { etapasDoFluxo, posicaoDaEtapa } from '$lib/utils/etapasMobile';
+	import { codigosDasEtapas, etapasDoFluxo, posicaoDaEtapa } from '$lib/utils/etapasMobile';
+	import { etapasParaNovaTarefa } from '$lib/utils/tarefasPaginaMobile';
 	import {
 		buscaDaVista,
 		lerVista,
@@ -82,9 +83,9 @@
 		vista.etapaId === null || !dados ? null : (dados.etapas.find((e) => e.id === vista.etapaId) ?? null)
 	);
 	const area = $derived((projeto?.orgao ?? '').trim() || projeto?.orgao_sigla || '');
-	const etapasParaTarefa = $derived(
-		etapas.filter((etapa) => !etapa.done).map((etapa) => ({ id: etapa.id, titulo: etapa.descricao?.trim() || 'Etapa sem nome' }))
-	);
+	// Código de cada etapa ("114.3"), contado sobre TODAS, como a tabela do desktop.
+	const codigos = $derived(dados ? codigosDasEtapas(projetoId, dados.etapas) : new Map<number, string>());
+	const etapasParaTarefa = $derived(dados ? etapasParaNovaTarefa(projetoId, dados.etapas) : []);
 
 	let favorito = $state<boolean | null>(null);
 	let favoritando = $state(false);
@@ -317,6 +318,7 @@
 				podeCriar={podeEditar}
 				versao={versaoTarefas}
 				onContagem={(_abertas, total) => (totalDeTarefas = total)}
+				{codigos}
 			/>
 		</div>
 	</section>
@@ -348,6 +350,7 @@
 		{projetoId}
 		projetoTitulo={dados.project.titulo}
 		{etapas}
+		{codigos}
 		onFechar={() => (novaEtapaAberta = false)}
 		onCriada={aoCriarEtapa}
 	/>

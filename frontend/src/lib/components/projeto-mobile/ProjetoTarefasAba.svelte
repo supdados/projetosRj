@@ -56,6 +56,8 @@
 		/** Sem permissão de criar, as linhas "Nova tarefa +" somem. */
 		podeCriar?: boolean;
 		onContagem?: (abertas: number, total: number) => void;
+		/** Código de cada etapa ("114.3"), para o filtro de etapa bater com o desktop. */
+		codigos?: ReadonlyMap<number, string>;
 	}
 
 	let {
@@ -64,7 +66,8 @@
 		onNovaTarefa,
 		versao = 0,
 		podeCriar = true,
-		onContagem
+		onContagem,
+		codigos
 	}: Props = $props();
 
 	let tarefas = $state<TaskCard[] | null>(null);
@@ -210,6 +213,7 @@
 	aplicados={filtros}
 	tarefas={tarefas ?? []}
 	{arquivadas}
+	{codigos}
 	{meuId}
 	meuNome={$auth.user?.name ?? ''}
 	onPedirArquivadas={carregarArquivadas}

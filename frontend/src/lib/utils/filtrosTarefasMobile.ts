@@ -257,9 +257,15 @@ export interface EtapaDoFiltro {
 	total: number;
 }
 
-/** Etapas que têm tarefa, na ordem em que aparecem (o hub já agrupa por etapa). */
+/**
+ * Etapas que têm tarefa, na ordem em que aparecem (o hub já agrupa por etapa).
+ * Com `codigos` (aba Tarefas do projeto), o código é o da tabela de etapas do
+ * desktop ("114.3", contado sobre todas as etapas); sem eles, o do hub, que só
+ * conta as etapas com tarefa.
+ */
 export function etapasDasTarefas(
-	tarefas: readonly Pick<TaskCard, 'etapa_id' | 'etapa_titulo' | 'etapa_display_id'>[]
+	tarefas: readonly Pick<TaskCard, 'etapa_id' | 'etapa_titulo' | 'etapa_display_id'>[],
+	codigos?: ReadonlyMap<number, string>
 ): EtapaDoFiltro[] {
 	const porId = new Map<number, EtapaDoFiltro>();
 	for (const tarefa of tarefas) {
@@ -270,7 +276,8 @@ export function etapasDasTarefas(
 			continue;
 		}
 		const nome = tarefa.etapa_titulo?.trim() || 'Etapa sem nome';
-		const rotulo = tarefa.etapa_display_id ? `${tarefa.etapa_display_id} · ${nome}` : nome;
+		const codigo = codigos?.get(tarefa.etapa_id) ?? tarefa.etapa_display_id;
+		const rotulo = codigo ? `${codigo} · ${nome}` : nome;
 		porId.set(tarefa.etapa_id, { id: tarefa.etapa_id, rotulo, total: 1 });
 	}
 	return [...porId.values()];

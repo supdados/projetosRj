@@ -15,6 +15,7 @@
  *   const lista = agruparTarefasDaPagina(filtrarTarefas(tarefas, f, 7), 'situacao');
  */
 
+import { codigosDasEtapas, type EtapaDaNovaTarefa } from '$lib/utils/etapasMobile';
 import { normalizeStatus, type TaskStatus } from '$lib/utils/taskStatus';
 import type { AgrupamentoDaPagina } from '$lib/utils/agrupamentoTarefasPagina';
 import { normalizeSearchText } from '$lib/utils/orgaoTree';
@@ -302,13 +303,23 @@ export function podeCriarTarefaNoProjeto(
 	return (detalhe.permissions.can_edit ?? false) && detalhe.project.status !== 'Finalizado';
 }
 
-/** Etapas que aceitam tarefa nova (sem reuniões e sem concluídas), como a Nova tarefa do projeto. */
+/**
+ * Etapas que aceitam tarefa nova (sem reuniões e sem concluídas), como a Nova
+ * tarefa do projeto, cada uma com o código do desktop ("114.3", contado sobre
+ * TODAS as etapas do projeto).
+ */
 export function etapasParaNovaTarefa(
+	projetoId: number,
 	etapas: ProjectDetailData['etapas']
-): { id: number; titulo: string }[] {
+): EtapaDaNovaTarefa[] {
+	const codigos = codigosDasEtapas(projetoId, etapas);
 	return etapas
 		.filter((etapa) => !etapa.is_google_meeting && !etapa.done)
-		.map((etapa) => ({ id: etapa.id, titulo: etapa.descricao?.trim() || 'Etapa sem nome' }));
+		.map((etapa) => ({
+			id: etapa.id,
+			titulo: etapa.descricao?.trim() || 'Etapa sem nome',
+			numero: codigos.get(etapa.id) ?? ''
+		}));
 }
 
 /**

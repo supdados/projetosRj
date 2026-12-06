@@ -251,6 +251,11 @@ describe('etapasDasTarefas', () => {
 		expect(rotuloDaEtapaEscolhida(etapas, 51)).toBe('Etapa sem nome');
 		expect(rotuloDaEtapaEscolhida(etapas, 99)).toBe('Etapa escolhida');
 	});
+
+	it('com os códigos do projeto, usa o número da tabela de etapas do desktop', () => {
+		const tarefas = [tarefaFalsa(1, { etapa_id: 50, etapa_titulo: 'Levantamento', etapa_display_id: '9.1' })];
+		expect(etapasDasTarefas(tarefas, new Map([[50, '9.3']]))[0].rotulo).toBe('9.3 · Levantamento');
+	});
 });
 
 describe('textos', () => {
