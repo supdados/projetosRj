@@ -1,7 +1,7 @@
 # Componentes mobile (`$lib/components/mobile`)
 
 Peças do app mobile (≤767px, `$telaMobile`) no desenho aprovado
-(`~/Downloads/ref/HANDOFF-design-mobile.md`). Fonte do sistema, tokens `--ds-color-*`,
+(`~/Downloads/projetosrj-mobile/CONHECIMENTO.md`). Fonte do sistema, tokens `--ds-color-*`,
 alvos de toque ≥44px. O desktop não usa nada daqui.
 
 ## Shell: como uma tela vira "mobile"
@@ -32,7 +32,7 @@ aberto 45 · folhas 1050.
 ### Tema claro: superfícies, fios e sombras
 
 Proposta A do estudo de cores de 2026-12-06 ("agrupado nítido",
-`~/Downloads/estudo-cores-mobile-2026-12-06/`). Regra: **a elevação é degrau de claridade;
+`~/Downloads/projetosrj-mobile/referencias/estudo-cores-mobile-2026-12-06/`). Regra: **a elevação é degrau de claridade;
 sombra só no que flutua.** O cartão é branco e PLANO (sem sombra nem contorno) e descola do
 fundo só pelo tom; o bloco dentro do cartão fica num degrau entre os dois. Todas as cores são
 misturas da régua `neutral`/`primary` (sem hex novo) e valem só no celular: os tokens
