@@ -174,7 +174,7 @@
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
-		background: var(--ds-color-neutral-50);
+		background: var(--fundo-mobile);
 		color: var(--ds-color-neutral-900);
 	}
 	/* O fundo reserva o menu solto (62px) + 20px de folga, e cresce com a sobra. */

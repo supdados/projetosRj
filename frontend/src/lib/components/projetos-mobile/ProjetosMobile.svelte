@@ -556,7 +556,7 @@
 		padding: 0 40px 0 38px;
 		border: 0;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		color: var(--ds-color-neutral-900);
 		font: inherit;
 		font-size: 17px;

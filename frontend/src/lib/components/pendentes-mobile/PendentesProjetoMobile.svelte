@@ -218,7 +218,7 @@
 	.outras {
 		display: flex;
 		flex-direction: column;
-		border-top: 0.5px solid var(--fio-mobile, #d9dde1);
+		box-shadow: inset 0 var(--fio-largura) 0 var(--fio-mobile);
 	}
 	.cabeca-outras {
 		margin: 0;

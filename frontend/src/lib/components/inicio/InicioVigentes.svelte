@@ -180,7 +180,7 @@
 		min-width: 0;
 		padding: 12px 0 14px;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-50);
+		background: var(--bloco-mobile);
 		color: inherit;
 		text-align: center;
 		text-decoration: none;
@@ -224,7 +224,7 @@
 		gap: 12px;
 		padding: 0 12px 0 16px;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-50);
+		background: var(--bloco-mobile);
 		font-size: 15px;
 		line-height: 18px;
 		color: var(--ds-color-neutral-600);

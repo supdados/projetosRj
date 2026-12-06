@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Barra de progresso de etapas do app mobile (cartão da lista de Projetos e
-	 * Resumo do projeto): 6pt, raio 3, trilho neutral-100, preenchimento
+	 * Resumo do projeto): 6pt, raio 3, trilho `--campo-mobile`, preenchimento
 	 * primary-600. Legenda 13 embaixo: "N de M etapas" à esquerda e, à direita,
 	 * "N vencidas" (vermelho, semibold) ou "No prazo" (cinza).
 	 *
@@ -70,7 +70,7 @@
 	.trilho {
 		height: 6px;
 		border-radius: 3px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		overflow: hidden;
 	}
 	.feito {

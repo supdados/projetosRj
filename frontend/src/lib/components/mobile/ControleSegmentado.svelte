@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends string">
 	/**
 	 * Controle segmentado do app mobile (ex.: Resumo | Etapas 13 | Tarefas 9):
-	 * trilho neutral-100 de raio 12; o item escolhido fica branco, raio 9, com
+	 * trilho `--campo-mobile` de raio 12; o item escolhido fica branco, raio 9, com
 	 * sombra leve; a contagem vai ao lado do rótulo em tom mais claro.
 	 *
 	 * Acessível como abas (`tablist`/`tab`): setas ←/→, Home e End trocam de
@@ -83,7 +83,7 @@
 		height: 40px;
 		padding: 3px;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 	}
 	.trilho:focus {
 		outline: none;
@@ -119,8 +119,8 @@
 		color: var(--ds-color-neutral-900);
 		font-weight: 600;
 		box-shadow:
-			0 1px 3px rgb(0 0 0 / 0.1),
-			0 0 0 0.5px rgb(0 0 0 / 0.04);
+			0 1px 3px color-mix(in srgb, var(--ds-color-neutral-900) 10%, transparent),
+			0 0 0 0.5px color-mix(in srgb, var(--ds-color-neutral-900) 4%, transparent);
 	}
 	.rotulo {
 		min-width: 0;

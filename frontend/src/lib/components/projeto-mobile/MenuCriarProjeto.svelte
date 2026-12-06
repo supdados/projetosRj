@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Menu do "+" dentro do projeto (celular): véu claro (neutral-50 a 82% com
+	 * Menu do "+" dentro do projeto (celular): véu claro (`--fundo-mobile` a 82% com
 	 * desfoque leve) sobre a tela e, acima do botão, alinhadas à direita, as
 	 * opções com rótulo e círculo branco de 52 — "Nova tarefa" e "Nova etapa".
 	 * O "+" vira "×" na própria `BarraAbasMobile` (`maisAberto`).
@@ -120,7 +120,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 40;
-		background: color-mix(in srgb, var(--ds-color-neutral-50) 82%, transparent);
+		background: color-mix(in srgb, var(--fundo-mobile) 82%, transparent);
 		-webkit-backdrop-filter: blur(6px);
 		backdrop-filter: blur(6px);
 	}
@@ -164,9 +164,7 @@
 		border-radius: 26px;
 		background: var(--ds-color-neutral-0);
 		color: var(--ds-color-primary-600);
-		box-shadow:
-			0 0 0 0.5px color-mix(in srgb, var(--ds-color-neutral-900) 10%, transparent),
-			0 4px 14px color-mix(in srgb, var(--ds-color-neutral-900) 12%, transparent);
+		box-shadow: var(--sombra-flutuante-mobile);
 	}
 	.circulo path {
 		fill: none;

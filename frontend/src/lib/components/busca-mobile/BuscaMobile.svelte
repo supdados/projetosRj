@@ -414,12 +414,12 @@
 		top: 0;
 		z-index: 20;
 		padding: calc(env(safe-area-inset-top) + 12px) 20px 10px;
-		background: var(--ds-color-neutral-50);
+		background: var(--fundo-mobile);
 		transition: box-shadow 0.2s ease;
 	}
 	.topo:global(.sombra) {
 		box-shadow:
-			0 0.5px 0 var(--fio-mobile),
+			0 var(--fio-largura) 0 var(--fio-mobile),
 			0 6px 16px color-mix(in srgb, var(--ds-color-neutral-900) 6%, transparent);
 	}
 	.linha {

@@ -140,7 +140,7 @@
 		gap: 8px;
 		padding: 0 12px;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		color: var(--ds-color-neutral-600);
 	}
 	.busca input {
@@ -186,8 +186,10 @@
 		left: 60px;
 		right: 0;
 		bottom: 0;
-		height: 0.5px;
-		background: var(--fio-mobile, #d9dde1);
+		height: 1px;
+		background: var(--fio-mobile);
+		transform: scaleY(var(--fio-escala));
+		transform-origin: bottom;
 	}
 	.pessoa:last-child::after {
 		display: none;

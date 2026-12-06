@@ -113,7 +113,7 @@
 	.cabeca {
 		padding: 14px 16px 12px;
 		text-align: center;
-		border-bottom: 0.5px solid var(--fio-mobile, #d9dde1);
+		box-shadow: inset 0 calc(-1 * var(--fio-largura)) 0 var(--fio-mobile);
 	}
 	.titulo {
 		margin: 0;

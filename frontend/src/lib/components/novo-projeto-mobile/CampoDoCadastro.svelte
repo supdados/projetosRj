@@ -146,10 +146,12 @@
 		outline: none;
 	}
 	.cartao :global(.fio) {
-		height: 0.5px;
+		height: 1px;
 		margin: 0 0 0 16px;
 		border: 0;
-		background: var(--fio-mobile, #d9dde1);
+		background: var(--fio-mobile);
+		transform: scaleY(var(--fio-escala));
+		transform-origin: top;
 	}
 	.acao:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);

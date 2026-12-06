@@ -121,9 +121,7 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		border-radius: 31px;
 		background: var(--ds-color-neutral-0);
-		box-shadow:
-			0 0 0 0.5px color-mix(in srgb, var(--ds-color-neutral-900) 10%, transparent),
-			0 6px 20px color-mix(in srgb, var(--ds-color-neutral-900) 10%, transparent);
+		box-shadow: var(--sombra-flutuante-mobile);
 	}
 	.aba {
 		min-width: 0;
@@ -141,7 +139,7 @@
 		transition: background-color 0.15s ease;
 	}
 	.aba[aria-current='page'] {
-		background: var(--ds-color-primary-50);
+		background: var(--selecao-mobile);
 		color: var(--ds-color-primary-600);
 		font-weight: 600;
 	}
@@ -169,7 +167,7 @@
 	}
 	/* Linhas do documento "recortadas" no ícone cheio: na cor do fundo da aba ativa. */
 	.vazado {
-		stroke: var(--ds-color-primary-50);
+		stroke: var(--selecao-mobile);
 	}
 	.mais {
 		position: fixed;
@@ -186,7 +184,8 @@
 		padding: 0;
 		background: var(--ds-color-primary-600);
 		color: var(--ds-color-neutral-0);
-		box-shadow: 0 6px 20px color-mix(in srgb, var(--ds-color-primary-600) 30%, transparent);
+		/* A mesma sombra neutra da barra: sem halo azul. */
+		box-shadow: var(--sombra-flutuante-mobile);
 		transition:
 			transform 0.12s ease,
 			background-color 0.18s ease;

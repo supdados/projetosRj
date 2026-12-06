@@ -40,7 +40,7 @@
 		padding: 10px 14px;
 		border-radius: 14px;
 		background: var(--ds-color-neutral-0);
-		box-shadow: 0 6px 20px color-mix(in srgb, var(--ds-color-neutral-900) 10%, transparent);
+		box-shadow: var(--sombra-flutuante-mobile);
 		font-size: 15px;
 		line-height: 20px;
 		color: var(--ds-color-danger-600);

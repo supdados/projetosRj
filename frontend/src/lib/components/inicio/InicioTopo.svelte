@@ -77,13 +77,13 @@
 		top: 0;
 		z-index: 20;
 		padding: calc(env(safe-area-inset-top) + 12px + var(--e) * 0.15) 20px 8px;
-		background: var(--ds-color-neutral-50);
+		background: var(--fundo-mobile);
 		transition: box-shadow 0.2s ease;
 	}
 	/* Só com rolagem real: o conteúdo passa por baixo e o fio marca a borda. */
 	.topo:global(.sombra) {
 		box-shadow:
-			0 0.5px 0 var(--fio-mobile),
+			0 var(--fio-largura) 0 var(--fio-mobile),
 			0 6px 16px color-mix(in srgb, var(--ds-color-neutral-900) 6%, transparent);
 	}
 	.linha {
@@ -130,7 +130,7 @@
 		height: 12px;
 		border-radius: 6px;
 		background: var(--ds-color-warning-300);
-		box-shadow: 0 0 0 2px var(--ds-color-neutral-50);
+		box-shadow: 0 0 0 2px var(--fundo-mobile);
 	}
 	/* Lupa: o mesmo alvo de 44 e traço de 22 do sino ao lado. */
 	.lupa {

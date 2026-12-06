@@ -199,7 +199,7 @@
 		border-radius: 20px 20px 0 0;
 		background: var(--ds-color-neutral-0);
 		color: var(--ds-color-neutral-900);
-		box-shadow: 0 -8px 32px rgb(0 0 0 / 0.12);
+		box-shadow: 0 -8px 32px color-mix(in srgb, var(--ds-color-neutral-900) 12%, transparent);
 		overscroll-behavior: contain;
 		transition: transform 0.22s ease;
 	}

@@ -188,7 +188,7 @@
 		justify-content: center;
 		padding: 0 7px;
 		border-radius: 7px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		color: var(--ds-color-neutral-600);
 		font-size: 15px;
 		font-weight: 600;

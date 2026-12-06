@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Moldura do Novo projeto no celular: a mesma folha de página das Novas
-	 * etapa/tarefa (véu escuro, folha neutral-50 de raio 14 quase na altura
+	 * etapa/tarefa (véu escuro, folha `--fundo-mobile` de raio 14 quase na altura
 	 * toda, que sobe com o teclado), com:
 	 *
 	 * - barra: "‹ Voltar" à esquerda (quando há passo anterior), o progresso no
@@ -206,7 +206,7 @@
 		display: flex;
 		flex-direction: column;
 		border-radius: 14px 14px 0 0;
-		background: var(--ds-color-neutral-50);
+		background: var(--fundo-mobile);
 		color: var(--ds-color-neutral-900);
 		overscroll-behavior: contain;
 	}
@@ -311,7 +311,7 @@
 	.rodape {
 		flex: none;
 		padding: 8px 20px max(12px, calc(env(safe-area-inset-bottom) - var(--teclado, 0px)));
-		background: var(--ds-color-neutral-50);
+		background: var(--fundo-mobile);
 	}
 	.principal {
 		width: 100%;

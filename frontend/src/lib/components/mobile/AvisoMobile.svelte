@@ -73,7 +73,7 @@
 		border-radius: 14px;
 		background: var(--ds-color-neutral-900);
 		color: var(--ds-color-neutral-0);
-		box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+		box-shadow: var(--sombra-flutuante-mobile);
 		pointer-events: auto;
 	}
 	.check {

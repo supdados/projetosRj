@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Formulário em folha de página do app mobile (Nova etapa, Nova tarefa):
-	 * véu escuro atrás, folha neutral-50 com raio 14 no topo quase na altura
+	 * véu escuro atrás, folha `--fundo-mobile` com raio 14 no topo quase na altura
 	 * toda, cabeçalho "Cancelar" | título (+ linha de contexto) | ação.
 	 *
 	 * A ação ("Adicionar") fica apagada (neutral-400) e desativada até
@@ -159,7 +159,7 @@
 		display: flex;
 		flex-direction: column;
 		border-radius: 14px 14px 0 0;
-		background: var(--ds-color-neutral-50);
+		background: var(--fundo-mobile);
 		color: var(--ds-color-neutral-900);
 		overscroll-behavior: contain;
 	}

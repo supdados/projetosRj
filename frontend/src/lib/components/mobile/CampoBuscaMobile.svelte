@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Campo de busca do topo das listas mobile (desenho de Projetos): 40 de
-	 * altura, raio 12, neutral-100, lupa à esquerda e "×" para limpar quando há
+	 * altura, raio 12, `--campo-mobile`, lupa à esquerda e "×" para limpar quando há
 	 * texto. Enter fecha o teclado. O valor é `bind:valor`; quem usa filtra.
 	 *
 	 * Para a busca que vai ao servidor (tela Busca): `onDigitar` avisa cada
@@ -110,7 +110,7 @@
 		padding: 0 40px 0 38px;
 		border: 0;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		color: var(--ds-color-neutral-900);
 		font: inherit;
 		font-size: 17px;

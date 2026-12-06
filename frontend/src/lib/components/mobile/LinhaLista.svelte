@@ -2,7 +2,7 @@
 	/**
 	 * Linha de lista do app mobile (cartões de detalhes, atalhos, opções numa
 	 * folha): ícone opcional, rótulo 17, valor 17 neutral-600 à direita e
-	 * chevron 7×12 neutral-400; altura mínima 50; fio de 0,5px (`--fio-mobile`)
+	 * chevron 7×12 neutral-400; altura mínima 50; fio de 1 pixel físico (`--fio-mobile`)
 	 * recuado na esquerda, que some na última linha do contêiner.
 	 *
 	 * Vira link com `href`, botão com `onEscolher`, ou texto parado sem os dois.
@@ -149,8 +149,10 @@
 		left: var(--linha-x, 16px);
 		right: 0;
 		bottom: 0;
-		height: 0.5px;
-		background: var(--fio-mobile, #d9dde1);
+		height: 1px;
+		background: var(--fio-mobile);
+		transform: scaleY(var(--fio-escala));
+		transform-origin: bottom;
 	}
 	.linha:last-child::after,
 	.linha.sem-fio::after {

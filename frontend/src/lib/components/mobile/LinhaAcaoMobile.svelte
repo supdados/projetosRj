@@ -63,8 +63,10 @@
 		top: 0;
 		left: 16px;
 		right: 0;
-		height: 0.5px;
-		background: var(--fio-mobile, #d9dde1);
+		height: 1px;
+		background: var(--fio-mobile);
+		transform: scaleY(var(--fio-escala));
+		transform-origin: top;
 	}
 	.acao:active {
 		background: var(--ds-color-neutral-50);

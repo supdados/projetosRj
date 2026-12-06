@@ -156,14 +156,14 @@
 {/if}
 
 <style>
-	/* Campo de busca do desenho (o de Projetos): 40 de altura, neutral-100, raio 12. */
+	/* Campo de busca do desenho (o de Projetos): 40 de altura, `--campo-mobile`, raio 12. */
 	.busca {
 		width: 100%;
 		height: 40px;
 		padding: 0 12px;
 		border: 0;
 		border-radius: 12px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		color: var(--ds-color-neutral-900);
 		font: inherit;
 		font-size: 17px;

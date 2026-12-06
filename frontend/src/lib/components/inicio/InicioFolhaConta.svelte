@@ -120,7 +120,7 @@
 		margin: 0 8px;
 		padding: 0 12px;
 		border: 0;
-		border-top: 0.5px solid var(--fio-mobile);
+		box-shadow: inset 0 var(--fio-largura) 0 var(--fio-mobile);
 		background: transparent;
 		font: inherit;
 		font-size: 17px;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Título de grupo das listas do app mobile ("Vencidas 4", "Concluídas 8 ›"):
-	 * 20 bold com selo de contagem (neutral-100; vermelho com `perigo`). Com
+	 * 20 bold com selo de contagem (`--campo-mobile`; vermelho com `perigo`). Com
 	 * `recolher`, vira botão que abre/fecha o grupo, com a seta que gira 90°.
 	 *
 	 * Exemplo:
@@ -94,7 +94,7 @@
 		justify-content: center;
 		padding: 0 7px;
 		border-radius: 7px;
-		background: var(--ds-color-neutral-100);
+		background: var(--campo-mobile);
 		color: var(--ds-color-neutral-600);
 		font-size: 15px;
 		font-weight: 600;

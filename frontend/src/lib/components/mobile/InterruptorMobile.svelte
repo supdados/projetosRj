@@ -49,8 +49,10 @@
 		left: 20px;
 		right: 20px;
 		bottom: 0;
-		height: 0.5px;
-		background: var(--fio-mobile, #d9dde1);
+		height: 1px;
+		background: var(--fio-mobile);
+		transform: scaleY(var(--fio-escala));
+		transform-origin: bottom;
 	}
 	.trilho {
 		position: relative;
@@ -71,8 +73,8 @@
 		border-radius: 14px;
 		background: var(--ds-color-neutral-0);
 		box-shadow:
-			0 1px 3px rgb(0 0 0 / 0.1),
-			0 0 0 0.5px rgb(0 0 0 / 0.04);
+			0 1px 3px color-mix(in srgb, var(--ds-color-neutral-900) 10%, transparent),
+			0 0 0 0.5px color-mix(in srgb, var(--ds-color-neutral-900) 4%, transparent);
 		transition: transform 0.16s ease;
 	}
 	.interruptor[aria-checked='true'] .trilho {

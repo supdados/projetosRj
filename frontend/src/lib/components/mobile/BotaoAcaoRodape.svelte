@@ -53,7 +53,7 @@
 		font: inherit;
 		font-size: 17px;
 		font-weight: 600;
-		box-shadow: 0 6px 20px color-mix(in srgb, var(--ds-color-neutral-900) 14%, transparent);
+		box-shadow: var(--sombra-flutuante-mobile);
 	}
 	.botao:active {
 		background: var(--ds-color-primary-700);

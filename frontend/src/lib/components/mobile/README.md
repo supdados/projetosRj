@@ -11,13 +11,14 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
   linha a mais ali.
 - Nessas rotas, no celular, `routes/(app)/+layout.svelte` monta `ShellMobile` no lugar de
   AppTopnav + `<main>` rolável + AppFooter. A página rola o **documento**.
-- `ShellMobile` põe `html.shell-mobile` (fundo neutral-50 no `body`, `html` sem fundo, fonte
-  `-apple-system, "SF Pro Text", system-ui`, `tabular-nums`, `overscroll-behavior-y: none`,
-  títulos h1–h6 herdando a fonte), troca o `theme-color` para #f6f7f8 enquanto montado e
-  monta o `AvisoMobile`.
+- `ShellMobile` põe `html.shell-mobile` (fundo `--fundo-mobile` no `body`, `html` sem fundo,
+  fonte `-apple-system, "SF Pro Text", system-ui`, `tabular-nums`, `overscroll-behavior-y: none`,
+  títulos h1–h6 herdando a fonte), troca o `theme-color` para a cor do fundo enquanto montado
+  (lida já resolvida em `#rrggbb` por `corEmHexadecimal`, `$lib/utils/corResolvida`: o fundo é
+  `color-mix()`) e monta o `AvisoMobile`.
 - Variáveis herdadas por tudo: `--menu-base` (base da barra de abas, acima da barra do
   Safari; no app instalado `max(22px, env(safe-area-inset-bottom) - 12px)`), `--borda`
-  (margem lateral dos fixos, 20px até 480px de largura) e `--fio-mobile` (#d9dde1).
+  (margem lateral dos fixos, 20px até 480px de largura) e as do tema claro (abaixo).
 - A tela é responsável por: `{#if $telaMobile}<MinhaTelaMobile/>{:else}…desktop…{/if}`, o
   próprio topo, padding inferior para não ficar sob a barra
   (`calc(var(--menu-base) + 82px)`) e montar a `BarraAbasMobile`.
@@ -27,6 +28,40 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
 
 Camadas (z-index): barra de abas 30 · aviso 35 · véu do menu de criar 40 · "×" do menu
 aberto 45 · folhas 1050.
+
+### Tema claro: superfícies, fios e sombras
+
+Proposta A do estudo de cores de 2026-12-06 ("agrupado nítido",
+`~/Downloads/estudo-cores-mobile-2026-12-06/`). Regra: **a elevação é degrau de claridade;
+sombra só no que flutua.** O cartão é branco e PLANO (sem sombra nem contorno) e descola do
+fundo só pelo tom; o bloco dentro do cartão fica num degrau entre os dois. Todas as cores são
+misturas da régua `neutral`/`primary` (sem hex novo) e valem só no celular: os tokens
+`--ds-color-*` e o desktop não mudam. Componente mobile usa estas variáveis, nunca o degrau
+`neutral-*` direto, para fundo, bloco, campo, fio, seleção e sombra de flutuante.
+
+| Variável | Valor | Papel |
+|---|---|---|
+| `--fundo-mobile` | `#eff1f3` = `color-mix(in oklab, neutral-50 40%, neutral-100)` | fundo da tela: `body`, faixa da barra de status, `theme-color`, topos fixos (Início, Busca), folhas de página (`FolhaPagina`, Novo projeto), véu do menu de criar (a 82%) |
+| cartão | `#ffffff` (`--ds-color-neutral-0`) | cartões e listas; sem sombra |
+| `--bloco-mobile` | `#f6f7f8` = `neutral-50` | bloco dentro do cartão ("Total"/"Com atraso" do Início) |
+| `--campo-mobile` | `#e4e7ea` = `color-mix(in oklab, neutral-100 70%, neutral-200)` | campo de busca, trilho do `ControleSegmentado` e da `BarraProgressoEtapas`, selo de contagem |
+| `--fio-mobile` | `#c7cdd2` = `color-mix(in oklab, neutral-200 50%, neutral-300)` | fio entre linhas, sempre com **1 pixel físico** |
+| `--selecao-mobile` | `#e6f4ff` = `color-mix(in srgb, primary-100 75%, neutral-0)` | aba ativa da `BarraAbasMobile` |
+| `--sombra-flutuante-mobile` | aresta `0 0 0 .5px` 6% + `0 1px 2px` 6% + `0 8px 24px` 10%, em `neutral-900` | a ÚNICA sombra do que flutua: barra de abas e "+" (sem halo azul), círculos do menu de criar, `AvisoMobile`, `BotaoAcaoRodape`, erro do rodapé da tarefa |
+
+- Estados `:active` seguem em `neutral-50`/`neutral-100`; esqueletos de carregamento sobre o
+  cartão branco seguem em `neutral-100`.
+- Outras sombras, todas em `neutral-900` (nunca preto puro nem azul): contato do item
+  escolhido do `ControleSegmentado` e do botão do `InterruptorMobile` (`0 1px 3px` 10% +
+  aresta 4%), a da `FolhaInferior` para cima (`0 -8px 32px` 12%) e a do topo do Início e da
+  Busca quando a página rola (fio + `0 6px 16px` 6%).
+- **Fio de 1 pixel físico:** `--fio-escala` (1 · 0,5 · 0,3334 conforme a densidade da tela) e
+  `--fio-largura` (1px ÷ densidade). Borda ou caixa de 0,5px não servem (o Chrome engrossa
+  borda < 1px para 1px CSS; a caixa oscila entre 1 e 2 pixels físicos). Em pseudo-elemento:
+  `height: 1px; background: var(--fio-mobile); transform: scaleY(var(--fio-escala));
+  transform-origin: bottom` (ou `top`, conforme a borda em que o fio encosta). No próprio
+  elemento: `box-shadow: inset 0 var(--fio-largura) 0 var(--fio-mobile)` (fio em cima; com
+  `calc(-1 * var(--fio-largura))`, embaixo).
 
 ## Componentes
 
@@ -46,7 +81,7 @@ Pílula branca (Início `/dashboard`, Projetos `/projetos`, Tarefas `/tarefas`) 
 <BarraAbasMobile ativa="projetos" maisAberto={menuCriar} onMais={() => (menuCriar = !menuCriar)} />
 {#if menuCriar}<div class="veu-criar"></div>{/if}
 <!-- .veu-criar { position: fixed; inset: 0; z-index: 40;
-     background: color-mix(in srgb, var(--ds-color-neutral-50) 82%, transparent); backdrop-filter: blur(6px); } -->
+     background: color-mix(in srgb, var(--fundo-mobile) 82%, transparent); backdrop-filter: blur(6px); } -->
 ```
 
 ### `FolhaInferior`
@@ -76,7 +111,7 @@ a alça/cabeçalho fecham. Fica acima do teclado. Linhas dentro dela recuam 20 (
 ```
 
 ### `FolhaPagina`
-Formulário em folha de página: véu escuro, folha neutral-50 raio 14, "Cancelar" | título
+Formulário em folha de página: véu escuro, folha `--fundo-mobile` raio 14, "Cancelar" | título
 (+ contexto) | ação. A ação fica neutral-400 e desativada até `podeConfirmar`; então
 primary-600 semibold. É um `<form>`: Enter num campo confirma. Sobe com o teclado e rola o
 campo focado para a vista. Esc cancela.
@@ -162,7 +197,7 @@ início). Rótulos: `ROTULOS_SITUACAO_ETAPA`; tarefa:
 ```
 
 ### `ControleSegmentado` (genérico em `T extends string`)
-Trilho neutral-100 raio 12; escolhido branco raio 9 com sombra; contagem em neutral-400.
+Trilho `--campo-mobile` raio 12; escolhido branco raio 9 com sombra de contato; contagem em neutral-400.
 Abas acessíveis (setas, Home/End).
 
 Props: `itens: { valor: T; rotulo; contagem? }[]`, `valor: T`, `onEscolher(valor: T)`,
@@ -238,7 +273,7 @@ com `recolher: { aberto; controla; onAlternar }`, que gira a seta). Props: `id`,
 ```
 
 ### `LinhaLista`
-Rótulo 17, valor 17 neutral-600, chevron 7×12 neutral-400, mínimo 50, fio 0,5px recuado
+Rótulo 17, valor 17 neutral-600, chevron 7×12 neutral-400, mínimo 50, fio de 1 pixel físico recuado
 (some no `:last-child`; ponha as linhas como filhas diretas do cartão). Link com `href`,
 botão com `onEscolher`, texto parado sem os dois.
 
@@ -271,7 +306,7 @@ Círculo 36 branco, borda neutral-200 (alvo 44). Props: `rotulo` (aria-label), `
 ```
 
 ### `BarraProgressoEtapas`
-6pt, raio 3, trilho neutral-100, preenchimento primary-600; legenda 13 "N de M etapas" e
+6pt, raio 3, trilho `--campo-mobile`, preenchimento primary-600; legenda 13 "N de M etapas" e
 "N vencidas" (vermelho semibold) ou "No prazo". Conta em `$lib/utils/progressoEtapas`.
 Props: `concluidas`, `total`, `vencidas` (`number | null`), `atrasado?` (`boolean | null`).
 Sem o número de vencidas (`vencidas={null}`, cartão da lista de Projetos: a API só diz SE o
@@ -287,7 +322,7 @@ nada (`null`, ainda não se sabe). `legenda?: { etapas; prazo; atrasado }` troca
 ```
 
 ### `CampoBuscaMobile`
-Busca do topo das listas (desenho de Projetos): 40 de altura, raio 12, neutral-100, lupa e "×"
+Busca do topo das listas (desenho de Projetos): 40 de altura, raio 12, `--campo-mobile`, lupa e "×"
 para limpar; Enter fecha o teclado. `bind:valor`, `placeholder`, `rotulo?`. Quem usa filtra.
 Para busca no servidor: `onDigitar?(valor)` (cada mudança, inclusive o "×"), `onEnviar?` (Enter),
 `bind:campo` (o `<input>`, para focar), `descritoPor?` (`aria-describedby`) e `semMargem?`

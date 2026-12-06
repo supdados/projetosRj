@@ -141,10 +141,10 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		border-top: 0.5px solid var(--fio-mobile);
+		box-shadow: inset 0 var(--fio-largura) 0 var(--fio-mobile);
 	}
 	li:first-child .corpo {
-		border-top: 0;
+		box-shadow: none;
 	}
 	.nome {
 		flex: 1;
