@@ -1,10 +1,14 @@
 <script lang="ts">
 	/**
-	 * Detalhe da coleção no celular (até 767px), desenho 11-C com o topo
-	 * sóbrio: cabeçalho como o do projeto + resumo de andamento discreto
-	 * (`ColecaoCabecalhoMobile`), "Projetos N" com os MESMOS cartões da lista
-	 * de Projetos (o toque abre o projeto) e, para quem pode incluir, a linha
-	 * "Adicionar projetos +" no fim (padrão 5A). Vazio no padrão 3C.
+	 * Detalhe da coleção no celular (até 767px), no molde da página do projeto:
+	 * cabeçalho sóbrio (`ColecaoCabecalhoMobile`) e as abas "Resumo | Projetos N".
+	 *   - Resumo (`ColecaoResumoMobile`): andamento das etapas (número-destaque,
+	 *     barra segmentada e legenda), "Atrasadas" e "Próximos prazos" de todos
+	 *     os projetos, tirados do cronograma da coleção;
+	 *   - Projetos: os MESMOS cartões da lista de Projetos (o toque abre o
+	 *     projeto) e, para quem pode incluir, "Adicionar projetos +" (padrão 5A).
+	 * A aba fica lembrada por coleção até recarregar. Sem projetos, no lugar das
+	 * abas, o vazio no padrão 3C.
 	 *
 	 * Dados: `GET /api/colecoes/<id>/projetos` (SWR). O 404 é o MESMO para
 	 * coleção inexistente, alheia ou com convite pendente: só
@@ -15,7 +19,7 @@
 	 *   - dono: adicionar, editar nome e ícone, apagar (Favoritos só adiciona);
 	 *   - editor: adicionar e sair;
 	 *   - leitor: só sair (o "+" da barra abre "Nova coleção").
-	 * Compartilhar, remover projeto e o cronograma ficam no desktop.
+	 * Compartilhar, remover projeto e o Gantt do cronograma ficam no desktop.
 	 */
 	import { onMount, untrack } from 'svelte';
 	import { base } from '$app/paths';
@@ -24,6 +28,8 @@
 		apagarColecao,
 		fetchColecaoProjetos,
 		fetchConvite,
+		fetchCronograma,
+		peekColecaoCronograma,
 		peekColecaoProjetos,
 		sairDaColecao
 	} from '$lib/api/collections';
@@ -33,9 +39,10 @@
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
-	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
+	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
 	import ProjetoCartaoMobile from '$lib/components/projetos-mobile/ProjetoCartaoMobile.svelte';
 	import ColecaoCabecalhoMobile from './ColecaoCabecalhoMobile.svelte';
+	import ColecaoResumoMobile from './ColecaoResumoMobile.svelte';
 	import ColecaoAcoesFolha from './ColecaoAcoesFolha.svelte';
 	import ColecaoFormFolha from './ColecaoFormFolha.svelte';
 	import AdicionarProjetosFolha from './AdicionarProjetosFolha.svelte';
@@ -53,7 +60,18 @@
 	} from '$lib/utils/colecoesMobile';
 	import type { DesfechoConvite } from '$lib/utils/conviteColecao';
 	import { semSessao } from '$lib/utils/erroMobile';
-	import type { ColecaoResumo, CollectionDetailData, ConviteColecao } from '$lib/types/collections';
+	import { hojeIsoUtc } from '$lib/utils/situacaoMobile';
+	import {
+		abaLembradaDaColecao,
+		lembrarAbaDaColecao,
+		type AbaDaColecao
+	} from '$lib/utils/resumoColecaoMobile';
+	import type {
+		ColecaoResumo,
+		CollectionCronogramaData,
+		CollectionDetailData,
+		ConviteColecao
+	} from '$lib/types/collections';
 
 	interface Props {
 		collectionId: number;
@@ -73,7 +91,11 @@
 	let mensagemDeErro = $state('');
 	let podeTentarDeNovo = $state(true);
 	let folha = $state<Folha>(null);
+	let aba = $state<AbaDaColecao>('resumo');
+	let cronograma = $state.raw<CollectionCronogramaData | null>(null);
 	let controle: AbortController | null = null;
+	let controleDoCronograma: AbortController | null = null;
+	const hojeIso = hojeIsoUtc();
 
 	const colecao = $derived(dados?.colecao ?? null);
 	const linhas = $derived(dados?.projetos ?? []);
@@ -117,8 +139,26 @@
 		}
 	}
 
+	/** As listas do Resumo; falha só esconde as listas (o andamento já está na tela). */
+	async function carregarCronograma(id: number): Promise<void> {
+		controleDoCronograma?.abort();
+		const atual = new AbortController();
+		controleDoCronograma = atual;
+		try {
+			cronograma = await fetchCronograma(id, atual.signal);
+		} catch {
+			// Sem cronograma, o Resumo mostra só o andamento.
+		}
+	}
+
 	function recarregar(): void {
 		void carregar(collectionId);
+		void carregarCronograma(collectionId);
+	}
+
+	function escolherAba(nova: AbaDaColecao): void {
+		aba = nova;
+		lembrarAbaDaColecao(collectionId, nova);
 	}
 
 	// Ir de /colecoes/1 para /colecoes/2 reusa o componente: o id manda.
@@ -127,14 +167,20 @@
 		untrack(() => {
 			const doCache = peekColecaoProjetos(id);
 			dados = doCache;
+			cronograma = peekColecaoCronograma(id);
+			aba = abaLembradaDaColecao(id);
 			convite = null;
 			folha = null;
 			estado = doCache ? 'pronto' : 'carregando';
 			void carregar(id);
+			void carregarCronograma(id);
 		});
 	});
 
-	onMount(() => () => controle?.abort());
+	onMount(() => () => {
+		controle?.abort();
+		controleDoCronograma?.abort();
+	});
 
 	function aoResponderConvite(desfecho: DesfechoConvite): void {
 		if (desfecho.tipo === 'aceito') {
@@ -226,9 +272,8 @@
 				{colecao}
 				onAcoes={acoes.length > 0 ? () => (folha = 'acoes') : undefined}
 			/>
-			<section class="projetos" aria-labelledby="colecao-mobile-projetos">
-				<TituloDoGrupo id="colecao-mobile-projetos" rotulo="Projetos" contagem={linhas.length} />
-				{#if linhas.length === 0}
+			{#if linhas.length === 0}
+				<div class="vazio">
 					<CartaoVazio
 						icone="documento"
 						texto="Nenhum projeto nesta coleção."
@@ -236,19 +281,40 @@
 							? { rotulo: 'Adicionar projetos', aoTocar: () => (folha = 'adicionar'), abreDialogo: true }
 							: undefined}
 					/>
-				{:else}
-					<ul class="lista">
-						{#each linhas as linha (linha.id)}
-							<li><ProjetoCartaoMobile projeto={projetoDoCartao(linha)} atrasado={atrasoDaLinha(linha)} /></li>
-						{/each}
-					</ul>
-					{#if podeAdicionar}
-						<div class="cartao-acao">
-							<LinhaAcaoMobile rotulo="Adicionar projetos" abreDialogo onAcionar={() => (folha = 'adicionar')} />
-						</div>
+				</div>
+			{:else}
+				<div class="segmentos">
+					<ControleSegmentado
+						rotulo="Seções da coleção"
+						controla="colecao-aba"
+						valor={aba}
+						onEscolher={escolherAba}
+						itens={[
+							{ valor: 'resumo', rotulo: 'Resumo' },
+							{ valor: 'projetos', rotulo: 'Projetos', contagem: linhas.length }
+						]}
+					/>
+				</div>
+				<div id="colecao-aba-resumo" role="tabpanel" aria-label="Resumo" hidden={aba !== 'resumo'}>
+					{#if aba === 'resumo'}
+						<ColecaoResumoMobile {colecao} {cronograma} {hojeIso} />
 					{/if}
-				{/if}
-			</section>
+				</div>
+				<div id="colecao-aba-projetos" role="tabpanel" aria-label="Projetos" hidden={aba !== 'projetos'}>
+					{#if aba === 'projetos'}
+						<ul class="lista">
+							{#each linhas as linha (linha.id)}
+								<li><ProjetoCartaoMobile projeto={projetoDoCartao(linha)} atrasado={atrasoDaLinha(linha)} /></li>
+							{/each}
+						</ul>
+						{#if podeAdicionar}
+							<div class="cartao-acao">
+								<LinhaAcaoMobile rotulo="Adicionar projetos" abreDialogo onAcionar={() => (folha = 'adicionar')} />
+							</div>
+						{/if}
+					{/if}
+				</div>
+			{/if}
 		</section>
 	{:else}
 		<div class="botoes">
@@ -310,7 +376,10 @@
 		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
 	}
-	.projetos {
+	.segmentos {
+		margin: 20px 0 16px;
+	}
+	.vazio {
 		margin-top: 24px;
 	}
 	.lista {

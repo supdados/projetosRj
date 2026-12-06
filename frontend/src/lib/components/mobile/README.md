@@ -99,6 +99,33 @@ campo focado para a vista. Esc cancela.
 </FolhaPagina>
 ```
 
+### `ConfirmacaoMobile`
+Folha de ação do iOS para confirmar algo que perde dados: véu 40%, cartão no pé com a pergunta e
+a explicação (13, centradas) e a ação (20, vermelha com `perigo`); embaixo, num cartão separado,
+o "ficar" em semibold (recebe o foco). Véu e Esc cancelam. z-index 1070 (acima das folhas).
+
+Props: `open`, `titulo`, `mensagem?`, `rotuloConfirmar`, `rotuloCancelar`, `perigo?`,
+`onConfirmar`, `onCancelar`.
+
+```svelte
+<ConfirmacaoMobile open={pergunta} titulo="Descartar o cadastro?"
+  mensagem="As informações preenchidas serão perdidas e o projeto não será criado."
+  rotuloConfirmar="Descartar cadastro" rotuloCancelar="Continuar editando" perigo
+  onConfirmar={descartar} onCancelar={() => (pergunta = false)} />
+```
+
+### Novo projeto (`$lib/components/novo-projeto-mobile/`)
+`NovoProjetoMobile` substitui o `CriarProjetoModal` no celular (mesmas props; a página troca um
+pelo outro com `$telaMobile`) e segue o MESMO fluxo e os MESMOS textos do desktop: 3 passos que
+criam (Nome → Descrição → Prioridade e responsável), "Projeto criado!" e as 4 seções
+complementares. Peças: `FluxoCadastroMobile` (folha com "‹ Voltar" | "Passo N de 3" |
+"Cancelar"/"Fechar", segmentos, título 24 e rodapé acima do teclado com o botão largo + até duas
+ações de texto), `CampoDoCadastro` (rótulo em caixa alta + cartão + nota/aviso/erro; classes
+`entrada`, `entrada grande`, `texto-longo`, `fio`), `LinhaDoCadastro` (linha que quebra o texto
+inteiro, com número, check ou caixa), `FolhaEscolhaLista` (escolha única com busca e "Limpar").
+A área usa a `InicioFolhaArea` (`titulo="Área responsável"`, `comTodas={false}`). Regras
+compartilhadas com o desktop: `$lib/utils/cadastroProjeto`; cascata EEGD: `$lib/utils/cascataEegd`.
+
 ### `AvisoMobile` (toast) — store `$lib/stores/avisoMobile`
 Já montado pelo `ShellMobile`; a tela só chama o store. neutral-900, raio 14, altura 52,
 acima da barra de abas, check verde, texto semibold, ação "Ver" em primary-300. Some em 4s.
@@ -301,3 +328,11 @@ Seções das folhas de filtro de TAREFAS (aba do projeto e página Tarefas) fica
   (`agruparPorSituacao`: Para validação, Para ajustes, Em andamento, Não iniciada) ou por projeto
   (`agruparPorProjeto`: mais abertas primeiro, empate pelo nome; dentro, situação e prioridade);
   as finalizadas sempre à parte ("Concluídas N ›").
+- `$lib/utils/resumoColecaoMobile`: aba Resumo da coleção (`colecoes-mobile/ColecaoResumoMobile`) —
+  `faixasDoAndamento` (concluídas · vigentes · atrasadas · não iniciadas, cores da capa),
+  `percentualConcluido`, `etapasAtrasadasDaColecao` / `proximosPrazosDaColecao` (do cronograma da
+  coleção), `prazoDaEtapaDoResumo` ("venceu em 19/08" em vermelho / "até 15/12") e a aba lembrada
+  por coleção (`abaLembradaDaColecao`).
+- `$lib/utils/etapasMobile` → `codigosDasEtapas(projetoId, etapas)`: o código "projeto.posição" da
+  tabela de etapas do desktop (contando TODAS as etapas), mostrado na coluna `numero` da `LinhaLista`
+  nas folhas que escolhem etapa; `larguraDosCodigos` alinha os nomes (`--numero-largura`).
