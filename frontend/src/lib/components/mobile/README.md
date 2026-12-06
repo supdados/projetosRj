@@ -291,7 +291,13 @@ Seções das folhas de filtro de TAREFAS (aba do projeto e página Tarefas) fica
   folha e memória por projeto (`lembrarFiltros`/`filtrosLembrados`, zera ao recarregar).
 - `$lib/utils/tarefasPaginaMobile`: página Tarefas (`/tarefas` no celular) sobre o MESMO
   `FiltrosDeTarefas` (+ `projeto` do escopo): `tarefasDoHub` (hub de `?todas=1` achatado, com
-  `projeto_titulo`), `agruparPorSituacao` (Para validação, Para ajustes, Em andamento, Não
-  iniciada + concluídas), `buscarTarefas`, pílula "Para eu validar" (`alternarParaEuValidar`),
+  `projeto_titulo` e `projeto_orgao_sigla`), `buscarTarefas`, contagem da linha sempre visível
+  (`textoDaContagemDaPagina`), memória do agrupamento junto dos filtros
+  (`lembrarAgrupamentoDaPagina`), pílula "Para eu validar" (`alternarParaEuValidar`),
   contagem só das abertas (`contarParaOResultado`), links (`hrefDaTarefa`, `filtrosDoLink`,
   `tarefaEmFocoDoLink`) e a escolha de projeto da Nova tarefa (`projetosParaNovaTarefa`).
+- `$lib/utils/agrupamentoTarefasPagina`: agrupamento da lista da página Tarefas —
+  `agruparTarefasDaPagina(tarefas, 'situacao' | 'projeto')`: por situação
+  (`agruparPorSituacao`: Para validação, Para ajustes, Em andamento, Não iniciada) ou por projeto
+  (`agruparPorProjeto`: mais abertas primeiro, empate pelo nome; dentro, situação e prioridade);
+  as finalizadas sempre à parte ("Concluídas N ›").

@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
-	 * Cartão de projeto da lista mobile: título 17 semibold (até 2 linhas),
-	 * órgão 15 cinza e a barra de etapas com "N de M etapas" e, à direita, o
+	 * Cartão de projeto da lista mobile: ID do projeto em cinza antes do título
+	 * (como na lista do desktop, "2186 Projetos RJ"), título 17 semibold (até 2
+	 * linhas), órgão 15 cinza e a barra de etapas com "N de M etapas" e, à direita, o
 	 * atraso. O cartão inteiro leva ao detalhe (`/projetos/<id>`).
 	 *
 	 * A API da lista não traz o número de etapas vencidas: a direita mostra
@@ -30,7 +31,7 @@
 </script>
 
 <a class="cartao" href={`${base}/projetos/${projeto.id}`} data-cartao-projeto>
-	<h2 class="titulo">{projeto.titulo}</h2>
+	<h2 class="titulo"><span class="id">{projeto.id}</span>{projeto.titulo}</h2>
 	{#if orgao}<p class="orgao">{orgao}</p>{/if}
 	<div class="progresso">
 		<BarraProgressoEtapas
@@ -51,6 +52,12 @@
 		color: var(--ds-color-neutral-900);
 		text-decoration: none;
 		transition: background-color 0.12s ease;
+	}
+	.id {
+		margin-right: 6px;
+		color: var(--ds-color-neutral-500);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	.cartao:active {
 		background: var(--ds-color-neutral-100);

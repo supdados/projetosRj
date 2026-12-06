@@ -5,21 +5,26 @@
  * Tarefas do projeto (`FiltrosDeTarefas`, `utils/filtrosTarefasMobile.ts`),
  * aplicados no aparelho sobre `GET /api/tarefas?todas=1` (o hub inteiro numa
  * chamada); só a ÁREA vai ao servidor (`?orgao=`, o escopo de área do app).
+ * O agrupamento troca para "por projeto" no "Por situação ⌄" da linha de
+ * contagem (`agruparTarefasDaPagina`, em `utils/agrupamentoTarefasPagina.ts`); a
+ * escolha vive em memória junto com os filtros (`lembrarAgrupamentoDaPagina`).
  *
  * Exemplo:
  *   const tarefas = tarefasDoHub(hub);                         // achata os grupos de projeto
  *   const f = filtrosIniciaisDaPagina(7);                      // "Minhas" ligada
- *   const { grupos, concluidas } = agruparPorSituacao(filtrarTarefas(tarefas, f, 7));
+ *   const lista = agruparTarefasDaPagina(filtrarTarefas(tarefas, f, 7), 'situacao');
  */
 
-import { normalizeStatus, STATUS_LABELS, type TaskStatus } from '$lib/utils/taskStatus';
-import { priorityRank } from '$lib/utils/taskPriority';
+import { normalizeStatus, type TaskStatus } from '$lib/utils/taskStatus';
+import type { AgrupamentoDaPagina } from '$lib/utils/agrupamentoTarefasPagina';
 import { normalizeSearchText } from '$lib/utils/orgaoTree';
+import { plural } from '$lib/utils/colecaoCapa';
 import {
 	contarCamposAtivos,
 	copiarFiltros,
 	filtrosVazios,
 	minhasAtiva,
+	textoDoResultado,
 	vazioDoFiltro,
 	type EtapaDoFiltro,
 	type FiltrosDeTarefas,
@@ -29,19 +34,22 @@ import type { TaskCard, TaskHubData, TaskProjectOption } from '$lib/types/tasks'
 import type { ProjectDetailData } from '$lib/types/projectDetail';
 import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
 
-/** Tarefa da página: o card do hub + o título do projeto (vem do grupo). */
+/** Tarefa da página: o card do hub + o título e a área do projeto (vêm do grupo). */
 export interface TarefaDaPagina extends TaskCard {
 	project_id: number;
 	projeto_titulo: string;
+	/** Sigla da área do projeto (cabeçalho do agrupamento por projeto); `null` = sem área. */
+	projeto_orgao_sigla: string | null;
 }
 
 /**
- * Achata os grupos de projeto do hub numa lista só, com o título do projeto em
- * cada tarefa. Tarefa sem projeto fica de fora: o detalhe mobile da tarefa
- * vive dentro do projeto (`/projetos/<id>?tarefa=`) — e não há nenhuma no banco.
+ * Achata os grupos de projeto do hub numa lista só, com o título e a sigla da
+ * área do projeto em cada tarefa. Tarefa sem projeto fica de fora: o detalhe
+ * mobile da tarefa vive dentro do projeto (`/projetos/<id>?tarefa=`) — e não há
+ * nenhuma no banco.
  *
- * Exemplo: `tarefasDoHub({ groups: [{ project_id: 3, project_titulo: ' Painel ', tasks: [t] }] })`
- *          → `[{ ...t, project_id: 3, projeto_titulo: 'Painel' }]`
+ * Exemplo: `tarefasDoHub({ groups: [{ project_id: 3, project_titulo: ' Painel ', project_orgao_sigla: 'SETD', tasks: [t] }] })`
+ *          → `[{ ...t, project_id: 3, projeto_titulo: 'Painel', projeto_orgao_sigla: 'SETD' }]`
  */
 export function tarefasDoHub(hub: Pick<TaskHubData, 'groups'> | null): TarefaDaPagina[] {
 	if (!hub) return [];
@@ -49,46 +57,14 @@ export function tarefasDoHub(hub: Pick<TaskHubData, 'groups'> | null): TarefaDaP
 		const projetoId = grupo.project_id;
 		if (projetoId === null) return [];
 		const titulo = grupo.project_titulo?.trim() || 'Projeto sem nome';
-		return grupo.tasks.map((t) => ({ ...t, project_id: projetoId, projeto_titulo: titulo }));
+		const sigla = grupo.project_orgao_sigla?.trim() || null;
+		return grupo.tasks.map((t) => ({
+			...t,
+			project_id: projetoId,
+			projeto_titulo: titulo,
+			projeto_orgao_sigla: sigla
+		}));
 	});
-}
-
-/** Ordem dos grupos da lista (desenho 10A): o que espera alguém vem antes. */
-export const ORDEM_DOS_GRUPOS: readonly TaskStatus[] = [
-	'para_validacao',
-	'para_ajustes',
-	'em_andamento',
-	'nao_iniciada'
-];
-
-export interface GrupoDeSituacao<T> {
-	situacao: TaskStatus;
-	rotulo: string;
-	tarefas: T[];
-}
-
-/**
- * Grupos por situação na ordem do desenho (grupo vazio não aparece), cada um
- * por prioridade (Urgente primeiro; empate mantém a ordem do hub), e as
- * finalizadas à parte (o grupo recolhido "Concluídas N ›").
- *
- * Exemplo: `agruparPorSituacao([{ status: 'para_ajustes' }, { status: 'finalizada' }])`
- *          → `{ grupos: [{ situacao: 'para_ajustes', … }], concluidas: [{ status: 'finalizada' }] }`
- */
-export function agruparPorSituacao<T extends { status: string; prioridade: string | null }>(
-	tarefas: readonly T[]
-): { grupos: GrupoDeSituacao<T>[]; concluidas: T[] } {
-	const porPrioridade = [...tarefas].sort(
-		(a, b) => priorityRank(a.prioridade) - priorityRank(b.prioridade)
-	);
-	const daSituacao = (s: TaskStatus): T[] =>
-		porPrioridade.filter((t) => normalizeStatus(t.status) === s);
-	const grupos = ORDEM_DOS_GRUPOS.map((situacao) => ({
-		situacao,
-		rotulo: STATUS_LABELS[situacao],
-		tarefas: daSituacao(situacao)
-	})).filter((grupo) => grupo.tarefas.length > 0);
-	return { grupos, concluidas: daSituacao('finalizada') };
 }
 
 /**
@@ -162,6 +138,16 @@ export function contarParaOResultado(
 ): number {
 	if (filtros.situacoes.includes('finalizada')) return tarefas.length;
 	return tarefas.filter((t) => normalizeStatus(t.status) !== 'finalizada').length;
+}
+
+/**
+ * Texto da linha de contagem (sempre visível quando há tarefas): "12 tarefas"
+ * sem filtro; com filtro ou busca, "4 de 26 tarefas" (o "· Limpar" vem ao lado).
+ *
+ * Exemplo: `textoDaContagemDaPagina(4, 26, true)` → `'4 de 26 tarefas'`
+ */
+export function textoDaContagemDaPagina(mostradas: number, total: number, comFiltro: boolean): string {
+	return comFiltro ? textoDoResultado(mostradas, total) : plural(mostradas, 'tarefa');
 }
 
 /** Selo do botão de ajustes da página: os campos de `FiltrosDeTarefas` + a área, se houver. */
@@ -339,6 +325,7 @@ export function tarefaEmFocoDoLink(busca: URLSearchParams): number | null {
 }
 
 let filtrosGuardados: FiltrosDeTarefas | null = null;
+let agrupamentoGuardado: AgrupamentoDaPagina = 'situacao';
 
 /** Guarda os filtros da página até recarregar (sair e voltar mantém). */
 export function lembrarFiltrosDaPagina(filtros: FiltrosDeTarefas): void {
@@ -350,7 +337,18 @@ export function filtrosDaPaginaLembrados(meuId: number | null): FiltrosDeTarefas
 	return filtrosGuardados ? copiarFiltros(filtrosGuardados) : filtrosIniciaisDaPagina(meuId);
 }
 
-/** Só para testes: esquece os filtros guardados. */
+/** Guarda o agrupamento junto dos filtros: mesma vida (recarregar volta a "Por situação"). */
+export function lembrarAgrupamentoDaPagina(agrupamento: AgrupamentoDaPagina): void {
+	agrupamentoGuardado = agrupamento;
+}
+
+/** Agrupamento guardado nesta sessão; sem ele, por situação. */
+export function agrupamentoDaPaginaLembrado(): AgrupamentoDaPagina {
+	return agrupamentoGuardado;
+}
+
+/** Só para testes: esquece os filtros e o agrupamento guardados. */
 export function esquecerFiltrosDaPagina(): void {
 	filtrosGuardados = null;
+	agrupamentoGuardado = 'situacao';
 }

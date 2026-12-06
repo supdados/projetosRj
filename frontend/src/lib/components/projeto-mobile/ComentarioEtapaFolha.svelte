@@ -37,6 +37,7 @@
 </script>
 
 <FolhaPagina
+	focoAoAbrir
 	{open}
 	titulo="Comentário"
 	contexto={etapaNome}

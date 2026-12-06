@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-	ORDEM_DOS_GRUPOS,
-	agruparPorSituacao,
+	agrupamentoDaPaginaLembrado,
 	alternarParaEuValidar,
 	buscarTarefas,
 	contarParaOResultado,
@@ -10,6 +9,7 @@ import {
 	filtrosDoLink,
 	filtrosIniciaisDaPagina,
 	hrefDaTarefa,
+	lembrarAgrupamentoDaPagina,
 	lembrarFiltrosDaPagina,
 	etapasParaNovaTarefa,
 	paraEuValidarAtiva,
@@ -19,6 +19,7 @@ import {
 	rotuloDaAreaDoEscopo,
 	rotuloDoProjetoEscolhido,
 	seloDaPagina,
+	textoDaContagemDaPagina,
 	tarefaEmFocoDoLink,
 	tarefasDoHub,
 	vazioDaPagina,
@@ -41,6 +42,7 @@ function tarefaFalsa(id: number, campos: Partial<TarefaDaPagina> = {}): TarefaDa
 		ordem: null,
 		project_id: 1,
 		projeto_titulo: 'Projeto Um',
+		projeto_orgao_sigla: null,
 		etapa_id: null,
 		created_by_id: null,
 		created_at: null,
@@ -57,13 +59,18 @@ function tarefaFalsa(id: number, campos: Partial<TarefaDaPagina> = {}): TarefaDa
 }
 
 /** Grupo de projeto falso do hub. */
-function grupoFalso(projetoId: number | null, titulo: string, tasks: TaskCard[]): TaskHubGroup {
+function grupoFalso(
+	projetoId: number | null,
+	titulo: string,
+	tasks: TaskCard[],
+	sigla: string | null = null
+): TaskHubGroup {
 	return {
 		key: String(projetoId),
 		project_id: projetoId,
 		project_value: String(projetoId ?? 'sem_projeto'),
 		project_titulo: titulo,
-		project_orgao_sigla: null,
+		project_orgao_sigla: sigla,
 		tasks
 	};
 }
@@ -77,48 +84,19 @@ describe('tarefasDoHub', () => {
 	it('achata os grupos, leva o título do projeto e deixa de fora as sem projeto', () => {
 		const hub = {
 			groups: [
-				grupoFalso(3, '  Painel EEGD ', [tarefaFalsa(1), tarefaFalsa(2)]),
+				grupoFalso(3, '  Painel EEGD ', [tarefaFalsa(1), tarefaFalsa(2)], ' SETD '),
 				grupoFalso(null, 'Sem projeto', [tarefaFalsa(9)]),
 				grupoFalso(4, '', [tarefaFalsa(5)])
 			]
 		};
 		const lista = tarefasDoHub(hub);
 		expect(ids(lista)).toEqual([1, 2, 5]);
-		expect(lista[0]).toMatchObject({ project_id: 3, projeto_titulo: 'Painel EEGD' });
-		expect(lista[2].projeto_titulo).toBe('Projeto sem nome');
+		expect(lista[0]).toMatchObject({ project_id: 3, projeto_titulo: 'Painel EEGD', projeto_orgao_sigla: 'SETD' });
+		expect(lista[2]).toMatchObject({ projeto_titulo: 'Projeto sem nome', projeto_orgao_sigla: null });
 	});
 
 	it('sem hub, lista vazia', () => {
 		expect(tarefasDoHub(null)).toEqual([]);
-	});
-});
-
-describe('agruparPorSituacao', () => {
-	it('segue a ordem do desenho, some com grupo vazio e separa as finalizadas', () => {
-		const { grupos, concluidas } = agruparPorSituacao([
-			tarefaFalsa(1, { status: 'nao_iniciada' }),
-			tarefaFalsa(2, { status: 'finalizada' }),
-			tarefaFalsa(3, { status: 'para_validacao' }),
-			tarefaFalsa(4, { status: 'para_ajustes' })
-		]);
-		expect(grupos.map((g) => g.situacao)).toEqual(['para_validacao', 'para_ajustes', 'nao_iniciada']);
-		expect(grupos[0].rotulo).toBe('Para validação');
-		expect(ids(concluidas)).toEqual([2]);
-	});
-
-	it('ordena cada grupo por prioridade, mantendo a ordem do hub no empate', () => {
-		const { grupos } = agruparPorSituacao([
-			tarefaFalsa(1, { prioridade: 'media' }),
-			tarefaFalsa(2, { prioridade: null }),
-			tarefaFalsa(3, { prioridade: 'alta' }),
-			tarefaFalsa(4, { prioridade: 'urgente' }),
-			tarefaFalsa(5, { prioridade: 'alta' })
-		]);
-		expect(ids(grupos[0].tarefas)).toEqual([4, 3, 5, 1, 2]);
-	});
-
-	it('a ordem cobre as quatro situações abertas', () => {
-		expect(ORDEM_DOS_GRUPOS).toEqual(['para_validacao', 'para_ajustes', 'em_andamento', 'nao_iniciada']);
 	});
 });
 
@@ -174,6 +152,26 @@ describe('filtrosIniciaisDaPagina e memória', () => {
 		lembrarFiltrosDaPagina(filtros);
 		filtros.tipos.push('melhoria');
 		expect(filtrosDaPaginaLembrados(EU)).toEqual(com({ tipos: ['bug'] }));
+	});
+
+	it('o agrupamento abre por situação e é lembrado até esquecer (junto dos filtros)', () => {
+		expect(agrupamentoDaPaginaLembrado()).toBe('situacao');
+		lembrarAgrupamentoDaPagina('projeto');
+		expect(agrupamentoDaPaginaLembrado()).toBe('projeto');
+		esquecerFiltrosDaPagina();
+		expect(agrupamentoDaPaginaLembrado()).toBe('situacao');
+	});
+});
+
+describe('textoDaContagemDaPagina', () => {
+	it('sem filtro, só o total de abertas', () => {
+		expect(textoDaContagemDaPagina(12, 12, false)).toBe('12 tarefas');
+		expect(textoDaContagemDaPagina(1, 1, false)).toBe('1 tarefa');
+	});
+
+	it('com filtro ou busca, "N de M tarefas"', () => {
+		expect(textoDaContagemDaPagina(4, 26, true)).toBe('4 de 26 tarefas');
+		expect(textoDaContagemDaPagina(0, 1, true)).toBe('0 de 1 tarefa');
 	});
 });
 

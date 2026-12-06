@@ -9,10 +9,9 @@
 	 * Sem usuário conhecido (`meuId` null), "Minhas", "Criadas por mim" e "Para
 	 * eu validar" somem.
 	 *
-	 * A página Tarefas reusa a fileira com outras pílulas (`pilulas`: "Minhas",
-	 * "Para eu validar", "Alta prioridade"), o selo somando a área (`selo`) e a
-	 * linha de resultado forçada por ela, com "Limpar" até no zero
-	 * (`resultadoSempre`, desenho 10A).
+	 * A página Tarefas reusa só a fileira (`semResultado`), com outras pílulas
+	 * (`pilulas`: "Minhas", "Para eu validar", "Alta prioridade") e o selo
+	 * somando a área (`selo`); a linha de contagem dela tem o botão de agrupar.
 	 *
 	 * Exemplo:
 	 *   <TarefasFiltrosLinha {filtros} {meuId} mostradas={4} total={26}
@@ -47,11 +46,8 @@
 		pilulas?: readonly PilulaDeTarefas[];
 		/** Selo por fora (ex.: + área na página Tarefas); padrão: campos de `filtros`. */
 		selo?: number;
-		/**
-		 * Força a linha "N de M · Limpar", com o "Limpar" mesmo quando nada
-		 * sobrou (desenho 10A-3); a página liga quando há filtro ou busca.
-		 */
-		resultadoSempre?: boolean;
+		/** Só a fileira, sem a linha "N de M · Limpar" (a página Tarefas tem a dela). */
+		semResultado?: boolean;
 	}
 
 	let {
@@ -64,7 +60,7 @@
 		onLimpar,
 		pilulas = ['minhas', 'alta', 'criadas'],
 		selo: seloDeFora,
-		resultadoSempre = false
+		semResultado = false
 	}: Props = $props();
 
 	const selo = $derived(seloDeFora ?? contarCamposAtivos(filtros));
@@ -102,10 +98,10 @@
 	{/each}
 </div>
 
-{#if selo > 0 || resultadoSempre}
+{#if selo > 0 && !semResultado}
 	<p class="resultado" aria-live="polite">
 		<span>{textoDoResultado(mostradas, total)}</span>
-		{#if mostradas > 0 || resultadoSempre}
+		{#if mostradas > 0}
 			<span aria-hidden="true">·</span>
 			<button type="button" class="limpar" onclick={onLimpar}>Limpar</button>
 		{/if}

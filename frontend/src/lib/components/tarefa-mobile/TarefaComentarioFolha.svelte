@@ -49,6 +49,7 @@
 </script>
 
 <FolhaPagina
+	focoAoAbrir
 	{open}
 	titulo="Comentário"
 	contexto={contextoDaTarefa(contexto)}

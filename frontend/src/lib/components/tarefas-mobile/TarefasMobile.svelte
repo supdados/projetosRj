@@ -2,9 +2,11 @@
 	/**
 	 * Página Tarefas no celular (até 767px), desenho 10A aprovado em 05/12/2026:
 	 * título grande, busca "Buscar tarefa ou projeto", fileira de filtros (ajustes
-	 * com selo + "Minhas", "Para eu validar", "Alta prioridade"), "N de M
-	 * tarefas · Limpar" e a lista agrupada por situação, com as finalizadas
-	 * recolhidas em "Concluídas N ›" no fim.
+	 * com selo + "Minhas", "Para eu validar", "Alta prioridade"), a linha de
+	 * contagem ("N tarefas"; com filtro, "N de M tarefas · Limpar") com o botão
+	 * "Por situação ⌄" à direita e a lista agrupada POR SITUAÇÃO (padrão) ou POR
+	 * PROJETO (folha "Agrupar por"), com as finalizadas recolhidas em
+	 * "Concluídas N ›" no fim nos dois modos.
 	 *
 	 * Estados:
 	 * - carregando: cartões cinza;
@@ -17,8 +19,8 @@
 	 * `?orgao=` do escopo de área do app); filtros e busca rodam no aparelho
 	 * (`utils/tarefasPaginaMobile.ts` + `utils/filtrosTarefasMobile.ts`).
 	 * "Mostrar arquivadas" busca `?modo=arquivadas` uma vez por área. Reabre com
-	 * o último payload (SWR) e revalida. Os filtros ficam em memória até
-	 * recarregar; abre em "Minhas". `?responsavel=`/`?status=` de um link
+	 * o último payload (SWR) e revalida. Os filtros e o agrupamento ficam em
+	 * memória até recarregar; abre em "Minhas", por situação. `?responsavel=`/`?status=` de um link
 	 * (o "Minhas tarefas N ›" do Início) valem na chegada e saem da URL.
 	 *
 	 * Tocar numa tarefa abre o detalhe mobile dela dentro do projeto
@@ -35,8 +37,9 @@
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
 	import CampoBuscaMobile from '$lib/components/mobile/CampoBuscaMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
-	import TarefasFiltrosLinha from '$lib/components/projeto-mobile/TarefasFiltrosLinha.svelte';
 	import NovaTarefaDaPagina from './NovaTarefaDaPagina.svelte';
+	import TarefasFolhaAgrupar from './TarefasFolhaAgrupar.svelte';
+	import TarefasPaginaFiltros from './TarefasPaginaFiltros.svelte';
 	import TarefasPaginaFolhaFiltros from './TarefasPaginaFolhaFiltros.svelte';
 	import TarefasPaginaLista from './TarefasPaginaLista.svelte';
 	import { fetchTarefas, peekTarefas } from '$lib/api/tasks';
@@ -45,13 +48,15 @@
 	import { orgaoScope, selectOrgaoScope } from '$lib/stores/orgaoScope';
 	import { semSessao } from '$lib/utils/erroMobile';
 	import { filtrarTarefas, filtrosVazios, juntarComArquivadas, type FiltrosDeTarefas } from '$lib/utils/filtrosTarefasMobile';
+	import { agruparTarefasDaPagina, type AgrupamentoDaPagina } from '$lib/utils/agrupamentoTarefasPagina';
 	import {
-		agruparPorSituacao,
+		agrupamentoDaPaginaLembrado,
 		buscarTarefas,
 		contarParaOResultado,
 		filtrosDaPaginaLembrados,
 		filtrosDoLink,
 		hrefDaTarefa,
+		lembrarAgrupamentoDaPagina,
 		lembrarFiltrosDaPagina,
 		seloDaPagina,
 		tarefaEmFocoDoLink,
@@ -61,7 +66,7 @@
 	} from '$lib/utils/tarefasPaginaMobile';
 	import type { TaskHubData, TaskHubQuery } from '$lib/types/tasks';
 
-	type Folha = 'filtros' | 'nova' | null;
+	type Folha = 'filtros' | 'nova' | 'agrupar' | null;
 
 	// Já com o último payload (SWR): na volta do detalhe a lista existe no 1º
 	// render, e o navegador consegue devolver a rolagem.
@@ -72,6 +77,7 @@
 	let erro = $state<string | null>(null);
 	let filtros = $state<FiltrosDeTarefas | null>(null);
 	let busca = $state('');
+	let agrupamento = $state<AgrupamentoDaPagina>(agrupamentoDaPaginaLembrado());
 	let folha = $state<Folha>(null);
 	let abrindoNova = $state(false);
 	let recarga = $state(0);
@@ -89,7 +95,7 @@
 	const universo = $derived(aplicados.arquivadas ? juntarComArquivadas(ativas, arquivadas) : ativas);
 	const buscadas = $derived(buscarTarefas(universo, busca));
 	const filtradas = $derived(filtrarTarefas(buscadas, aplicados, meuId));
-	const agrupadas = $derived(agruparPorSituacao(filtradas));
+	const agrupadas = $derived(agruparTarefasDaPagina(filtradas, agrupamento));
 	const selo = $derived(seloDaPagina(aplicados, area));
 	const carregando = $derived(!erro && (hub === null || filtros === null));
 	const semNenhuma = $derived(hub !== null && ativas.length === 0 && area === null && !aplicados.arquivadas);
@@ -197,6 +203,12 @@
 		trocarArea(novaArea, sigla);
 	}
 
+	function trocarAgrupamento(novo: AgrupamentoDaPagina): void {
+		folha = null;
+		agrupamento = novo;
+		lembrarAgrupamentoDaPagina(novo);
+	}
+
 	function limpar(): void {
 		busca = '';
 		mudarFiltros(filtrosVazios());
@@ -247,17 +259,18 @@
 		<CampoBuscaMobile bind:valor={busca} placeholder="Buscar tarefa ou projeto" />
 		{#if filtros && hub && !semNenhuma}
 			<div class="filtros">
-				<TarefasFiltrosLinha
+				<TarefasPaginaFiltros
 					filtros={aplicados}
 					{meuId}
 					{selo}
-					pilulas={['minhas', 'paraEuValidar', 'alta']}
-					resultadoSempre={selo > 0 || busca.trim() !== ''}
+					comFiltro={selo > 0 || busca.trim() !== ''}
 					mostradas={contarParaOResultado(filtradas, aplicados)}
 					total={contarParaOResultado(universo, aplicados)}
+					{agrupamento}
 					onAjustes={() => (folha = 'filtros')}
 					onMudar={mudarFiltros}
 					onLimpar={limpar}
+					onAgrupar={() => (folha = 'agrupar')}
 				/>
 			</div>
 		{/if}
@@ -285,7 +298,7 @@
 		{:else if filtradas.length === 0}
 			<CartaoVazio leve icone={vazio.icone} texto={vazio.texto} acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }} />
 		{:else}
-			<TarefasPaginaLista grupos={agrupadas.grupos} concluidas={agrupadas.concluidas} onAbrirTarefa={abrirTarefa} />
+			<TarefasPaginaLista lista={agrupadas} onAbrirTarefa={abrirTarefa} />
 		{/if}
 	</main>
 
@@ -309,6 +322,13 @@
 	ehAdmin={$auth.user?.is_admin ?? false}
 	onPedirArquivadas={carregarArquivadas}
 	onAplicar={aplicarDaFolha}
+	onFechar={() => (folha = null)}
+/>
+
+<TarefasFolhaAgrupar
+	open={folha === 'agrupar'}
+	valor={agrupamento}
+	onEscolher={trocarAgrupamento}
 	onFechar={() => (folha = null)}
 />
 

@@ -17,7 +17,7 @@
 	 *   </FolhaPagina>
 	 */
 	import type { Snippet } from 'svelte';
-	import { fade, fly } from 'svelte/transition';
+	import { fade, fly, type TransitionConfig } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { focusTrap } from '$lib/actions/focusTrap';
@@ -37,6 +37,14 @@
 		enviando?: boolean;
 		onCancelar: () => void;
 		onConfirmar: () => void;
+		/**
+		 * A tela foca um campo assim que a folha abre (ex.: comentário). A folha
+		 * então ENTRA sem deslizar: o foco abre o teclado e o Safari do iOS rola a
+		 * página até o campo; se ele estivesse descendo de fora da tela (animação
+		 * de entrada), a página ficava deslocada para baixo e a folha aparecia em
+		 * branco. A saída continua deslizando.
+		 */
+		focoAoAbrir?: boolean;
 		children: Snippet;
 	}
 
@@ -49,6 +57,7 @@
 		enviando = false,
 		onCancelar,
 		onConfirmar,
+		focoAoAbrir = false,
 		children
 	}: Props = $props();
 
@@ -57,6 +66,16 @@
 	const ESPERA_DO_TECLADO_MS = 320;
 
 	const duracao = (ms: number): number => (prefersReducedMotion.current ? 0 : ms);
+
+	/** Desliza de baixo; com foco ao abrir, só aparece (o campo não sai da tela). */
+	function entrada(node: Element): TransitionConfig {
+		if (focoAoAbrir) return fade(node, { duration: duracao(200) });
+		return saida(node);
+	}
+
+	function saida(node: Element): TransitionConfig {
+		return fly(node, { y: '100%', duration: duracao(300), easing: cubicOut, opacity: 1 });
+	}
 
 	/** Campo focado vai para o meio da parte visível (o teclado encolhe a folha). */
 	function aoFocarCampo(evento: FocusEvent): void {
@@ -83,7 +102,8 @@
 			use:focusTrap
 			use:dialogoMobile={{ aoEsc: onCancelar }}
 			use:acimaDoTeclado
-			transition:fly={{ y: '100%', duration: duracao(300), easing: cubicOut, opacity: 1 }}
+			in:entrada
+			out:saida
 		>
 			<!-- Formulário: Enter num campo de uma linha confirma, como o "Adicionar". -->
 			<form class="formulario" novalidate onsubmit={confirmar}>
