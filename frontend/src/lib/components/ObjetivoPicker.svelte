@@ -13,6 +13,7 @@
 	 */
 	import { tick } from 'svelte';
 	import { prefetchIndicadores, prefetchResultados } from '$lib/api/eegdCatalogCache';
+	import { semNumeroInicial } from '$lib/utils/cadastroProjeto';
 	import type { ObjetivoCatalogo, ResultadoCatalogo, IndicadorCatalogo } from '$lib/api/projects';
 
 	interface Props {
@@ -51,10 +52,8 @@
 	const RES_SKELETON_ROWS = 3;
 	const IND_SKELETON_ROWS = 3;
 
-	// Numeração já aparece no numeral fantasma do card.
-	function semNumeroInicial(descricao: string): string {
-		return descricao.replace(/^\s*\d+\s*[.)\-–—:]*\s*/, '');
-	}
+	// Numeração já aparece no numeral fantasma do card (`semNumeroInicial`, de
+	// `utils/cadastroProjeto`, compartilhado com o celular).
 
 	let editObj = $state(false);
 	let editRes = $state(false);

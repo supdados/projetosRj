@@ -59,7 +59,18 @@
 		saveGoalsSection,
 		saveLinksSection
 	} from '$lib/api/projectSections';
-	import { addBusinessDays, nextBusinessDay } from '$lib/utils/businessDays';
+	import {
+		AVISO_LIMITE_INDICADORES,
+		MAX_INDICADORES,
+		MAX_LINKS_PERSONALIZADOS,
+		PRIORIDADES_DO_PROJETO,
+		SECOES_DO_CADASTRO,
+		TIPOS_DE_ENTREGA_PADRAO,
+		previaDoModelo,
+		projetosEspeciaisDaCriacao,
+		resumoDosLinks,
+		rotuloDaPrioridade
+	} from '$lib/utils/cadastroProjeto';
 	import { formatIsoDatePartsBR } from '$lib/utils/dateFormat';
 	import { ApiClientError } from '$lib/api/client';
 	import { triggerTaskFinalizeConfetti } from '$lib/celebration/confettiEpic';
@@ -95,38 +106,12 @@
 
 	let { open, options, onClose, onCreated, onCreatedDismissed }: Props = $props();
 
-	const DELIVERY_TYPES = [
-		'Sistema',
-		'Painel',
-		'Norma',
-		'Instrumento de parceria',
-		'Fluxo Processual',
-		'Eventos',
-		'Outro'
-	];
-	// Fallback offline: a lista REAL vem de `options.special_projects_options`
-	// (routes/projects/views.py). "Inventário" não entra aqui de propósito — é
-	// liberado por órgão no servidor e sanitizado na criação.
-	const SPECIAL_PROJECTS = ['ABEP', 'TCE', 'Fórum de simplificação'];
-	const PRIORITIES = [
-		{ value: 'baixa', label: 'Baixa' },
-		{ value: 'media', label: 'Média' },
-		{ value: 'alta', label: 'Alta' },
-		{ value: 'urgente', label: 'Urgente' }
-	];
-	const MAX_INDICADORES = 4;
-	const CUSTOM_LINK_MAX = 3;
-
-	/** Seções complementares do hub, na ordem em que são numeradas (01..04). */
-	const HUB_SECTIONS = [
-		{
-			title: 'Objetivos e indicadores da Estratégia Estadual de Governo Digital',
-			subtitle: 'Resultados esperados e medição'
-		},
-		{ title: 'Detalhes', subtitle: 'Órgão, tipo de entrega, processo SEI e observações' },
-		{ title: 'Links', subtitle: 'Documentos e links do projeto' },
-		{ title: 'Etapas', subtitle: 'Marcos e prazos' }
-	];
+	// Listas, textos e limites compartilhados com o fluxo do celular
+	// (`NovoProjetoMobile`): `utils/cadastroProjeto.ts`.
+	const DELIVERY_TYPES = TIPOS_DE_ENTREGA_PADRAO;
+	const PRIORITIES = PRIORIDADES_DO_PROJETO;
+	const CUSTOM_LINK_MAX = MAX_LINKS_PERSONALIZADOS;
+	const HUB_SECTIONS = SECOES_DO_CADASTRO;
 
 	type Fase = 'passo1' | 'passo2' | 'passo3' | 'hub' | 'secao' | 'done';
 
@@ -251,11 +236,7 @@
 	);
 	const deliveryTypes = $derived(options?.delivery_types_options ?? DELIVERY_TYPES);
 	// "Inventário" entra por outro caminho (banco), não pela criação manual.
-	const specialProjects = $derived(
-		(options?.special_projects_options ?? SPECIAL_PROJECTS).filter(
-			(sp) => sp.trim().toLowerCase() !== 'inventário'
-		)
-	);
+	const specialProjects = $derived(projetosEspeciaisDaCriacao(options?.special_projects_options));
 
 	// --- Opções dos SelectMenu (derivadas das constantes/catálogos acima) --
 	const deliveryTypeMenuOptions = $derived<SelectMenuOption[]>(
@@ -278,9 +259,7 @@
 	// O que o usuário digitou manda: depois de reeditar os essenciais o título do
 	// hub precisa refletir o rascunho, não o `project` devolvido na criação.
 	const createdTitulo = $derived(titulo.trim() || projetoCriado?.project?.titulo || '');
-	const prioridadeLabel = $derived(
-		PRIORITIES.find((p) => p.value === prioridade)?.label ?? 'Baixa'
-	);
+	const prioridadeLabel = $derived(rotuloDaPrioridade(prioridade));
 	const secoesSalvas = $derived(secaoSalva.filter(Boolean).length);
 	const isFaseEssencial = $derived(
 		fase === 'passo1' || fase === 'passo2' || fase === 'passo3'
@@ -507,7 +486,7 @@
 		}
 		// Limite de 4 (paridade: alerta de flash e não marca).
 		if (selectedIndicadores.length >= MAX_INDICADORES) {
-			flash.warning('Você pode selecionar no máximo 4 indicadores');
+			flash.warning(AVISO_LIMITE_INDICADORES);
 			return;
 		}
 		selectedIndicadores = [...selectedIndicadores, id];
@@ -523,14 +502,9 @@
 			customLinksFilled
 	);
 	const totalLinkSlots = $derived(3 + customLinks.length);
-	const linkRowsSummary = $derived.by(() => {
-		if (linkRowsFilled === 0) return '';
-		const base = `${linkRowsFilled} de ${totalLinkSlots} itens preenchidos.`;
-		if (customLinks.length >= CUSTOM_LINK_MAX) {
-			return `${base} Limite de ${CUSTOM_LINK_MAX} links personalizados atingido.`;
-		}
-		return base;
-	});
+	const linkRowsSummary = $derived(
+		resumoDosLinks(linkRowsFilled, totalLinkSlots, customLinks.length)
+	);
 
 	function addCustomLink(): void {
 		if (customLinks.length >= CUSTOM_LINK_MAX) return;
@@ -705,75 +679,13 @@
 		}
 	}
 
-	/** Parse ISO (YYYY-MM-DD) em Date UTC — espelha `parseIsoDate` legado. */
-	function parseIsoDate(iso: string): Date | null {
-		if (!iso) return null;
-		const parts = iso.split('-').map(Number);
-		if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
-		return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-	}
-
-	function formatBrDate(date: Date): string {
-		const d = String(date.getUTCDate()).padStart(2, '0');
-		const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-		const y = date.getUTCFullYear();
-		return `${d}/${m}/${y}`;
-	}
-
-	const MONTHS_PT_ABBR = [
-		'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
-		'jul', 'ago', 'set', 'out', 'nov', 'dez'
-	];
-
-	function formatBrShort(date: Date): string {
-		return `${String(date.getUTCDate()).padStart(2, '0')} ${MONTHS_PT_ABBR[date.getUTCMonth()]}`;
-	}
-
-	/** Preview das etapas com datas/duração calculadas no client (read-only). */
-	interface PreviewStage {
-		name: string;
-		/** "início DD mmm" cumulativo; vazio sem data de início. */
-		startText: string;
-		duration: number;
-	}
-
 	// Dias ÚTEIS: `import_template_stages` pula fim de semana; com dias corridos o
-	// preview mostrava datas que o servidor nunca grava.
-	const previewStages = $derived.by<PreviewStage[]>(() => {
-		if (!templateStages.length) return [];
-		const start = parseIsoDate(startDate);
-		let cursor = start ? nextBusinessDay(start) : null;
-		return templateStages.map((etapa) => {
-			const duration = Math.max(1, Number.parseInt(String(etapa.duration), 10) || 1);
-			let startText = '';
-			if (cursor) {
-				const stageEnd = addBusinessDays(cursor, duration - 1);
-				startText = `início ${formatBrShort(cursor)}`;
-				cursor = addBusinessDays(stageEnd, 1);
-			}
-			return { name: etapa.name, startText, duration };
-		});
-	});
-
-	const previewTotalDuration = $derived(
-		previewStages.reduce((sum, s) => sum + s.duration, 0)
-	);
-	const previewStart = $derived.by(() => {
-		const start = parseIsoDate(startDate);
-		return start ? formatBrDate(nextBusinessDay(start)) : null;
-	});
-	const previewEnd = $derived.by(() => {
-		const start = parseIsoDate(startDate);
-		if (!start || !templateStages.length) return null;
-		let cursor = nextBusinessDay(start);
-		let lastEnd = cursor;
-		for (const etapa of templateStages) {
-			const duration = Math.max(1, Number.parseInt(String(etapa.duration), 10) || 1);
-			lastEnd = addBusinessDays(cursor, duration - 1);
-			cursor = addBusinessDays(lastEnd, 1);
-		}
-		return formatBrDate(lastEnd);
-	});
+	// preview mostrava datas que o servidor nunca grava (`previaDoModelo`).
+	const previa = $derived(previaDoModelo(templateStages, startDate));
+	const previewStages = $derived(previa.etapas);
+	const previewTotalDuration = $derived(previa.totalDias);
+	const previewStart = $derived(previa.inicio);
+	const previewEnd = $derived(previa.termino);
 
 	// --- Confirmação de descarte (só antes da criação) ----------------------
 

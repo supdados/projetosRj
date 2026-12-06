@@ -28,6 +28,7 @@
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
 	import CriarProjetoModal from '$lib/components/CriarProjetoModal.svelte';
+	import NovoProjetoMobile from '$lib/components/novo-projeto-mobile/NovoProjetoMobile.svelte';
 	import { fetchProjects, type CreateProjectResult } from '$lib/api/projects';
 	import { flash } from '$lib/stores/flash';
 	import type { ProjectsListOptions } from '$lib/types/projects';
@@ -335,13 +336,23 @@
 <!-- Modal de criação aberto no proprio Dashboard (sem navegar para /projetos).
 	 Snippet: o mesmo fluxo serve ao botão do desktop e ao "+" do celular. -->
 {#snippet modalNovoProjeto()}
-	<CriarProjetoModal
-		open={createModalOpen}
-		options={createOptions}
-		onClose={() => (createModalOpen = false)}
-		onCreated={onProjectCreated}
-		onCreatedDismissed={onProjectCreatedDismissed}
-	/>
+	{#if $telaMobile}
+		<NovoProjetoMobile
+			open={createModalOpen}
+			options={createOptions}
+			onClose={() => (createModalOpen = false)}
+			onCreated={onProjectCreated}
+			onCreatedDismissed={onProjectCreatedDismissed}
+		/>
+	{:else}
+		<CriarProjetoModal
+			open={createModalOpen}
+			options={createOptions}
+			onClose={() => (createModalOpen = false)}
+			onCreated={onProjectCreated}
+			onCreatedDismissed={onProjectCreatedDismissed}
+		/>
+	{/if}
 {/snippet}
 
 <!-- Celular (até 767px): layout próprio, com os MESMOS dados e o mesmo "Novo

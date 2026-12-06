@@ -9,6 +9,9 @@
 	 *
 	 * Tocar na linha escolhe e fecha; tocar no chevron só expande/recolhe.
 	 *
+	 * O Novo projeto do celular reusa a folha (`titulo="Área responsável"`,
+	 * `comTodas={false}`) com as áreas em que a pessoa pode criar projetos.
+	 *
 	 * Na busca, cada resultado vem em 3 linhas: a sigla sozinha (nunca cortada),
 	 * o nome e o caminho curto "em … › GABSEC › SUBEDD" (`caminhoCurtoDaArea`:
 	 * 2 ancestrais mais próximos, sem o GOVRJ). Antes o caminho inteiro dividia
@@ -36,9 +39,22 @@
 		comBusca: boolean;
 		onEscolher: (opcao: OrgaoSelectOption | null) => void;
 		onFechar: () => void;
+		/** Título da folha (o Novo projeto usa "Área responsável"). */
+		titulo?: string;
+		/** Linha "Todas as áreas" no topo; o Novo projeto exige uma área de verdade. */
+		comTodas?: boolean;
 	}
 
-	let { open, opcoes, valor, comBusca, onEscolher, onFechar }: Props = $props();
+	let {
+		open,
+		opcoes,
+		valor,
+		comBusca,
+		onEscolher,
+		onFechar,
+		titulo = 'Área',
+		comTodas = true
+	}: Props = $props();
 
 	/** Recuo por nível; a partir do 5º nível para de recuar (árvore chega a 7). */
 	const RECUO_PX = 16;
@@ -113,9 +129,9 @@
 	/>
 {/snippet}
 
-<FolhaInferior {open} titulo="Área" {onFechar} fixoNoTopo={comBusca ? busca : undefined}>
+<FolhaInferior {open} {titulo} {onFechar} fixoNoTopo={comBusca ? busca : undefined}>
 	<ul class="lista" bind:this={listaEl} aria-label="Áreas">
-		{#if !termo.trim()}
+		{#if comTodas && !termo.trim()}
 			<li class="linha" class:escolhida={valor === null}>
 				<span class="folha-ponto" aria-hidden="true"></span>
 				<button

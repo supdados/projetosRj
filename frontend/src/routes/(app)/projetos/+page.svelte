@@ -51,6 +51,7 @@
 	import CountBadge from '$lib/components/CountBadge.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import CriarProjetoModal from '$lib/components/CriarProjetoModal.svelte';
+	import NovoProjetoMobile from '$lib/components/novo-projeto-mobile/NovoProjetoMobile.svelte';
 	import ExportarProjetosModal from '$lib/components/ExportarProjetosModal.svelte';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import { priorityIconId, prioridadeLabel } from '$lib/utils/taskLabels';
@@ -1489,14 +1490,25 @@
 </section>
 {/if}
 
-<!-- Modal de criação (Quick Create) com a mesma UX do add_form Jinja. -->
-<CriarProjetoModal
-	open={createModalOpen}
-	options={createOptions}
-	onClose={() => (createModalOpen = false)}
-	onCreated={onProjectCreated}
-	onCreatedDismissed={onProjectCreatedDismissed}
-/>
+<!-- Criação de projeto: no celular, o fluxo em passos do app mobile; no
+	 desktop, o modal (Quick Create). Mesmo fluxo, mesmas props. -->
+{#if $telaMobile}
+	<NovoProjetoMobile
+		open={createModalOpen}
+		options={createOptions}
+		onClose={() => (createModalOpen = false)}
+		onCreated={onProjectCreated}
+		onCreatedDismissed={onProjectCreatedDismissed}
+	/>
+{:else}
+	<CriarProjetoModal
+		open={createModalOpen}
+		options={createOptions}
+		onClose={() => (createModalOpen = false)}
+		onCreated={onProjectCreated}
+		onCreatedDismissed={onProjectCreatedDismissed}
+	/>
+{/if}
 
 <!-- Exportação de projetos em CSV (GET /api/projetos/exportar; rápida = ?rapida=1) — todos os logados. -->
 <ExportarProjetosModal
