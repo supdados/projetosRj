@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Detalhe do projeto no celular (até 767px), no desenho aprovado: cabeçalho
-	 * (voltar, favorito, título, área), controle segmentado Resumo | Etapas N |
+	 * (voltar, favorito, "⋯" das ações em `ProjetoAcoesMobile`, título, área), controle segmentado Resumo | Etapas N |
 	 * Tarefas N, o detalhe da etapa, o detalhe da tarefa, o menu do "+" e as
 	 * folhas de Nova etapa e Nova tarefa.
 	 *
@@ -26,6 +26,7 @@
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
 	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
 	import ProjetoCabecalho from './ProjetoCabecalho.svelte';
+	import ProjetoAcoesMobile from './ProjetoAcoesMobile.svelte';
 	import ProjetoResumo from './ProjetoResumo.svelte';
 	import ProjetoEtapasAba from './ProjetoEtapasAba.svelte';
 	import EtapaMobile from './EtapaMobile.svelte';
@@ -48,8 +49,10 @@
 	import { etapasParaNovaTarefa } from '$lib/utils/tarefasPaginaMobile';
 	import {
 		buscaDaVista,
+		lembrarOrigemDoVoltar,
 		lerVista,
 		origemDoVoltar,
+		origemLembradaDoVoltar,
 		type AbaDoProjeto,
 		type VistaDoProjeto
 	} from '$lib/utils/projetoMobileVista';
@@ -92,6 +95,7 @@
 	let totalDeTarefas = $state<number | null>(null);
 	let versaoTarefas = $state(0);
 	let menuCriar = $state(false);
+	let acoesAbertas = $state(false);
 	let novaEtapaAberta = $state(false);
 	let novaTarefa = $state<{ etapaId: number | null } | null>(null);
 	let destaqueId = $state<number | null>(null);
@@ -121,14 +125,18 @@
 	}
 
 	// Origem do "voltar" do cabeçalho: a 1ª navegação que montou esta tela diz de
-	// onde a pessoa veio (coleção, Início, Tarefas…). Abas/etapa/tarefa do mesmo
-	// projeto não mudam a origem; sem origem o voltar vai para a lista de Projetos.
+	// onde a pessoa veio (coleção, Início, Tarefas…). Abas/etapa/tarefa e as
+	// subpáginas do mesmo projeto (Histórico) não mudam a origem: a tela é montada
+	// de novo ao voltar delas, então a origem fica lembrada por projeto. Sem
+	// origem o voltar vai para a lista de Projetos.
 	let origemDefinida = false;
 	let voltarPara = $state<string | null>(null);
 	afterNavigate(({ from, type }) => {
 		if (origemDefinida) return;
 		origemDefinida = true;
-		voltarPara = type === 'enter' ? null : origemDoVoltar(from?.url ?? null, projetoId, base);
+		const anterior = origemLembradaDoVoltar(projetoId);
+		voltarPara = type === 'enter' ? null : origemDoVoltar(from?.url ?? null, projetoId, base, anterior);
+		lembrarOrigemDoVoltar(projetoId, voltarPara);
 	});
 	const hrefDoVoltar = $derived(voltarPara ?? `${base}/projetos`);
 
@@ -277,6 +285,7 @@
 			{favorito}
 			voltarPara={hrefDoVoltar}
 			onFavoritar={alternarFavorito}
+			onAcoes={() => (acoesAbertas = true)}
 		/>
 		<div class="segmentos">
 			<ControleSegmentado
@@ -353,6 +362,13 @@
 		{codigos}
 		onFechar={() => (novaEtapaAberta = false)}
 		onCriada={aoCriarEtapa}
+	/>
+	<ProjetoAcoesMobile
+		aberta={acoesAbertas}
+		{projetoId}
+		{dados}
+		onFechar={() => (acoesAbertas = false)}
+		{onRecarregar}
 	/>
 	<NovaTarefaFolha
 		open={novaTarefa !== null}

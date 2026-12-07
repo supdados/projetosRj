@@ -35,6 +35,12 @@
 		onFechar: () => void;
 		/** Ação à direita do título (ex.: "Limpar"). */
 		acao?: AcaoDaFolha;
+		/**
+		 * Folha com telas (ex.: Compartilhar → Gerenciar acesso): troca o "X" por
+		 * "‹", que volta uma tela; `rotulo` é o nome acessível. Esc, véu e
+		 * arrastar continuam fechando a folha inteira.
+		 */
+		voltar?: AcaoDaFolha;
 		/** Faixa fixa logo abaixo do cabeçalho, fora da rolagem (ex.: busca). */
 		fixoNoTopo?: Snippet;
 		/** Faixa fixa no fim, fora da rolagem (ex.: "Mostrar 777 projetos"). */
@@ -47,7 +53,8 @@
 		children: Snippet;
 	}
 
-	let { open, titulo, onFechar, acao, fixoNoTopo, rodape, aoSumir, children }: Props = $props();
+	let { open, titulo, onFechar, acao, voltar, fixoNoTopo, rodape, aoSumir, children }: Props =
+		$props();
 
 	// O fim da saída do painel (a animação mais longa) vem ANTES de o Svelte
 	// desmontar a folha; o `setTimeout` espera a desmontagem (que devolve o foco).
@@ -134,19 +141,36 @@
 			>
 				<span class="alca" aria-hidden="true"></span>
 				<div class="cabecalho">
-					<button type="button" class="fechar" aria-label="Fechar" onclick={onFechar}>
-						<span class="circulo" aria-hidden="true">
-							<svg viewBox="0 0 12 12" width="12" height="12">
-								<path
-									d="M1.5 1.5l9 9M10.5 1.5l-9 9"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-								/>
-							</svg>
-						</span>
-					</button>
+					{#if voltar}
+						<button type="button" class="fechar" aria-label={voltar.rotulo} onclick={voltar.aoTocar}>
+							<span class="circulo" aria-hidden="true">
+								<svg viewBox="0 0 12 12" width="12" height="12">
+									<path
+										d="M7.75 1.5 3.25 6l4.5 4.5"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									/>
+								</svg>
+							</span>
+						</button>
+					{:else}
+						<button type="button" class="fechar" aria-label="Fechar" onclick={onFechar}>
+							<span class="circulo" aria-hidden="true">
+								<svg viewBox="0 0 12 12" width="12" height="12">
+									<path
+										d="M1.5 1.5l9 9M10.5 1.5l-9 9"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+									/>
+								</svg>
+							</span>
+						</button>
+					{/if}
 					<h2 id={tituloId} class="titulo">{titulo}</h2>
 					{#if acao}
 						<button

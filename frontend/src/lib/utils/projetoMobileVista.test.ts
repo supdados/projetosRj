@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buscaDaVista, lerVista, origemDoVoltar } from './projetoMobileVista';
+import {
+	buscaDaVista,
+	lembrarOrigemDoVoltar,
+	lerVista,
+	origemDoVoltar,
+	origemLembradaDoVoltar
+} from './projetoMobileVista';
 
 describe('lerVista', () => {
 	it('lê aba, etapa e tarefa', () => {
@@ -48,5 +54,40 @@ describe('origemDoVoltar', () => {
 	it('outro projeto é origem válida e o base entra na comparação', () => {
 		expect(origemDoVoltar(url('/projetos/99'), 114)).toBe('/projetos/99');
 		expect(origemDoVoltar(url('/app/projetos'), 114, '/app')).toBeNull();
+	});
+});
+
+describe('origemDoVoltar a partir de uma subpágina do projeto', () => {
+	const url = (caminho: string) => new URL(`https://app.local${caminho}`);
+
+	// Regressão: voltar do Histórico montava o detalhe de novo e gravava o
+	// Histórico como origem; o "voltar" do detalhe levava ao Histórico (laço).
+	it('vindo do Histórico do mesmo projeto, mantém a origem anterior', () => {
+		expect(origemDoVoltar(url('/projetos/114/historico'), 114, '', '/colecoes/7')).toBe('/colecoes/7');
+		expect(origemDoVoltar(url('/projetos/114/historico'), 114, '', '/busca?q=sso')).toBe('/busca?q=sso');
+	});
+
+	it('sem origem anterior, cai no padrão (a lista), nunca no Histórico', () => {
+		expect(origemDoVoltar(url('/projetos/114/historico'), 114)).toBeNull();
+		expect(origemDoVoltar(url('/app/projetos/114/historico'), 114, '/app')).toBeNull();
+	});
+
+	it('abas do próprio projeto também mantêm a origem anterior', () => {
+		expect(origemDoVoltar(url('/projetos/114?aba=etapas'), 114, '', '/tarefas')).toBe('/tarefas');
+	});
+
+	it('subpágina de OUTRO projeto continua sendo origem', () => {
+		expect(origemDoVoltar(url('/projetos/99/historico'), 114, '', '/colecoes/7')).toBe('/projetos/99/historico');
+		expect(origemDoVoltar(url('/projetos/1140'), 114, '', '/colecoes/7')).toBe('/projetos/1140');
+	});
+});
+
+describe('origem lembrada por projeto', () => {
+	it('guarda e devolve a origem de cada projeto, sem misturar', () => {
+		lembrarOrigemDoVoltar(9001, '/colecoes/7');
+		lembrarOrigemDoVoltar(9002, null);
+		expect(origemLembradaDoVoltar(9001)).toBe('/colecoes/7');
+		expect(origemLembradaDoVoltar(9002)).toBeNull();
+		expect(origemLembradaDoVoltar(9003)).toBeNull();
 	});
 });

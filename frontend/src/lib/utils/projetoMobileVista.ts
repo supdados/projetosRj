@@ -60,20 +60,55 @@ function definirId(busca: URLSearchParams, nome: string, id: number | null): voi
 }
 
 /**
+ * Caminho do PRÓPRIO projeto: o detalhe (`/projetos/114`, com qualquer `?…`) ou
+ * uma subpágina dele (`/projetos/114/historico`). Nenhum dos dois é origem do
+ * "voltar": vindo deles, a origem é a que o projeto já tinha.
+ */
+function ehDoProprioProjeto(caminho: string, projetoId: number, base: string): boolean {
+	const raiz = `${base}/projetos/${projetoId}`;
+	return caminho === raiz || caminho.startsWith(`${raiz}/`);
+}
+
+/**
  * Para onde o "voltar" do cabeçalho do projeto leva: a página do app de onde a
  * pessoa veio (coleção, Início, Tarefas, busca…) ou `null` quando ela entrou
  * direto no projeto ou veio da própria lista de Projetos — aí vale o padrão
- * (`/projetos`). Navegações dentro do mesmo projeto (abas, etapa, tarefa)
- * não contam como origem.
+ * (`/projetos`). Navegações dentro do mesmo projeto (abas, etapa, tarefa) e as
+ * subpáginas dele (Histórico) não contam como origem: devolvem `anterior`, a
+ * origem que o projeto já tinha. Sem isso, voltar do Histórico (que monta o
+ * detalhe de novo) gravava o Histórico como origem e o "voltar" do detalhe
+ * levava de volta a ele, em laço.
  *
  * Exemplo:
  *   origemDoVoltar(new URL('https://x/colecoes/7'), 114) // → '/colecoes/7'
  *   origemDoVoltar(new URL('https://x/projetos/114?aba=etapas'), 114) // → null
+ *   origemDoVoltar(new URL('https://x/projetos/114/historico'), 114, '', '/colecoes/7') // → '/colecoes/7'
  */
-export function origemDoVoltar(de: URL | null, projetoId: number, base = ''): string | null {
+export function origemDoVoltar(
+	de: URL | null,
+	projetoId: number,
+	base = '',
+	anterior: string | null = null
+): string | null {
 	if (de === null) return null;
 	const caminho = de.pathname;
 	if (caminho === `${base}/projetos` || caminho === `${base}/projetos/`) return null;
-	if (caminho === `${base}/projetos/${projetoId}`) return null;
+	if (ehDoProprioProjeto(caminho, projetoId, base)) return anterior;
 	return `${caminho}${de.search}`;
+}
+
+/**
+ * Origem do "voltar" de cada projeto nesta sessão do app (zera ao recarregar):
+ * o detalhe é montado de novo ao voltar de uma subpágina e perderia a origem.
+ */
+const origensDoVoltar = new Map<number, string | null>();
+
+/** Guarda a origem decidida para o projeto (`null` = o padrão, a lista). */
+export function lembrarOrigemDoVoltar(projetoId: number, origem: string | null): void {
+	origensDoVoltar.set(projetoId, origem);
+}
+
+/** A origem guardada do projeto; `null` quando nunca foi decidida ou é o padrão. */
+export function origemLembradaDoVoltar(projetoId: number): string | null {
+	return origensDoVoltar.get(projetoId) ?? null;
 }
