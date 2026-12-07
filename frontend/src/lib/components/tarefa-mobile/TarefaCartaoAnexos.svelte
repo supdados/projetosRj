@@ -5,6 +5,10 @@
 	 * "Adicionar anexo +". Quem chama escolhe o arquivo e envia
 	 * (`POST /api/tarefas/<id>/anexos`); o cartão mostra "Enviando…" e o erro.
 	 *
+	 * Com `onEscolher` (quem pode excluir anexo, `acoesDoAnexo`), cada anexo
+	 * vira botão com um "⋯" discreto à direita e o toque abre a folha de ações
+	 * (Abrir em nova aba, Excluir anexo); sem ele, o toque abre o arquivo.
+	 *
 	 * Exemplo:
 	 *   <TarefaCartaoAnexos anexos={detalhe.anexos} enviando={anexando} erro={erroAnexo}
 	 *     onAdicionar={escolherArquivo} />
@@ -17,14 +21,16 @@
 		enviando?: boolean;
 		erro?: string | null;
 		onAdicionar: () => void;
+		/** Toque num anexo quando há ações (abre a folha); ausente = link para o arquivo. */
+		onEscolher?: (anexo: TaskAttachment) => void;
 	}
 
-	let { anexos, enviando = false, erro = null, onAdicionar }: Props = $props();
+	let { anexos, enviando = false, erro = null, onAdicionar, onEscolher }: Props = $props();
 </script>
 
 <div class="cartao">
 	{#each anexos as anexo (anexo.id)}
-		<a class="linha anexo" href={anexo.url ?? attachmentDownloadUrl(anexo.id)} target="_blank" rel="noopener">
+		{#snippet conteudo()}
 			{#if anexo.is_image && anexo.url}
 				<img class="miniatura" src={anexo.url} alt="" loading="lazy" />
 			{:else}
@@ -39,7 +45,21 @@
 				<span class="nome">{anexo.filename}</span>
 				<span class="quem">{anexo.uploaded_by}</span>
 			</span>
-		</a>
+		{/snippet}
+		{#if onEscolher}
+			<button type="button" class="linha anexo" aria-haspopup="dialog" onclick={() => onEscolher(anexo)}>
+				{@render conteudo()}
+				<svg class="mais" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+					<circle cx="4.5" cy="10" r="1.5" />
+					<circle cx="10" cy="10" r="1.5" />
+					<circle cx="15.5" cy="10" r="1.5" />
+				</svg>
+			</button>
+		{:else}
+			<a class="linha anexo" href={anexo.url ?? attachmentDownloadUrl(anexo.id)} target="_blank" rel="noopener">
+				{@render conteudo()}
+			</a>
+		{/if}
 	{/each}
 	<button type="button" class="linha adicionar" disabled={enviando} aria-busy={enviando} onclick={onAdicionar}>
 		<span class="rotulo">{enviando ? 'Enviando…' : 'Adicionar anexo'}</span>
@@ -127,6 +147,11 @@
 		font-size: 15px;
 		line-height: 20px;
 		color: var(--ds-color-neutral-600);
+	}
+	/* "⋯" discreto: este anexo tem ações. */
+	.mais {
+		flex: none;
+		fill: var(--ds-color-neutral-400);
 	}
 	.adicionar {
 		justify-content: space-between;

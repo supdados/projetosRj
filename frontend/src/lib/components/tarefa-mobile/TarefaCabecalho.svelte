@@ -9,7 +9,8 @@
 	 * A situação e o próximo passo saíram daqui (desenho 1C): a situação é a 1ª
 	 * linha do `TarefaCartaoDetalhes` e o passo é o botão fixo do rodapé.
 	 *
-	 * Sem `descricao` (carregando ou falha) só a barra aparece.
+	 * Sem `descricao` (carregando ou falha) só a barra aparece. Com `onAcoes`,
+	 * o "⋯" fica à direita, espelhando o voltar (a 16 da borda).
 	 *
 	 * Exemplo:
 	 *   <TarefaCabecalho contexto={projetoTitulo} descricao={detalhe?.descricao ?? null}
@@ -21,33 +22,40 @@
 		contexto: string;
 		descricao: string | null;
 		onVoltar: () => void;
+		/** Abre a folha de ações; ausente = sem "⋯" (nenhuma ação permitida). */
+		onAcoes?: () => void;
 	}
 
-	let { contexto, descricao, onVoltar }: Props = $props();
+	let { contexto, descricao, onVoltar, onAcoes }: Props = $props();
 </script>
 
 <nav class="barra" aria-label="Tarefa">
 	<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={onVoltar} />
 	<p class="contexto">{contexto}</p>
+	{#if onAcoes}
+		<span class="mais">
+			<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={onAcoes} />
+		</span>
+	{/if}
 </nav>
 {#if descricao !== null}
 	<h1 class="descricao">{descricao}</h1>
 {/if}
 
 <style>
-	/* Barra de 44 recuada 4: o voltar fica a 16 da borda. */
+	/* Barra de 44 recuada 4 dos dois lados: o voltar e o "⋯" ficam a 16 da borda. */
 	.barra {
 		position: relative;
 		display: flex;
 		align-items: center;
 		min-height: 44px;
-		margin-left: -4px;
+		margin: 0 -4px;
 	}
-	/* Centralizado na tela (o +4 desfaz o recuo); o padding livra o voltar. */
+	/* Centralizado na tela (os 4 desfazem o recuo); o padding livra os botões. */
 	.contexto {
 		position: absolute;
 		left: 4px;
-		right: 0;
+		right: 4px;
 		top: 50%;
 		transform: translateY(-50%);
 		margin: 0;
@@ -60,6 +68,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* Acima do contexto (que é absoluto e vem antes na ordem de pintura). */
+	.mais {
+		position: relative;
+		margin-left: auto;
+		display: flex;
 	}
 	.descricao {
 		margin: 12px 0 4px;

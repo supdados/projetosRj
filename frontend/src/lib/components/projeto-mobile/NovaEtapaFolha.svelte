@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * "Nova etapa" no celular (folha de página): nome, Início (hoje por padrão)
-	 * e Fim com o calendário aberto dentro da folha, Responsável (área), Posição
-	 * e comentário opcional.
+	 * e Fim com o calendário aberto dentro da folha, Responsável (uma ou mais
+	 * áreas, como o desktop), Posição e comentário opcional.
 	 *
 	 * Grava como o desktop: `POST /api/projetos/<id>/etapas` com `descricao`,
 	 * datas, `responsaveis` (o backend exige ao menos uma área) e `comentarios`.
@@ -11,6 +11,12 @@
 	 * backend aparecem no topo da folha, com o texto dele.
 	 *
 	 * "Adicionar" acende com nome, fim e responsável (os obrigatórios do backend).
+	 *
+	 * Modo edição (`edicao`, "Editar etapa" do "⋯" do detalhe): os mesmos
+	 * campos já preenchidos, menos o comentário (o detalhe o edita na própria
+	 * linha), e "Salvar" no lugar de "Adicionar", aceso quando algo mudou. A
+	 * folha só entrega o rascunho: quem abriu grava (`utils/edicaoEtapaMobile`)
+	 * e devolve `enviando`/`erro`. `etapas` chega sem a etapa editada.
 	 */
 	import { untrack } from 'svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
@@ -22,8 +28,18 @@
 	import { flash } from '$lib/stores/flash';
 	import { dataNoChip, hojeIsoLocal, type CampoDaData } from '$lib/utils/calendarioMobile';
 	import { ordemComNovaEtapa } from '$lib/utils/etapasMobile';
+	import { mudancasDaEtapa, type RascunhoDaEtapa } from '$lib/utils/edicaoEtapaMobile';
+	import { siglasDasAreas } from '$lib/utils/areasDaEtapaMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { EtapaResponsavelArea } from '$lib/types/projectDetail';
+
+	/** Modo edição: a etapa como está, o estado da gravação e quem grava. */
+	interface EdicaoDaEtapa {
+		original: RascunhoDaEtapa;
+		enviando: boolean;
+		erro: string | null;
+		onSalvar: (rascunho: RascunhoDaEtapa) => void;
+	}
 
 	interface Props {
 		open: boolean;
@@ -34,15 +50,25 @@
 		/** Código de cada etapa ("114.3", o da tabela do desktop). */
 		codigos: ReadonlyMap<number, string>;
 		onFechar: () => void;
-		onCriada: (etapaId: number) => void;
+		onCriada?: (etapaId: number) => void;
+		edicao?: EdicaoDaEtapa | null;
 	}
 
-	let { open, projetoId, projetoTitulo, etapas, codigos, onFechar, onCriada }: Props = $props();
+	let {
+		open,
+		projetoId,
+		projetoTitulo,
+		etapas,
+		codigos,
+		onFechar,
+		onCriada,
+		edicao = null
+	}: Props = $props();
 
 	let nome = $state('');
 	let inicio = $state<string | null>(null);
 	let fim = $state<string | null>(null);
-	let area = $state<EtapaResponsavelArea | null>(null);
+	let areas = $state<EtapaResponsavelArea[]>([]);
 	let depoisDe = $state<number | null>(null);
 	let comentario = $state('');
 	let calendario = $state<CampoDaData | null>(null);
@@ -51,7 +77,14 @@
 	let erro = $state<string | null>(null);
 
 	const ultimaId = $derived(etapas.at(-1)?.id ?? null);
-	const podeConfirmar = $derived(nome.trim() !== '' && fim !== null && area !== null);
+	const rascunho = $derived<RascunhoDaEtapa>({ nome, inicio, fim, areas, depoisDe });
+	const podeConfirmar = $derived(
+		edicao
+			? nome.trim() !== '' && mudancasDaEtapa(edicao.original, rascunho).length > 0
+			: nome.trim() !== '' && fim !== null && areas.length > 0
+	);
+	const rotuloDasAreas = $derived(siglasDasAreas(areas));
+	const erroDaFolha = $derived(edicao ? edicao.erro : erro);
 	const rotuloPosicao = $derived.by(() => {
 		if (depoisDe === null) return 'No início';
 		const etapa = etapas.find((item) => item.id === depoisDe);
@@ -66,15 +99,40 @@
 	});
 
 	function limpar(): void {
-		nome = '';
-		inicio = hojeIsoLocal();
-		fim = null;
-		area = null;
-		depoisDe = etapas.at(-1)?.id ?? null;
+		preencher(edicao?.original ?? null);
 		comentario = '';
 		calendario = null;
 		folha = null;
 		erro = null;
+	}
+
+	/** Edição: os valores da etapa; criação: hoje no início e a etapa no fim. */
+	function preencher(original: RascunhoDaEtapa | null): void {
+		nome = original?.nome ?? '';
+		inicio = original ? original.inicio : hojeIsoLocal();
+		fim = original?.fim ?? null;
+		areas = original ? [...original.areas] : [];
+		depoisDe = original ? original.depoisDe : (etapas.at(-1)?.id ?? null);
+	}
+
+	/**
+	 * O nome cresce com o texto: na edição, um nome longo cortado numa linha
+	 * só escondia o fim dele.
+	 */
+	function alturaDoNome(campo: HTMLTextAreaElement, _valor: string): { update: () => void } {
+		const ajustar = (): void => {
+			campo.style.height = 'auto';
+			campo.style.height = `${campo.scrollHeight}px`;
+		};
+		ajustar();
+		return { update: ajustar };
+	}
+
+	/** Nome de etapa não tem quebra de linha: Enter só fecha o teclado (como o "done"). */
+	function fecharTecladoNoEnter(evento: KeyboardEvent): void {
+		if (evento.key !== 'Enter') return;
+		evento.preventDefault();
+		(evento.currentTarget as HTMLTextAreaElement).blur();
 	}
 
 	function alternarCalendario(campo: CampoDaData): void {
@@ -98,7 +156,7 @@
 	}
 
 	async function adicionar(): Promise<void> {
-		if (!podeConfirmar || enviando || area === null) return;
+		if (!podeConfirmar || enviando || areas.length === 0) return;
 		enviando = true;
 		erro = null;
 		try {
@@ -106,11 +164,11 @@
 				descricao: nome.trim(),
 				data_inicio: inicio,
 				data_fim: fim,
-				responsaveis: [area],
+				responsaveis: areas,
 				comentarios: comentario.trim() || null
 			});
 			await gravarPosicao(criada.etapa.id);
-			onCriada(criada.etapa.id);
+			onCriada?.(criada.etapa.id);
 		} catch (falha) {
 			if (!semSessao(falha)) erro = mensagemDoErro(falha, 'Não foi possível adicionar a etapa.');
 		} finally {
@@ -135,25 +193,29 @@
 
 <FolhaPagina
 	{open}
-	titulo="Nova etapa"
+	titulo={edicao ? 'Editar etapa' : 'Nova etapa'}
 	contexto={projetoTitulo}
+	rotuloConfirmar={edicao ? 'Salvar' : 'Adicionar'}
 	{podeConfirmar}
-	{enviando}
+	enviando={edicao ? edicao.enviando : enviando}
 	onCancelar={onFechar}
-	onConfirmar={adicionar}
+	onConfirmar={edicao ? () => edicao.onSalvar(rascunho) : adicionar}
 >
-	{#if erro}<p class="erro" role="alert">{erro}</p>{/if}
+	{#if erroDaFolha}<p class="erro" role="alert">{erroDaFolha}</p>{/if}
 
 	<div class="cartao">
 		<label class="sr-only" for="nova-etapa-nome">Nome da etapa</label>
-		<input
+		<textarea
 			id="nova-etapa-nome"
 			class="nome"
+			rows="1"
 			bind:value={nome}
+			use:alturaDoNome={nome}
+			onkeydown={fecharTecladoNoEnter}
 			placeholder="Nome da etapa"
 			autocomplete="off"
 			enterkeyhint="done"
-		/>
+		></textarea>
 	</div>
 
 	<div class="cartao">
@@ -180,8 +242,8 @@
 	<div class="cartao linhas">
 		<LinhaLista
 			rotulo="Responsável"
-			valor={area?.label ?? 'Escolher'}
-			tomValor={area ? 'padrao' : 'apagado'}
+			valor={rotuloDasAreas || 'Escolher'}
+			tomValor={rotuloDasAreas ? 'padrao' : 'apagado'}
 			onEscolher={() => (folha = 'area')}
 		/>
 		{#if etapas.length > 0}
@@ -189,23 +251,25 @@
 		{/if}
 	</div>
 
-	<div class="cartao">
-		<label class="sr-only" for="nova-etapa-comentario">Comentário (opcional)</label>
-		<textarea
-			id="nova-etapa-comentario"
-			class="comentario"
-			bind:value={comentario}
-			placeholder="Comentário (opcional)"
-			rows="3"
-		></textarea>
-	</div>
+	{#if !edicao}
+		<div class="cartao">
+			<label class="sr-only" for="nova-etapa-comentario">Comentário (opcional)</label>
+			<textarea
+				id="nova-etapa-comentario"
+				class="comentario"
+				bind:value={comentario}
+				placeholder="Comentário (opcional)"
+				rows="3"
+			></textarea>
+		</div>
+	{/if}
 </FolhaPagina>
 
 <EscolherAreaFolha
 	open={open && folha === 'area'}
-	escolhida={area}
-	onEscolher={(escolhida) => {
-		area = escolhida;
+	escolhidas={areas}
+	onConfirmar={(lista) => {
+		areas = lista;
 		folha = null;
 	}}
 	onFechar={() => (folha = null)}
@@ -243,15 +307,19 @@
 		line-height: 20px;
 	}
 	.nome {
+		display: block;
 		width: 100%;
-		height: 52px;
-		padding: 0 16px;
+		min-height: 52px;
+		padding: 13px 16px;
 		border: 0;
 		background: transparent;
 		color: var(--ds-color-neutral-900);
 		font: inherit;
 		font-size: 20px;
+		line-height: 26px;
 		font-weight: 600;
+		resize: none;
+		overflow: hidden;
 	}
 	.nome::placeholder,
 	.comentario::placeholder {

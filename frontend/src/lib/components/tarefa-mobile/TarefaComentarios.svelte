@@ -9,11 +9,17 @@
 	 * fecha o cartão da lista; sem comentários, fica num cartão só dela. Tocar
 	 * abre a folha de escrever (`TarefaComentarioFolha`, montada por quem chama).
 	 *
+	 * Comentário que a pessoa pode editar ou excluir (`acoesDoComentario`, a
+	 * permissão que o servidor manda em cada um) vira botão, com um "⋯" discreto
+	 * ao lado da data: o toque chama `onEscolher` (a folha de ações). Os outros
+	 * ficam parados, como no desktop, onde os ícones só aparecem para o autor.
+	 *
 	 * Exemplo:
 	 *   <TarefaComentarios comentarios={detalhe.comentarios} onAdicionar={abrirComentario} />
 	 */
 	import type { TaskComment } from '$lib/types/taskDrawer';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
+	import { acoesDoComentario } from '$lib/utils/acoesComentarioAnexoMobile';
 	import {
 		formatCommentDate,
 		initialsFromName,
@@ -28,9 +34,15 @@
 		tituloId?: string;
 		/** Abre a folha de escrever comentário. */
 		onAdicionar: () => void;
+		/** Toque num comentário com ação permitida (abre a folha de ações). */
+		onEscolher?: (comentario: TaskComment) => void;
 	}
 
-	let { comentarios, tituloId, onAdicionar }: Props = $props();
+	let { comentarios, tituloId, onAdicionar, onEscolher }: Props = $props();
+
+	function tocavel(comentario: TaskComment): boolean {
+		return onEscolher !== undefined && acoesDoComentario(comentario).length > 0;
+	}
 
 	/** Menções resolvidas pelo servidor; comentário antigo cai na heurística do desktop. */
 	function trechos(comentario: TaskComment): CommentSegment[] {
@@ -50,15 +62,37 @@
 		{#if comentarios.length > 0}
 			<ol class="lista">
 				{#each comentarios as comentario (comentario.id)}
+					{@const comAcoes = tocavel(comentario)}
 					<li class="comentario" data-comentario={comentario.id}>
-						<span class="avatar" aria-hidden="true">{initialsFromName(comentario.author_name)}</span>
-						<div class="corpo">
-							<p class="autor">
-								<span class="nome">{comentario.author_name}</span>
-								<span class="data">{formatCommentDate(comentario.created_at)}</span>
-							</p>
-							<p class="texto">{#each trechos(comentario) as trecho, i (i)}{#if trecho.isMention}<span class="mencao">{trecho.text}</span>{:else}{trecho.text}{/if}{/each}</p>
-						</div>
+						{#snippet conteudo()}
+							<span class="avatar" aria-hidden="true">{initialsFromName(comentario.author_name)}</span>
+							<span class="corpo">
+								<span class="autor">
+									<span class="nome">{comentario.author_name}</span>
+									<span class="data">{formatCommentDate(comentario.updated_at ?? comentario.created_at)}</span>
+									{#if comAcoes}
+										<svg class="mais" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+											<circle cx="4.5" cy="10" r="1.5" />
+											<circle cx="10" cy="10" r="1.5" />
+											<circle cx="15.5" cy="10" r="1.5" />
+										</svg>
+									{/if}
+								</span>
+								<span class="texto">{#each trechos(comentario) as trecho, i (i)}{#if trecho.isMention}<span class="mencao">{trecho.text}</span>{:else}{trecho.text}{/if}{/each}</span>
+							</span>
+						{/snippet}
+						{#if comAcoes}
+							<button
+								type="button"
+								class="miolo tocavel"
+								aria-haspopup="dialog"
+								onclick={() => onEscolher?.(comentario)}
+							>
+								{@render conteudo()}
+							</button>
+						{:else}
+							<div class="miolo">{@render conteudo()}</div>
+						{/if}
 					</li>
 				{/each}
 			</ol>
@@ -107,9 +141,32 @@
 	}
 	.comentario {
 		position: relative;
+	}
+	.miolo {
+		width: 100%;
 		display: flex;
 		gap: 12px;
 		padding: 14px 16px;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+	}
+	.tocavel:active {
+		background: var(--ds-color-neutral-50);
+	}
+	.tocavel:focus-visible {
+		outline: 3px solid var(--ds-color-focus-ring);
+		outline-offset: -3px;
+		border-radius: 12px;
+	}
+	/* "⋯" discreto no fim da linha do autor: este comentário tem ações. */
+	.mais {
+		flex: none;
+		margin-left: auto;
+		align-self: center;
+		fill: var(--ds-color-neutral-400);
 	}
 	.comentario::after {
 		content: '';
@@ -146,7 +203,6 @@
 		gap: 2px;
 	}
 	.autor {
-		margin: 0;
 		display: flex;
 		align-items: baseline;
 		gap: 8px;
@@ -168,7 +224,6 @@
 		color: var(--ds-color-neutral-600);
 	}
 	.texto {
-		margin: 0;
 		font-size: 17px;
 		line-height: 22px;
 		white-space: pre-wrap;

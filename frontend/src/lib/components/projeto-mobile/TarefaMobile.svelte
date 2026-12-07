@@ -15,6 +15,11 @@
 	 * O que a API não deixa fazer fica parado (ver `TarefaCartaoDetalhes`);
 	 * recusas do servidor aparecem perto de onde a pessoa tocou.
 	 *
+	 * O "⋯" da barra (só com alguma ação permitida, `acoesDaTarefa`) abre
+	 * Editar descrição e Excluir tarefa (`TarefaAcoesMobile`); excluída, a
+	 * tela volta para a de origem (`onVoltar`). Tocar num comentário ou anexo
+	 * com ação permitida abre a folha dele (`TarefaItensAcoes`).
+	 *
 	 * Tela própria: margem lateral e respiro do topo (safe area) vêm daqui.
 	 * `onMudou` avisa quem mostra a lista (situação, prioridade, tipo,
 	 * responsáveis ou etapa mudaram).
@@ -31,9 +36,13 @@
 	import TarefaComentarioFolha from '$lib/components/tarefa-mobile/TarefaComentarioFolha.svelte';
 	import TarefaFolhasDoDetalhe from '$lib/components/tarefa-mobile/TarefaFolhasDoDetalhe.svelte';
 	import TarefaPassoDoRodape from '$lib/components/tarefa-mobile/TarefaPassoDoRodape.svelte';
+	import TarefaAcoesMobile from '$lib/components/tarefa-mobile/TarefaAcoesMobile.svelte';
+	import TarefaItensAcoes from '$lib/components/tarefa-mobile/TarefaItensAcoes.svelte';
 	import { gravarSituacao } from '$lib/components/tarefa-mobile/tarefaAcoes';
 	import { createTaskDrawerStore } from '$lib/stores/taskDrawer';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
+	import { acoesDaTarefa } from '$lib/utils/acoesDoDetalheMobile';
+	import { acoesDoAnexo } from '$lib/utils/acoesComentarioAnexoMobile';
 	import {
 		ACEITA_NO_ANEXO,
 		alturaDoPassoNoRodape,
@@ -65,8 +74,12 @@
 	let enviandoComentario = $state(false);
 	let erroDoComentario = $state<string | null>(null);
 	let seletorDeArquivo = $state<HTMLInputElement | null>(null);
+	let acoesAbertas = $state(false);
+	let acoesDosItens = $state<ReturnType<typeof TarefaItensAcoes>>();
 
 	const detalhe = $derived($store.detail);
+	const acoes = $derived(detalhe ? acoesDaTarefa(detalhe.permissions) : []);
+	const anexoTemAcoes = $derived(detalhe ? acoesDoAnexo(detalhe.permissions).length > 0 : false);
 	const passo = $derived(
 		detalhe ? proximoPassoDaTarefa(detalhe.status, detalhe.permissions.can_finalize) : null
 	);
@@ -96,6 +109,7 @@
 	function abrir(id: number): void {
 		folha = null;
 		folhaComentario = false;
+		acoesAbertas = false;
 		erroDoPasso = erroDoAnexo = erroDoComentario = null;
 		window.scrollTo(0, 0);
 		void store.open(id, { mode: 'list' });
@@ -161,7 +175,12 @@
 </script>
 
 <div class="tela" style:--fixos-do-rodape={`${fixosDoRodape}px`}>
-	<TarefaCabecalho contexto={projetoTitulo} descricao={detalhe?.descricao ?? null} {onVoltar} />
+	<TarefaCabecalho
+		contexto={projetoTitulo}
+		descricao={detalhe?.descricao ?? null}
+		{onVoltar}
+		onAcoes={acoes.length > 0 ? () => (acoesAbertas = true) : undefined}
+	/>
 
 	{#if $store.status === 'error'}
 		<div class="falha" role="alert">
@@ -182,6 +201,7 @@
 				enviando={anexando}
 				erro={erroDoAnexo}
 				onAdicionar={escolherArquivo}
+				onEscolher={anexoTemAcoes ? (anexo) => acoesDosItens?.escolherAnexo(anexo) : undefined}
 			/>
 		</div>
 		<div class="comentarios">
@@ -189,6 +209,7 @@
 				comentarios={detalhe.comentarios}
 				tituloId={tituloComentariosId}
 				onAdicionar={abrirComentario}
+				onEscolher={(comentario) => acoesDosItens?.escolherComentario(comentario)}
 			/>
 		</div>
 
@@ -207,6 +228,18 @@
 			{projetoId}
 			bind:folha
 			onMudou={() => onMudou?.()}
+		/>
+
+		<TarefaItensAcoes bind:this={acoesDosItens} {store} {detalhe} />
+
+		<TarefaAcoesMobile
+			bind:aberta={acoesAbertas}
+			{store}
+			{detalhe}
+			{projetoTitulo}
+			{acoes}
+			onMudou={() => onMudou?.()}
+			onExcluida={onVoltar}
 		/>
 	{/if}
 </div>

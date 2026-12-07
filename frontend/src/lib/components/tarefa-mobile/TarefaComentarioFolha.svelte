@@ -11,11 +11,17 @@
 	 * backend aparece no topo da folha. O texto só é limpo depois de gravado:
 	 * cancelar guarda o rascunho para a próxima abertura.
 	 *
+	 * Com `valorInicial` é a edição ("Editar comentário" da folha de ações): o
+	 * texto do comentário vem preenchido a cada abertura e a ação vira
+	 * "Salvar" (o botão de salvar da edição no desktop), acesa só quando o
+	 * texto mudou. Quem chama grava (`POST /api/comentarios/<id>`, `store.editComment`).
+	 *
 	 * Exemplo:
 	 *   <TarefaComentarioFolha open={folhaComentario} contexto={detalhe.descricao}
 	 *     enviando={enviandoComentario} erro={erroDoComentario}
 	 *     onEnviar={comentar} onCancelar={() => (folhaComentario = false)} />
 	 */
+	import { untrack } from 'svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
 	import { contextoDaTarefa, podeEnviarComentario } from '$lib/utils/tarefaMobile';
 
@@ -28,9 +34,11 @@
 		/** Grava; `true` = gravou (o texto é limpo). */
 		onEnviar: (texto: string) => Promise<boolean>;
 		onCancelar: () => void;
+		/** Edição: o texto atual do comentário. */
+		valorInicial?: string;
 	}
 
-	let { open, contexto, enviando, erro, onEnviar, onCancelar }: Props = $props();
+	let { open, contexto, enviando, erro, onEnviar, onCancelar, valorInicial }: Props = $props();
 
 	const campoId = $props.id();
 	let texto = $state('');
@@ -40,7 +48,16 @@
 		if (open && campoEl) campoEl.focus();
 	});
 
-	const pronto = $derived(podeEnviarComentario(texto, enviando));
+	// Edição: cada abertura parte do texto do comentário (só `open` dispara).
+	$effect(() => {
+		if (!open) return;
+		untrack(() => {
+			if (valorInicial !== undefined) texto = valorInicial;
+		});
+	});
+
+	const mudou = $derived(valorInicial === undefined || texto.trim() !== valorInicial.trim());
+	const pronto = $derived(podeEnviarComentario(texto, enviando) && mudou);
 
 	async function enviar(): Promise<void> {
 		if (!pronto) return;
@@ -53,7 +70,7 @@
 	{open}
 	titulo="Comentário"
 	contexto={contextoDaTarefa(contexto)}
-	rotuloConfirmar="Enviar"
+	rotuloConfirmar={valorInicial === undefined ? 'Enviar' : 'Salvar'}
 	podeConfirmar={pronto}
 	{enviando}
 	{onCancelar}

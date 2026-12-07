@@ -15,6 +15,9 @@
 	 * Ações só para quem edita, com o projeto fora de Finalizado e fora de
 	 * reunião Google; etapa concluída não aceita tarefa nova nem comentário
 	 * (regras de `assert_etapa_editavel` e da criação de tarefa).
+	 *
+	 * O "⋯" do topo (só com alguma ação permitida, `acoesDaEtapa`) abre Editar
+	 * etapa e Excluir etapa (`EtapaAcoesMobile`).
 	 */
 	import { tick } from 'svelte';
 	import BotaoAcaoRodape from '$lib/components/mobile/BotaoAcaoRodape.svelte';
@@ -25,6 +28,7 @@
 	import EtapaSituacaoFolha from './EtapaSituacaoFolha.svelte';
 	import ComentarioEtapaFolha from './ComentarioEtapaFolha.svelte';
 	import EtapaComentario from './EtapaComentario.svelte';
+	import EtapaAcoesMobile from './EtapaAcoesMobile.svelte';
 	import { saveEtapaComentario, toggleEtapaDone, toggleEtapaIniciada } from '$lib/api/projectDetail';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
@@ -37,6 +41,7 @@
 		textoDoAtraso,
 		type FluxoDaEtapa
 	} from '$lib/utils/etapasMobile';
+	import { acoesDaEtapa } from '$lib/utils/acoesDoDetalheMobile';
 	import { formatIsoDatePartsBR } from '$lib/utils/dateFormat';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { EtapaDetail } from '$lib/types/projectDetail';
@@ -83,6 +88,7 @@
 	let salvandoComentario = $state(false);
 	let erroDoComentario = $state<string | null>(null);
 	let erroEl = $state<HTMLParagraphElement | null>(null);
+	let acoesAbertas = $state(false);
 
 	const nome = $derived(etapa.descricao?.trim() || 'Etapa sem nome');
 	const situacao = $derived(situacaoDaEtapa(etapa, hojeIso));
@@ -93,6 +99,7 @@
 	const podeMexerNoConteudo = $derived(podeMudar && !etapa.done);
 	const responsaveis = $derived(siglasDosResponsaveis(etapa));
 	const comentario = $derived((etapa.comentarios ?? '').trim());
+	const acoes = $derived(acoesDaEtapa(etapa, podeEditar));
 	const contexto = $derived(
 		posicao ? `${projetoTitulo} · Etapa ${posicao.numero} de ${posicao.total}` : projetoTitulo
 	);
@@ -157,6 +164,9 @@
 <article class="etapa" aria-labelledby="etapa-titulo">
 	<div class="topo">
 		<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={onVoltar} />
+		{#if acoes.length > 0}
+			<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={() => (acoesAbertas = true)} />
+		{/if}
 	</div>
 
 	<p class="contexto">{contexto}</p>
@@ -224,6 +234,16 @@
 	erro={erroDoFluxo}
 	onEscolher={irPara}
 	onFechar={() => (folhaSituacao = false)}
+/>
+
+<EtapaAcoesMobile
+	bind:aberta={acoesAbertas}
+	{projetoId}
+	{projetoTitulo}
+	{etapa}
+	{nome}
+	{acoes}
+	{onRecarregar}
 />
 
 <ComentarioEtapaFolha
