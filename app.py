@@ -27,6 +27,7 @@ from extensions import (
 )  # noqa: F401 — db re-exported for scripts
 from models import User
 from routes import main_bp
+from routes.spa import SessaoSemCookieNosAssetsImutaveis
 from services.integrations_status import log_integration_statuses
 from startup import verify_schema_version
 from time_utils import register_sqlite_adapters
@@ -212,6 +213,8 @@ def ensure_sqlite_dir(database_uri: str) -> None:
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    # Asset imutável da SPA sai sem Set-Cookie/Vary: Cookie (routes/spa.py).
+    app.session_interface = SessaoSemCookieNosAssetsImutaveis()
 
     is_debug = app.debug or _env_flag_is_true("FLASK_DEBUG", default="false")
     is_testing = bool(test_config and test_config.get("TESTING"))

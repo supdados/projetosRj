@@ -7,7 +7,8 @@ ABORDAGEM
    ``/projetos``, ``/tarefas``, ``/admin/*``, ``/busca``, ``/calendarios``...).
    Com ``base=''`` o bootstrap referencia os assets em ``/_app/...`` (raiz).
 2) Os ASSETS ficam fisicamente em ``static/spa/_app/`` (adapter-static); a rota
-   ``/_app/<path>`` faz a ponte (arquivos imutaveis, versionados por hash).
+   ``/_app/<path>`` faz a ponte. Os de ``_app/immutable/`` (versionados por
+   hash) saem com cache de 1 ano ``immutable``; ``version.json``, sem cache.
 3) O SHELL e FONTE UNICA: ``frontend/src/app.html``. O ``npm run build`` emite
    ``static/spa/index.html`` (ja com o placeholder ``%CSP_NONCE%`` nas tags
    inline via ``scripts/inject-csp-nonce.js``) e ``_render_spa()`` serve esse
@@ -61,17 +62,22 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 from typing import NamedTuple, TypedDict
 
 from flask import (
+    Flask,
+    Response,
     abort,
     current_app,
     g,
     get_flashed_messages,
     has_app_context,
+    request,
     send_from_directory,
 )
+from flask.sessions import SecureCookieSessionInterface, SessionMixin
 from flask_wtf.csrf import generate_csrf
 from markupsafe import escape
 
@@ -87,6 +93,13 @@ _BUNDLE_INDEX_PATH = os.path.join(_BUNDLE_DIR, "index.html")
 _ROUTE_MANIFEST_PATH = os.path.join(_BUNDLE_DIR, "routes.json")
 # Assets imutaveis do SvelteKit; com base='' o cliente os pede em /_app/...
 _BUNDLE_APP_DIR = os.path.join(_BUNDLE_DIR, "_app")
+# Só ``_app/immutable/`` tem nome com hash do conteúdo: um build novo gera
+# nomes novos, então o navegador pode guardar o arquivo por 1 ano sem
+# revalidar (cada revalidação custa uma ida e volta pelo túnel/proxy). O resto
+# de ``_app/`` (``version.json``, que o SvelteKit consulta para detectar
+# deploy novo) muda sem trocar de nome e segue ``no-cache``.
+_IMMUTABLE_ASSET_DIR = "immutable"
+_IMMUTABLE_ASSET_MAX_AGE = 31536000
 
 _MISSING_BUNDLE_HINT = (
     "Bundle da SPA ausente (static/spa/index.html): rode 'npm run build' em frontend/."
@@ -317,22 +330,79 @@ def _render_spa() -> str:
     return html.replace(_SERVER_FLASHES_PLACEHOLDER, flashes)
 
 
+def _is_immutable_asset_request() -> bool:
+    """Indica se o request corrente é ``spa_app_asset`` em ``_app/immutable/``."""
+    if request.endpoint != "main.spa_app_asset" or not request.view_args:
+        return False
+    return _is_immutable_bundle_asset(str(request.view_args.get("asset_path", "")))
+
+
+class SessaoSemCookieNosAssetsImutaveis(SecureCookieSessionInterface):
+    """Sessão por cookie que não grava nada nas respostas de ``/_app/immutable/``.
+
+    O ``load_logged_in_user`` lê a sessão em todo request e o refresh
+    deslizante reassina o cookie a cada resposta (valor novo a cada segundo).
+    No asset isso saía como ``Set-Cookie`` + ``Vary: Cookie``: o WebKit
+    (Safari/iPhone) compara o cookie ATUAL com o do cache e, como ele sempre
+    muda, baixaria o chunk de novo apesar do ``immutable``. O arquivo não
+    depende da sessão; o refresh fica para o próximo request de página ou API.
+
+    Exemplo:
+        >>> app.session_interface = SessaoSemCookieNosAssetsImutaveis()
+    """
+
+    def save_session(
+        self, app: Flask, session: SessionMixin, response: Response
+    ) -> None:
+        if _is_immutable_asset_request():
+            return
+        super().save_session(app, session, response)
+
+
+def _is_immutable_bundle_asset(asset_path: str) -> bool:
+    """Indica se o asset mora em ``_app/immutable/`` (nome com hash).
+
+    Compara o caminho NORMALIZADO, como o ``send_from_directory`` resolve:
+    ``immutable/../version.json`` serve o ``version.json`` e não pode herdar o
+    cache de 1 ano.
+
+    Exemplo:
+        >>> _is_immutable_bundle_asset("immutable/chunks/8HhuRFtL.js")
+        True
+        >>> _is_immutable_bundle_asset("version.json")
+        False
+    """
+    normalized = posixpath.normpath(asset_path)
+    return normalized.startswith(_IMMUTABLE_ASSET_DIR + "/")
+
+
 @main_bp.route("/_app/<path:asset_path>", methods=["GET"])
-def spa_app_asset(asset_path: str):
-    """Serve os assets imutaveis do SvelteKit (base='' -> /_app/...).
+def spa_app_asset(asset_path: str) -> Response:
+    """Serve os assets do SvelteKit (base='' -> /_app/...).
 
     O bundle grava os assets em ``static/spa/_app/``; com ``paths.base=''`` o
-    bootstrap os referencia em ``/_app/...`` (raiz). Esta rota faz a ponte. Os
-    arquivos sao versionados por hash (immutable), entao sao seguros para
-    cache longo.
+    bootstrap os referencia em ``/_app/...`` (raiz). Esta rota faz a ponte.
+    Os de ``_app/immutable/`` saem com ``Cache-Control: public,
+    max-age=31536000, immutable``; os demais (``version.json``) seguem
+    ``no-cache``, o padrão do ``send_from_directory``.
 
     Args:
         asset_path: Caminho do asset relativo a ``static/spa/_app/``.
 
     Returns:
         O arquivo do bundle (404 se inexistente).
+
+    Exemplo:
+        >>> client.get("/_app/immutable/entry/start.BgJJtN09.js").cache_control.immutable
+        True
     """
-    return send_from_directory(_BUNDLE_APP_DIR, asset_path)
+    if not _is_immutable_bundle_asset(asset_path):
+        return send_from_directory(_BUNDLE_APP_DIR, asset_path)
+    response = send_from_directory(
+        _BUNDLE_APP_DIR, asset_path, max_age=_IMMUTABLE_ASSET_MAX_AGE
+    )
+    response.cache_control.immutable = True
+    return response
 
 
 @main_bp.route("/<path:spa_path>", methods=["GET"])
