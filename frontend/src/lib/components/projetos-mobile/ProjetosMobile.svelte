@@ -542,9 +542,10 @@
 		margin: 0 auto;
 		color: var(--ds-color-neutral-900);
 	}
-	/* Mesmo respiro de cima do Início (a troca de aba não pula o título). */
+	/* Título abaixo do desfoque da barra de status (`--topo-titulo-mobile`, kit);
+	   o mesmo de Tarefas, para a troca de aba não pular o título. */
 	.topo {
-		padding: calc(env(safe-area-inset-top) + 12px) 20px 0;
+		padding: var(--topo-titulo-mobile) 20px 0;
 	}
 	.titulo {
 		margin: 0;

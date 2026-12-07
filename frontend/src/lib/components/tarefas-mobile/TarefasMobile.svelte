@@ -336,9 +336,10 @@
 		margin: 0 auto;
 		color: var(--ds-color-neutral-900);
 	}
-	/* Mesmo topo de Projetos (a troca de aba não pula o título). */
+	/* Mesmo topo de Projetos (a troca de aba não pula o título): abaixo do
+	   desfoque da barra de status (`--topo-titulo-mobile`, kit). */
 	.topo {
-		padding: calc(env(safe-area-inset-top) + 12px) 20px 0;
+		padding: var(--topo-titulo-mobile) 20px 0;
 	}
 	.titulo {
 		margin: 0;

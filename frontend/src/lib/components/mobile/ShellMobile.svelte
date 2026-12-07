@@ -8,6 +8,7 @@
 	 *   `<html>` fica SEM fundo, de propósito: é o que deixa o Safari mostrar a
 	 *   página por trás da barra de endereço), fonte do sistema, números
 	 *   tabulares, sem "puxar" a página (`overscroll-behavior-y: none`);
+	 * - topo das telas que começam por título grande (`--topo-titulo-mobile`);
 	 * - variáveis do menu solto (`--menu-base`, `--borda`) e do tema claro do
 	 *   celular (fundo, bloco, campo, fio, seleção e a sombra do que flutua),
 	 *   herdadas por todas as peças mobile — ver o bloco de estilo abaixo;
@@ -75,6 +76,14 @@
 		   um fixo largo colado embaixo como barra do site). */
 		--menu-base: calc(env(safe-area-inset-bottom) + 12px);
 		--borda: max(20px, calc(50vw - 220px));
+		/* Topo das telas que COMEÇAM por um título grande (Projetos, Tarefas,
+		   Notificações). O Safari do iOS 26 desenha sob a barra de status uma borda
+		   suave (desfoque progressivo) que avança uns 20px página adentro, por cima
+		   do conteúdo, mesmo parada. Com a linha do título a 10–12px, o alto das
+		   letras ficava embaçado (pedido de 07/12); a 24px a letra começa abaixo
+		   dele. Telas que começam pelos botões redondos (detalhe, Pendentes,
+		   Coleções) seguem a 10px: o círculo não mostra o desfoque. */
+		--topo-titulo-mobile: calc(env(safe-area-inset-top) + 24px);
 		/* Tema claro do celular (estudo de cores de 2026-12-06, proposta A,
 		   "agrupado nítido"). A ELEVAÇÃO É DEGRAU DE CLARIDADE: fundo < bloco <
 		   cartão branco PLANO (sem sombra nem contorno); sombra só no que flutua.

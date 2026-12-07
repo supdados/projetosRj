@@ -175,14 +175,17 @@
 </div>
 
 <style>
-	/* A página rola o documento (shell mobile); o fim fica livre da barra de abas. */
+	/* A página rola o documento (shell mobile); o fim fica livre da barra de abas.
+	   A 1ª linha tem o título: começa abaixo do desfoque da barra de status
+	   (`--topo-titulo-mobile`, kit), e o voltar desce junto com ele. */
 	.tela {
 		max-width: 480px;
 		margin: 0 auto;
-		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
+		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
 	}
-	/* Voltar e título na mesma linha; o círculo fica onde está em Pendentes. */
+	/* Voltar e título na mesma linha (o círculo fica 14px abaixo do de Pendentes:
+	   quem manda nesta linha é o título, ver `.tela`). */
 	.topo {
 		display: flex;
 		align-items: center;
