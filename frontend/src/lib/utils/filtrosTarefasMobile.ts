@@ -259,9 +259,9 @@ export interface EtapaDoFiltro {
 
 /**
  * Etapas que têm tarefa, na ordem em que aparecem (o hub já agrupa por etapa).
- * Com `codigos` (aba Tarefas do projeto), o código é o da tabela de etapas do
- * desktop ("114.3", contado sobre todas as etapas); sem eles, o do hub, que só
- * conta as etapas com tarefa.
+ * O código é o da tabela de etapas do desktop ("114.3", contado sobre todas as
+ * etapas): vem de `codigos` (aba Tarefas do projeto) ou, sem eles, do
+ * `etapa_display_id` do hub, que segue a mesma regra.
  */
 export function etapasDasTarefas(
 	tarefas: readonly Pick<TaskCard, 'etapa_id' | 'etapa_titulo' | 'etapa_display_id'>[],

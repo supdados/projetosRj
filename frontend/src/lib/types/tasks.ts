@@ -42,8 +42,10 @@ export interface TaskCard {
 	/** Título da etapa à qual a tarefa pertence (ou `null` para "sem etapa"). */
 	etapa_titulo: string | null;
 	/**
-	 * Código exibível da etapa (ex.: "42.1" = projeto.índice-visível), derivado no
-	 * backend (`hub_stage_display_id`). `null` para o bucket "sem etapa".
+	 * Código exibível da etapa ("42.3" = projeto.posição), derivado no backend
+	 * (`hub_stage_display_id`): a posição conta TODAS as etapas do projeto, como a
+	 * tabela de etapas do desktop (`StageList.displayNumber`). `null` para o
+	 * bucket "sem etapa".
 	 */
 	etapa_display_id: string | null;
 	/** True quando esta tarefa abre um novo bloco de etapa no grupo. */

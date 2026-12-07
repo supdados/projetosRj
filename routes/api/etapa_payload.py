@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from models import Etapa, Project, Task, db
+from services.etapa_positions import etapa_position_sort_key
 from services.etapas_dates import meeting_payload_block
 
 from .serializers import serialize_etapa_detail
@@ -79,7 +80,7 @@ def etapa_detail_payload(etapa: Etapa, connection: Any = None) -> dict[str, Any]
 def project_etapas_payload(
     project: Project, connection: Any = None
 ) -> list[dict[str, Any]]:
-    """Etapas do projeto ordenadas por ``ordem``, no shape canônico do detalhe.
+    """Etapas do projeto por ``ordem`` (desempate por ``id``), no shape do detalhe.
 
     Args:
         project: Instância de ``Project``.
@@ -89,9 +90,9 @@ def project_etapas_payload(
         Lista de ``dict`` JSON-safe, uma por etapa.
     """
     counts = task_counts_by_etapa(project)
-    etapas = sorted(
-        project.etapas, key=lambda e: (e.ordem if e.ordem is not None else 0)
-    )
+    # A ordem desta lista é o "projeto.posição" do StageList (desktop) e das
+    # folhas do celular; a mesma chave numera Pendentes, busca e Hub de Tarefas.
+    etapas = sorted(project.etapas, key=etapa_position_sort_key)
     return [
         serialize_etapa_detail(
             etapa,

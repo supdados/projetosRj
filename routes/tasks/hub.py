@@ -1,3 +1,5 @@
+from collections.abc import Iterable, Mapping
+
 from flask import g
 from sqlalchemy import or_
 
@@ -10,6 +12,7 @@ from routes.orgao_scope import (
     expand_orgao_filter_ids,
 )
 from services.authorization import project_visibility_criterion
+from services.etapa_positions import build_etapa_position_map
 from routes.tasks.permissions import (
     task_permission_flags as _public_task_permission_flags,
 )
@@ -78,18 +81,81 @@ def _ensure_stage_bucket(stages_by_id, project_id, etapa):
 
 
 def _sort_stage_buckets(stages_by_id):
-    """Sem-etapa primeiro, depois etapas por ordem natural."""
+    """Sem-etapa primeiro, depois etapas na ordem da tabela de etapas do Detalhe.
+
+    Empate em ``ordem`` desempata por ``etapa_id`` (como
+    ``services.etapa_positions.etapa_position_sort_key``), para os códigos
+    "projeto.posição" aparecerem crescentes no hub.
+    """
     return sorted(
         stages_by_id.values(),
         key=lambda stage: (
             not stage["is_legacy_bucket"],
             stage["etapa_ordem"],
-            (stage["etapa_titulo"] or "").casefold(),
+            stage["etapa_id"] or 0,
         ),
     )
 
 
-def _group_hub_tasks_by_project(tasks):
+def _stage_display_id(
+    project_id: int, etapa_id: int | None, etapa_positions: Mapping[int, int]
+) -> str:
+    """Código "projeto.posição" da etapa, o mesmo da tabela de etapas do Detalhe.
+
+    A posição conta TODAS as etapas do projeto (``build_etapa_position_map``),
+    não só as que têm tarefa no hub. Vazio no bucket "Sem etapa" e quando a
+    posição não foi carregada.
+
+    Exemplo: ``_stage_display_id(114, 9, {9: 3})`` → ``"114.3"``
+    """
+    position = etapa_positions.get(etapa_id) if etapa_id is not None else None
+    if position is None:
+        return ""
+    return f"{project_id}.{position}"
+
+
+def _assign_stage_display_ids(
+    stages: list[dict], project_id: int, etapa_positions: Mapping[int, int]
+) -> None:
+    """Grava ``etapa_display_id`` em cada subgrupo de etapa do projeto."""
+    for stage in stages:
+        stage["etapa_display_id"] = _stage_display_id(
+            project_id, stage["etapa_id"], etapa_positions
+        )
+
+
+def _hub_etapa_positions(tasks: Iterable[Task]) -> dict[int, int]:
+    """Posições das etapas dos projetos destas tarefas, por lote de projetos.
+
+    Só entram projetos com alguma tarefa em etapa; a consulta é uma por lote
+    de projetos (``build_etapa_position_map``), nunca uma por tarefa.
+
+    Exemplo: ``_hub_etapa_positions(tarefas)`` → ``{8101: 1, 8103: 3}``
+    """
+    project_ids = {
+        task.project_id
+        for task in tasks
+        if task.etapa_id is not None and task.project_id is not None
+    }
+    return build_etapa_position_map(project_ids)
+
+
+def _group_hub_tasks_with_stage_codes(tasks: list[Task]) -> list[dict]:
+    """Agrupa as tarefas do hub já com os códigos de etapa do Detalhe."""
+    return _group_hub_tasks_by_project(tasks, _hub_etapa_positions(tasks))
+
+
+def _group_hub_tasks_by_project(
+    tasks, etapa_positions: Mapping[int, int] | None = None
+):
+    """Agrupa as tarefas por projeto e, dentro dele, por etapa.
+
+    ``etapa_positions`` (``etapa.id`` -> posição no projeto, de
+    ``build_etapa_position_map``) gera o ``etapa_display_id`` de cada subgrupo;
+    sem ele os códigos saem vazios. Exemplo:
+    ``_group_hub_tasks_by_project(tarefas, {10: 2})``.
+    """
+    positions = etapa_positions or {}
     groups = {}
     stages_by_group = {}
 
@@ -139,15 +205,7 @@ def _group_hub_tasks_by_project(tasks):
 
     for group_key, stages_by_id in stages_by_group.items():
         stages = _sort_stage_buckets(stages_by_id)
-        visible_stage_index = 0
-        for stage in stages:
-            if stage["is_legacy_bucket"]:
-                stage["etapa_display_id"] = ""
-                continue
-            visible_stage_index += 1
-            stage["etapa_display_id"] = (
-                f"{groups[group_key]['project_id']}.{visible_stage_index}"
-            )
+        _assign_stage_display_ids(stages, groups[group_key]["project_id"], positions)
         groups[group_key]["stages"] = stages
         _flatten_stage_tasks_into_group(groups[group_key], stages)
 
@@ -299,7 +357,7 @@ def _count_visible_tasks(**filters):
 def _load_all_groups(**filters):
     """Modo legado (sem paginação): carrega TODAS as tarefas e agrupa."""
     tasks = _build_visible_tasks_query(**filters).all()
-    groups = _group_hub_tasks_by_project(tasks)
+    groups = _group_hub_tasks_with_stage_codes(tasks)
     return groups, len(groups), len(tasks)
 
 
@@ -323,7 +381,7 @@ def _load_group_page(*, page, per_page, **filters):
         .filter(_page_group_filter(page_identities))
         .all()
     )
-    groups = _group_hub_tasks_by_project(tasks)
+    groups = _group_hub_tasks_with_stage_codes(tasks)
     return (
         groups,
         total_groups,
