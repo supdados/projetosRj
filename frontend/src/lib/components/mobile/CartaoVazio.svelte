@@ -51,6 +51,11 @@
 		{:else if icone === 'busca'}
 			<circle cx="10.5" cy="10.5" r="6.5" />
 			<path d="m15.5 15.5 5 5" />
+		{:else if icone === 'sino'}
+			<!-- O mesmo sino de traço do topo do Início. -->
+			<path
+				d="M12 3.2a6 6 0 0 1 6 6v4.6l1.7 2.6c.3.5 0 1.1-.6 1.1H4.9c-.6 0-.9-.6-.6-1.1L6 13.8V9.2a6 6 0 0 1 6-6zM9.8 20.2a2.4 2.4 0 0 0 4.4 0"
+			/>
 		{:else}
 			<path d="M3.5 8h8.5M17 8h3.5M3.5 16h3M12 16h8.5" />
 			<circle cx="14.5" cy="8" r="2.5" />

@@ -11,7 +11,12 @@
 	 * toast com "Ver convite" (memória por pessoa no `localStorage`).
 	 *
 	 * Abrir o sino mantém o comportamento do v4.5: carrega a lista E marca
-	 * tudo como lido. Sem botões de ação dentro do dropdown nesta entrega.
+	 * tudo como lido (`abrirNotificacoes`, a mesma regra da página do celular).
+	 * Sem botões de ação dentro do dropdown nesta entrega.
+	 *
+	 * Celular (Início mobile, `href`): o sino é um LINK para a página
+	 * Notificações (`/notificacoes`) — sem dropdown; o polling, o ponto e o
+	 * toast de convite são os mesmos daqui.
 	 */
 	import { afterNavigate } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -36,6 +41,15 @@
 		type ArmazenamentoDeAvisos
 	} from '$lib/utils/notificationSummary';
 	import { notificationIcon } from '$lib/utils/notificationIcon';
+	import {
+		abrirNotificacoes,
+		hrefDosConvites,
+		rotuloDosConvites,
+		tempoRelativoDaNotificacao,
+		textoDaNotificacao,
+		tituloDaNotificacao,
+		type AcessoANotificacoes
+	} from '$lib/utils/notificacoesLista';
 	import { iniciarPolling } from '$lib/utils/summaryPolling';
 	import type { NotificacoesResumo, Notificacao } from '$lib/types/notifications';
 
@@ -48,9 +62,14 @@
 		 * muda só o botão; o polling, o ponto e o dropdown são os mesmos.
 		 */
 		aparencia?: 'topnav' | 'clara';
+		/**
+		 * Com `href` (só na aparência `clara`), o toque navega para a página de
+		 * Notificações em vez de abrir o dropdown.
+		 */
+		href?: string;
 	}
 
-	let { userId, aparencia = 'topnav' }: Props = $props();
+	let { userId, aparencia = 'topnav', href }: Props = $props();
 
 	/** Leve o bastante para rodar sempre; a aba oculta pula o tique. */
 	const RESUMO_INTERVALO_MS = 60_000;
@@ -70,12 +89,13 @@
 	const rotulo = $derived(rotuloDoSino(resumo));
 	const naoLidas = $derived(resumo?.unread_count ?? 0);
 	const convitesPendentes = $derived(resumo?.convites ?? []);
-	// Um convite leva direto à página dele (Aceitar/Recusar); vários, ao índice.
-	const convitesHref = $derived(
-		convitesPendentes.length === 1
-			? `${base}/colecoes/${convitesPendentes[0].collection_id}`
-			: `${base}/colecoes`
-	);
+	const convitesHref = $derived(hrefDosConvites(convitesPendentes, base));
+	const ehLink = $derived(aparencia === 'clara' && href !== undefined);
+
+	const ACESSO: AcessoANotificacoes = {
+		listar: (signal) => fetchNotificacoes(signal),
+		marcarLidas: (signal) => marcarNotificacoesLidas(signal)
+	};
 
 	function armazenamentoSeguro(): ArmazenamentoDeAvisos | null {
 		try {
@@ -143,27 +163,6 @@
 		notificationSummary.atualizar();
 	});
 
-	/** Tempo relativo em PT a partir de ISO 8601 (ex.: "há 2 dias"). */
-	function relativeTime(iso: string | null): string {
-		if (!iso) return '';
-		const then = Date.parse(iso);
-		if (Number.isNaN(then)) return '';
-		const sec = Math.round((Date.now() - then) / 1000);
-		if (sec < 45) return 'agora mesmo';
-		const min = Math.round(sec / 60);
-		if (min < 60) return `há ${min} min`;
-		const hours = Math.round(min / 60);
-		if (hours < 24) return `há ${hours} h`;
-		const days = Math.round(hours / 24);
-		if (days < 7) return `há ${days} dia${days > 1 ? 's' : ''}`;
-		const weeks = Math.round(days / 7);
-		if (weeks < 5) return `há ${weeks} semana${weeks > 1 ? 's' : ''}`;
-		const months = Math.round(days / 30);
-		if (months < 12) return `há ${months} ${months > 1 ? 'meses' : 'mês'}`;
-		const years = Math.round(days / 365);
-		return `há ${years} ano${years > 1 ? 's' : ''}`;
-	}
-
 	/**
 	 * Igual ao v4.5: ao ABRIR o sino, carrega os itens E marca-lidas (o ponto
 	 * de não lidas apaga). A lista preserva `is_unread` da carga (destaque dos
@@ -174,16 +173,14 @@
 		notifLoading = true;
 		notifError = false;
 		try {
-			const list = await fetchNotificacoes();
-			notifItems = list.items;
-			notificationSummary.definirNaoLidas(list.unread_count);
-			notifLoadedOnce = true;
-			try {
-				const marked = await marcarNotificacoesLidas();
-				notificationSummary.definirNaoLidas(marked.unread_count);
-			} catch {
-				// Falha ao marcar nao deve apagar a lista ja carregada.
-			}
+			const naoLidas = await abrirNotificacoes(ACESSO, {
+				aoListar: (list) => {
+					notifItems = list.items;
+					notificationSummary.definirNaoLidas(list.unread_count);
+					notifLoadedOnce = true;
+				}
+			});
+			notificationSummary.definirNaoLidas(naoLidas);
 		} catch {
 			notifError = true;
 		} finally {
@@ -216,16 +213,38 @@
 		if (notifOpen && notifMenuEl && !notifMenuEl.contains(event.target as Node)) closeNotif();
 	}
 
-	function rotuloDosConvites(n: number): string {
-		return n === 1 ? '1 convite aguardando resposta' : `${n} convites aguardando resposta`;
-	}
-
 	const stateCls =
 		'app-notifications-state rounded-lg border border-border-subtle bg-surface-muted px-3 py-3 text-sm text-text-secondary';
 </script>
 
 <svelte:window onclick={handleOutsideClick} onkeydown={handleWindowKeydown} />
 
+<!-- Sino de traço do topo claro (Início mobile), com o mesmo ponto do desktop. -->
+{#snippet sinoClaro()}
+	<svg
+		width="22"
+		height="22"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.8"
+		stroke-linejoin="round"
+		class="shrink-0"
+		aria-hidden="true"
+	>
+		<path
+			d="M12 3.2a6 6 0 0 1 6 6v4.6l1.7 2.6c.3.5 0 1.1-.6 1.1H4.9c-.6 0-.9-.6-.6-1.1L6 13.8V9.2a6 6 0 0 1 6-6zM9.8 20.2a2.4 2.4 0 0 0 4.4 0"
+		/>
+		<g class="nav-fade" opacity={pontoAceso ? 1 : 0}
+			><circle class="ponto-sino-claro" cx="18" cy="5.4" r="3.3" /></g
+		>
+	</svg>
+{/snippet}
+
+{#if ehLink}
+	<!-- Celular: a página Notificações no lugar do dropdown. -->
+	<a class="sino-link" {href} title={rotulo} aria-label={rotulo}>{@render sinoClaro()}</a>
+{:else}
 <div bind:this={notifMenuEl} class="relative inline-flex">
 	<button
 		bind:this={notifToggleEl}
@@ -241,24 +260,7 @@
 			: 'bg-transparent text-on-brand-muted hover:bg-on-brand-hover hover:text-on-topnav'}"
 	>
 		{#if aparencia === 'clara'}
-			<svg
-				width="22"
-				height="22"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.8"
-				stroke-linejoin="round"
-				class="shrink-0"
-				aria-hidden="true"
-			>
-				<path
-					d="M12 3.2a6 6 0 0 1 6 6v4.6l1.7 2.6c.3.5 0 1.1-.6 1.1H4.9c-.6 0-.9-.6-.6-1.1L6 13.8V9.2a6 6 0 0 1 6-6zM9.8 20.2a2.4 2.4 0 0 0 4.4 0"
-				/>
-				<g class="nav-fade" opacity={pontoAceso ? 1 : 0}
-					><circle class="ponto-sino-claro" cx="18" cy="5.4" r="3.3" /></g
-				>
-			</svg>
+			{@render sinoClaro()}
 		{:else}
 			<svg
 				width="20"
@@ -321,6 +323,7 @@
 					<div class={stateCls}>Nenhuma notificação no momento.</div>
 				{:else}
 					{#each notifItems as item (item.id)}
+						{@const texto = textoDaNotificacao(item.actor_name, item.message)}
 						<a
 							href={item.target_url ?? '#'}
 							role="menuitem"
@@ -343,17 +346,18 @@
 							<span class="min-w-0 flex-1">
 								<span class="flex items-baseline justify-between gap-2">
 									<span class="truncate text-sm font-semibold text-text-primary"
-										>{item.title || 'Atualização'}</span
+										>{tituloDaNotificacao(item.title)}</span
 									>
 									<span class="shrink-0 text-xs text-text-muted"
-										>{relativeTime(item.created_at)}</span
+										>{tempoRelativoDaNotificacao(item.created_at)}</span
 									>
 								</span>
-								{#if item.message || item.actor_name}
+								{#if texto.ator || texto.mensagem}
+									<!-- O nome do ator UMA vez, mesmo quando a mensagem já começa com ele. -->
 									<span class="mt-0.5 block text-xs text-text-secondary">
-										{#if item.actor_name}<span class="font-medium text-text-primary"
-												>{item.actor_name}</span
-											>{/if}{#if item.actor_name && item.message}&nbsp;{/if}{item.message}
+										{#if texto.ator}<span class="font-medium text-text-primary"
+												>{texto.ator}</span
+											>{/if}{#if texto.ator && texto.mensagem}&nbsp;{/if}{texto.mensagem}
 									</span>
 								{/if}
 							</span>
@@ -364,6 +368,7 @@
 		</div>
 	{/if}
 </div>
+{/if}
 
 <style>
 	/* Mesmo fade dos ícones da topnav (o ponto e o "aberto" cruzam a opacidade). */
@@ -393,6 +398,23 @@
 	}
 	.sino-claro[aria-haspopup]:focus-visible {
 		--tw-ring-color: var(--ds-color-focus-ring);
+	}
+	/* Celular: o mesmo alvo de 44 e o sino escuro, como link para a página. */
+	.sino-link {
+		width: 44px;
+		height: 44px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 22px;
+		color: var(--ds-color-neutral-900);
+	}
+	.sino-link:active {
+		background: color-mix(in srgb, var(--ds-color-neutral-900) 8%, transparent);
+	}
+	.sino-link:focus-visible {
+		outline: 3px solid var(--ds-color-focus-ring);
+		outline-offset: -3px;
 	}
 	/* O mesmo ponto do desktop, com um anel da cor do fundo que o descola do traço. */
 	.ponto-sino-claro {

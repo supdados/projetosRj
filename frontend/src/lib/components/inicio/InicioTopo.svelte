@@ -2,8 +2,10 @@
 	/**
 	 * Topo claro do Início mobile: avatar (abre a conta), "Olá, <primeiro nome>",
 	 * a lupa da Busca e o sino de Notificações (o mesmo componente do desktop, na
-	 * aparência clara, com ícone de traço). Fica fixo no alto se a página rolar
-	 * (tela pequena) e só então ganha o fio/sombra (`sombraAoRolar`).
+	 * aparência clara, com ícone de traço, polling e ponto). O toque no sino abre
+	 * a página Notificações (`/notificacoes`), não o menu suspenso do desktop.
+	 * Fica fixo no alto se a página rolar (tela pequena) e só então ganha o
+	 * fio/sombra (`sombraAoRolar`).
 	 *
 	 * As Novidades moraram aqui; agora ficam na folha da conta. Por isso o avatar
 	 * ganha o ponto laranja enquanto houver novidade não vista (padrão de apps
@@ -38,6 +40,7 @@
 		`Sua conta: ${nomeCompleto}${naoVista ? ' (há novidade não vista)' : ''}`
 	);
 	const hrefDaBusca = `${base}/busca`;
+	const hrefDasNotificacoes = `${base}/notificacoes`;
 
 	function abrirBusca(evento: MouseEvent): void {
 		// Clique com modificador (nova aba etc.) segue o link comum.
@@ -62,7 +65,7 @@
 					<path d="m15.5 15.5 5 5" />
 				</svg>
 			</a>
-			<NotificationBell userId={usuario.id} aparencia="clara" />
+			<NotificationBell userId={usuario.id} aparencia="clara" href={hrefDasNotificacoes} />
 		</div>
 	</div>
 </header>

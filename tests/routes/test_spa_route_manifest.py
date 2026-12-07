@@ -24,9 +24,11 @@ _APP_ROUTES_DIR = os.path.join(_REPO_ROOT, "frontend", "src", "routes", "(app)")
 # Ex-_MIGRATED_EXACT_PATHS (routes/spa.py antes do manifesto), MENOS "admin":
 # nunca teve +page.svelte — servia a shell com o 404 do SvelteKit em HTTP 200.
 # "conta/ajustes" entrou no corte do change-password Jinja (Passo 1b do mapa).
+# "notificacoes" é a página do sino no celular (sem rule Flask: só o catch-all).
 _LEGACY_EXACT_PATHS = frozenset(
     {
         "conta/ajustes",
+        "notificacoes",
         "projetos",
         "projetos/pendentes",
         "admin/usuarios",

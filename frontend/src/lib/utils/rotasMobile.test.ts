@@ -15,7 +15,9 @@ describe('usaShellMobile', () => {
 		'/colecoes/3',
 		'/tarefas',
 		'/tarefas/',
-		'/busca'
+		'/busca',
+		'/notificacoes',
+		'/notificacoes/'
 	])(
 		'%s usa o shell mobile',
 		(caminho) => {
@@ -23,7 +25,7 @@ describe('usaShellMobile', () => {
 		}
 	);
 
-	it.each(['/tarefas/arquivadas', '/projetos/pendentesx', '/projetos/abc', '/projetos/abc/historico', '/projetos/114/historicos', '/colecoes/abc', '/', '/dashboardx', '/buscas'])(
+	it.each(['/tarefas/arquivadas', '/projetos/pendentesx', '/projetos/abc', '/projetos/abc/historico', '/projetos/114/historicos', '/colecoes/abc', '/', '/dashboardx', '/buscas', '/notificacoes/1', '/api/notificacoes'])(
 		'%s continua no shell do desktop',
 		(caminho) => {
 			expect(usaShellMobile(caminho, '')).toBe(false);
@@ -35,6 +37,7 @@ describe('usaShellMobile', () => {
 		expect(usaShellMobile('/app/tarefas', '/app')).toBe(true);
 		expect(usaShellMobile('/app/projetos/pendentes', '/app')).toBe(true);
 		expect(usaShellMobile('/app/projetos/7/historico', '/app')).toBe(true);
+		expect(usaShellMobile('/app/notificacoes', '/app')).toBe(true);
 		expect(usaShellMobile('/app/tarefas/arquivadas', '/app')).toBe(false);
 	});
 });

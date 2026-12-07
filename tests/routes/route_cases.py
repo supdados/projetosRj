@@ -984,6 +984,19 @@ ROUTE_CASES = [
         "requires_login": False,
         "requires_admin": False,
     },
+    # Shell da SPA em /notificacoes (página do sino no celular; no desktop a
+    # própria SPA leva ao Início). Sem rule Flask: o catch-all a serve pelo
+    # manifesto do build.
+    {
+        "id": "spa_notificacoes_get",
+        "method": "GET",
+        "rule": "/<path:spa_path>",
+        "path": "/notificacoes",
+        "role": "anon",
+        "expected_status": 200,
+        "requires_login": False,
+        "requires_admin": False,
+    },
     # Assets imutaveis do bundle SvelteKit. Com paths.base='' o cliente os pede
     # em /_app/...; esta rota serve a partir de static/spa/_app/.
     {
