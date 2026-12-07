@@ -8,10 +8,13 @@
  * - Anexo: Excluir só para quem edita a tarefa (`permissions.can_edit` =
  *   autor ou admin, o mesmo `canManage` do desktop). Para os outros o anexo
  *   não tem folha: o toque abre o arquivo, como sempre.
+ * - "Adicionar anexo": a mesma trava (`canManage` do `AttachmentsPanel`
+ *   esconde a área de envio de quem não edita a tarefa).
  *
  * Exemplo:
  *   acoesDoComentario({ can_edit: true, can_delete: true }) // → ['editar', 'excluir']
  *   acoesDoAnexo({ can_edit: false })                       // → []
+ *   podeAdicionarAnexo({ can_edit: false })                 // → false
  */
 
 import { acoesPelasPermissoes, type AcaoDoDetalhe, type TextoDaConfirmacao } from './acoesDoDetalheMobile';
@@ -45,6 +48,17 @@ export function acoesDoComentario(comentario: { can_edit: boolean; can_delete: b
 /** Com a exclusão permitida, o toque abre a folha (Abrir + Excluir); sem ela, nada. */
 export function acoesDoAnexo(permissoes: { can_edit: boolean }): AcaoDoAnexo[] {
 	return permissoes.can_edit ? ['abrir', 'excluir'] : [];
+}
+
+/**
+ * "Adicionar anexo" do detalhe da tarefa: só para quem edita a tarefa, como a
+ * área de envio do drawer do desktop (`AttachmentsPanel`, `canManage`).
+ *
+ * Exemplo:
+ *   podeAdicionarAnexo({ can_edit: true }) // → true
+ */
+export function podeAdicionarAnexo(permissoes: { can_edit: boolean }): boolean {
+	return permissoes.can_edit;
 }
 
 /**

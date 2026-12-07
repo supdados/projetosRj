@@ -9,6 +9,7 @@
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
+	import { prioridadeLabel } from '$lib/utils/taskLabels';
 	import {
 		contagemDoProgresso,
 		dataCurta,
@@ -30,11 +31,9 @@
 	const projeto = $derived(dados.project);
 	const progresso = $derived(contagemDoProgresso(dados.etapas, hojeIso));
 	const proxima = $derived<EtapaDetail | null>(proximaEtapa(dados.etapas, hojeIso));
-	const prioridade = $derived(
-		dados.options.prioridade.find((opcao) => opcao.value === projeto.prioridade)?.label ??
-			projeto.prioridade ??
-			''
-	);
+	// Rótulo pelo valor gravado ("media" → "Média"), como o chip do desktop
+	// (`ProjectHeader`), sem depender da lista de opções do detalhe.
+	const prioridade = $derived(prioridadeLabel(projeto.prioridade) ?? '');
 	const processoSei = $derived.by(() => {
 		const lista = projeto.sei_processes ?? (projeto.sei_process ? [projeto.sei_process] : []);
 		if (lista.length === 0) return '';

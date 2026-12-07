@@ -12,6 +12,10 @@
 	 * Com `maisAberto` o "+" vira "×" num círculo neutral-900 e sobe acima do
 	 * véu do menu de criar (z-index 45; o véu usa 40, a pílula fica em 30).
 	 *
+	 * Sem `onMais` (a pessoa não pode criar nada na tela, ex.: detalhe do projeto
+	 * para quem só lê) o "+" não existe e a pílula ocupa a largura toda, com a
+	 * mesma margem `--borda` dos dois lados: fica centrada, sem o vão do "+".
+	 *
 	 * Exemplo:
 	 *   <BarraAbasMobile ativa="projetos" rotuloMais="Criar" maisAberto={menuAberto}
 	 *     onMais={() => (menuAberto = !menuAberto)} />
@@ -21,7 +25,8 @@
 
 	interface Props {
 		ativa: AbaMobile;
-		onMais: () => void;
+		/** Toque no "+". Ausente = sem "+" (nada a criar) e a pílula de ponta a ponta. */
+		onMais?: () => void;
 		/** Nome acessível do "+" (ex.: "Novo projeto"). */
 		rotuloMais?: string;
 		/** O menu de criar está aberto: o "+" vira "×". `undefined` = o "+" não abre menu. */
@@ -45,7 +50,7 @@
 </script>
 
 {#if !oculta}
-	<nav class="abas" aria-label="Navegação principal">
+	<nav class="abas" class:sem-mais={!onMais} aria-label="Navegação principal">
 		<a class="aba" href={`${base}/dashboard`} aria-current={ativa === 'inicio' ? 'page' : undefined}>
 			<svg viewBox="0 0 24 24" aria-hidden="true">
 				{#if ativa === 'inicio'}
@@ -84,27 +89,29 @@
 			<span>Tarefas</span>
 		</a>
 	</nav>
-	<button
-		type="button"
-		class="mais"
-		class:aberto={maisAberto === true}
-		aria-label={rotuloMais}
-		aria-haspopup={abreMenu ? 'menu' : 'dialog'}
-		aria-expanded={abreMenu ? maisAberto : undefined}
-		aria-busy={maisOcupado}
-		disabled={maisOcupado}
-		onclick={onMais}
-	>
-		<svg viewBox="0 0 24 24" aria-hidden="true">
-			<path
-				d="M12 4.5v15M4.5 12h15"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2.4"
-				stroke-linecap="round"
-			/>
-		</svg>
-	</button>
+	{#if onMais}
+		<button
+			type="button"
+			class="mais"
+			class:aberto={maisAberto === true}
+			aria-label={rotuloMais}
+			aria-haspopup={abreMenu ? 'menu' : 'dialog'}
+			aria-expanded={abreMenu ? maisAberto : undefined}
+			aria-busy={maisOcupado}
+			disabled={maisOcupado}
+			onclick={onMais}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path
+					d="M12 4.5v15M4.5 12h15"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2.4"
+					stroke-linecap="round"
+				/>
+			</svg>
+		</button>
+	{/if}
 {/if}
 
 <style>
@@ -122,6 +129,10 @@
 		border-radius: 31px;
 		background: var(--ds-color-neutral-0);
 		box-shadow: var(--sombra-flutuante-mobile);
+	}
+	/* Sem o "+": a pílula vai de borda a borda e fica centrada na tela. */
+	.abas.sem-mais {
+		right: var(--borda, 20px);
 	}
 	.aba {
 		min-width: 0;
