@@ -15,6 +15,9 @@
 	 * detalhe do projeto em cache no momento do toque: o detalhe da etapa só
 	 * recebe a própria etapa.
 	 *
+	 * `abrirEdicao()` (via `bind:this`) abre o "Editar etapa" sem passar pela
+	 * folha de ações: é o "Editar" do leitor do texto.
+	 *
 	 * Exemplo:
 	 *   <EtapaAcoesMobile bind:aberta {projetoId} {projetoTitulo} {etapa} {nome}
 	 *     acoes={['editar', 'excluir']} {onRecarregar} />
@@ -116,6 +119,16 @@
 		base = rascunhoDaEtapa(etapa, idsDoFluxo);
 		erroDaEdicao = null;
 		vista = 'editar';
+	}
+
+	/**
+	 * Abre o "Editar etapa" direto, sem a folha de ações: o "Editar" do leitor
+	 * em tela cheia (`LeitorDoTexto`), chamado quando ele já saiu.
+	 */
+	export function abrirEdicao(): void {
+		if (!acoes.includes('editar')) return;
+		pedida = 'editar';
+		abrirPedida();
 	}
 
 	function fecharEdicao(): void {

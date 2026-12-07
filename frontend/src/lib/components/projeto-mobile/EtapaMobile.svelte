@@ -1,10 +1,16 @@
 <script lang="ts">
 	/**
-	 * Detalhe da ETAPA no celular (`/projetos/<id>?etapa=<id>`), desenho 1C de
-	 * 05/12/2026: contexto "Projeto · Etapa X de N" e título; aviso danger-50
-	 * quando vencida; cartão de detalhes com Situação (1ª linha, abre a folha
-	 * de situação), Início, Fim (vermelho se vencida) e Responsável; tarefas da
-	 * etapa e o comentário único (`EtapaComentario`, desenho 2B).
+	 * Detalhe da ETAPA no celular (`/projetos/<id>?etapa=<id>`), no topo
+	 * "5 + 7 + 6" aprovado em 07/12/2026 (o mesmo da tarefa): voltar e "⋯"; o
+	 * cabeçalho em cartão (`TopoDoDetalheMobile`) com o ícone de etapa,
+	 * "Etapa 3.19" (código projeto.posição, `codigo`), a situação numa pílula
+	 * (abre a folha de situação para quem pode mudar), o nome tirado do texto
+	 * (`mancheteDoTexto`, só exibição) e o resto em 3 linhas com "Ler mais"
+	 * (leitor em tela cheia); no pé, o projeto, "10 de 14" e as setas ‹ › para
+	 * a etapa vizinha (`vizinhas`, `onTrocarDeEtapa`). Depois, o aviso
+	 * danger-50 quando vencida; os campos em grade (Início | Fim, vermelho se
+	 * vencida; Responsável); tarefas da etapa e o comentário único
+	 * (`EtapaComentario`, desenho 2B).
 	 *
 	 * O PRÓXIMO PASSO real — "Iniciar etapa" (`toggle-iniciada`) e, iniciada,
 	 * "Concluir etapa" (`toggle`) — é o botão fixo do rodapé
@@ -17,13 +23,18 @@
 	 * (regras de `assert_etapa_editavel` e da criação de tarefa).
 	 *
 	 * O "⋯" do topo (só com alguma ação permitida, `acoesDaEtapa`) abre Editar
-	 * etapa e Excluir etapa (`EtapaAcoesMobile`).
+	 * etapa e Excluir etapa (`EtapaAcoesMobile`). O "Editar" do leitor (só com
+	 * a ação Editar etapa) fecha o leitor e abre o mesmo "Editar etapa".
 	 */
 	import { tick } from 'svelte';
 	import BotaoAcaoRodape from '$lib/components/mobile/BotaoAcaoRodape.svelte';
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
-	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
-	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
+	import CelulaDaGrade from '$lib/components/mobile/CelulaDaGrade.svelte';
+	import GradeDeCampos from '$lib/components/mobile/GradeDeCampos.svelte';
+	import LeitorDoTexto from '$lib/components/mobile/LeitorDoTexto.svelte';
+	import PilulaSituacao from '$lib/components/mobile/PilulaSituacao.svelte';
+	import TopoDoDetalheMobile from '$lib/components/mobile/TopoDoDetalheMobile.svelte';
+	import AppIcon from '$lib/components/AppIcon.svelte';
 	import EtapaTarefas from './EtapaTarefas.svelte';
 	import EtapaSituacaoFolha from './EtapaSituacaoFolha.svelte';
 	import ComentarioEtapaFolha from './ComentarioEtapaFolha.svelte';
@@ -42,6 +53,7 @@
 		type FluxoDaEtapa
 	} from '$lib/utils/etapasMobile';
 	import { acoesDaEtapa } from '$lib/utils/acoesDoDetalheMobile';
+	import { codigoDaEtapa, type EtapasVizinhas, type SetaDoTopo } from '$lib/utils/topoDoDetalheMobile';
 	import { formatIsoDatePartsBR } from '$lib/utils/dateFormat';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { EtapaDetail } from '$lib/types/projectDetail';
@@ -51,6 +63,10 @@
 		projetoTitulo: string;
 		etapa: EtapaDetail;
 		posicao: { numero: number; total: number } | null;
+		/** Código "projeto.posição" desta etapa ("2404.10"). */
+		codigo: string | null;
+		/** Etapas antes e depois (com o código, para o nome das setas); `null` = sem setas. */
+		vizinhas: EtapasVizinhas<{ id: number; codigo: string | null }> | null;
 		hojeIso: string;
 		/** Editor e projeto fora de Finalizado. */
 		podeEditar: boolean;
@@ -59,6 +75,8 @@
 		onAbrirTarefa: (tarefaId: number) => void;
 		onNovaTarefa: (etapaId: number) => void;
 		onRecarregar: () => Promise<void>;
+		/** Seta ‹ › do pé: troca para a etapa vizinha. */
+		onTrocarDeEtapa: (etapaId: number) => void;
 	}
 
 	let {
@@ -66,13 +84,16 @@
 		projetoTitulo,
 		etapa,
 		posicao,
+		codigo,
+		vizinhas,
 		hojeIso,
 		podeEditar,
 		versaoTarefas,
 		onVoltar,
 		onAbrirTarefa,
 		onNovaTarefa,
-		onRecarregar
+		onRecarregar,
+		onTrocarDeEtapa
 	}: Props = $props();
 
 	const AVISO_DO_FLUXO: Readonly<Record<FluxoDaEtapa, string>> = {
@@ -89,6 +110,10 @@
 	let erroDoComentario = $state<string | null>(null);
 	let erroEl = $state<HTMLParagraphElement | null>(null);
 	let acoesAbertas = $state(false);
+	let acoesDaEtapaEl = $state<ReturnType<typeof EtapaAcoesMobile>>();
+	let lendo = $state(false);
+	/** "Editar" do leitor: o "Editar etapa" abre quando o leitor terminar de sair. */
+	let editarAoSairDoLeitor = false;
 
 	const nome = $derived(etapa.descricao?.trim() || 'Etapa sem nome');
 	const situacao = $derived(situacaoDaEtapa(etapa, hojeIso));
@@ -100,9 +125,30 @@
 	const responsaveis = $derived(siglasDosResponsaveis(etapa));
 	const comentario = $derived((etapa.comentarios ?? '').trim());
 	const acoes = $derived(acoesDaEtapa(etapa, podeEditar));
-	const contexto = $derived(
-		posicao ? `${projetoTitulo} · Etapa ${posicao.numero} de ${posicao.total}` : projetoTitulo
+	const rotuloDoCodigo = $derived(codigoDaEtapa(codigo));
+	const podeEditarTexto = $derived(acoes.includes('editar'));
+	/** Setas do pé só quando há ao menos uma vizinha (etapa única: nenhuma). */
+	const setas = $derived(
+		vizinhas && (vizinhas.anterior || vizinhas.proxima)
+			? { anterior: seta(vizinhas.anterior), proxima: seta(vizinhas.proxima) }
+			: null
 	);
+
+	function seta(alvo: { id: number; codigo: string | null } | null): SetaDoTopo | null {
+		if (!alvo) return null;
+		return { rotulo: codigoDaEtapa(alvo.codigo), aoTocar: () => onTrocarDeEtapa(alvo.id) };
+	}
+
+	function editarPeloLeitor(): void {
+		editarAoSairDoLeitor = true;
+		lendo = false;
+	}
+
+	function aoSairDoLeitor(): void {
+		if (!editarAoSairDoLeitor) return;
+		editarAoSairDoLeitor = false;
+		acoesDaEtapaEl?.abrirEdicao();
+	}
 
 	async function irPara(alvo: FluxoDaEtapa): Promise<void> {
 		const chamada = chamadaDoFluxo(fluxo, alvo);
@@ -169,8 +215,27 @@
 		{/if}
 	</div>
 
-	<p class="contexto">{contexto}</p>
-	<h1 id="etapa-titulo" class="titulo">{nome}</h1>
+	<div class="cabecalho">
+		<TopoDoDetalheMobile
+			codigo={rotuloDoCodigo}
+			texto={etapa.descricao?.trim() ? etapa.descricao : nome}
+			tituloId="etapa-titulo"
+			projeto={projetoTitulo}
+			posicaoNoPe={posicao ? `${posicao.numero} de ${posicao.total}` : null}
+			{setas}
+			onLerMais={() => (lendo = true)}
+		>
+			{#snippet icone()}<AppIcon id="etapa" size={20} />{/snippet}
+			{#snippet pilula()}
+				<PilulaSituacao
+					tipo="etapa"
+					{situacao}
+					rotulo={ROTULOS_DO_FLUXO[fluxo]}
+					onEscolher={podeMudar ? abrirSituacao : undefined}
+				/>
+			{/snippet}
+		</TopoDoDetalheMobile>
+	</div>
 
 	{#if situacao === 'vencida' && etapa.data_fim}
 		<p class="alerta">
@@ -179,30 +244,29 @@
 		</p>
 	{/if}
 
-	<div class="cartao">
-		<LinhaLista rotulo="Situação" onEscolher={podeMudar ? abrirSituacao : undefined}>
-			{#snippet fim()}
-				<span class="valor-situacao">
-					<IconeSituacao tipo="etapa" {situacao} tamanho={18} />
-					{ROTULOS_DO_FLUXO[fluxo]}
-				</span>
-			{/snippet}
-		</LinhaLista>
-		<LinhaLista
-			rotulo="Início"
-			valor={etapa.data_inicio ? formatIsoDatePartsBR(etapa.data_inicio) : 'Sem data'}
-			tomValor={etapa.data_inicio ? 'padrao' : 'apagado'}
-		/>
-		<LinhaLista
-			rotulo="Fim"
-			valor={etapa.data_fim ? formatIsoDatePartsBR(etapa.data_fim) : 'Sem data'}
-			tomValor={situacao === 'vencida' ? 'perigo' : etapa.data_fim ? 'padrao' : 'apagado'}
-		/>
-		<LinhaLista
-			rotulo="Responsável"
-			valor={responsaveis || 'Sem responsável'}
-			tomValor={responsaveis ? 'padrao' : 'apagado'}
-		/>
+	<div class="campos">
+		<GradeDeCampos rotulo="Detalhes da etapa">
+			<CelulaDaGrade
+				rotulo="Início"
+				valor={etapa.data_inicio ? formatIsoDatePartsBR(etapa.data_inicio) : 'Sem data'}
+				tom={etapa.data_inicio ? 'padrao' : 'apagado'}
+				posicao="esquerda"
+				fio
+			/>
+			<CelulaDaGrade
+				rotulo="Fim"
+				valor={etapa.data_fim ? formatIsoDatePartsBR(etapa.data_fim) : 'Sem data'}
+				tom={situacao === 'vencida' ? 'perigo' : etapa.data_fim ? 'padrao' : 'apagado'}
+				posicao="direita"
+				fio
+			/>
+			<CelulaDaGrade
+				rotulo="Responsável"
+				valor={responsaveis || 'Sem responsável'}
+				tom={responsaveis ? 'padrao' : 'apagado'}
+				posicao="larga"
+			/>
+		</GradeDeCampos>
 	</div>
 	{#if erroDoFluxo && !folhaSituacao}
 		<p class="erro" role="alert" bind:this={erroEl}>{erroDoFluxo}</p>
@@ -237,6 +301,7 @@
 />
 
 <EtapaAcoesMobile
+	bind:this={acoesDaEtapaEl}
 	bind:aberta={acoesAbertas}
 	{projetoId}
 	{projetoTitulo}
@@ -244,6 +309,16 @@
 	{nome}
 	{acoes}
 	{onRecarregar}
+/>
+
+<LeitorDoTexto
+	open={lendo}
+	titulo={rotuloDoCodigo}
+	contexto={projetoTitulo}
+	texto={etapa.descricao ?? nome}
+	onFechar={() => (lendo = false)}
+	onEditar={podeEditarTexto ? editarPeloLeitor : undefined}
+	aoSumir={aoSairDoLeitor}
 />
 
 <ComentarioEtapaFolha
@@ -262,22 +337,11 @@
 		justify-content: space-between;
 		min-height: 36px;
 	}
-	.contexto {
-		margin: 16px 0 0;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
-	}
-	.titulo {
-		margin: 4px 0 0;
-		font-size: 26px;
-		line-height: 32px;
-		font-weight: 700;
-		letter-spacing: 0;
-		overflow-wrap: anywhere;
+	.cabecalho {
+		margin-top: 12px;
 	}
 	.alerta {
-		margin: 16px 0 0;
+		margin: 12px 0 0;
 		padding: 12px 16px;
 		border-radius: 12px;
 		background: var(--ds-color-danger-50);
@@ -288,21 +352,8 @@
 	.alerta strong {
 		font-weight: 600;
 	}
-	.cartao {
-		margin-top: 16px;
-		border-radius: 16px;
-		background: var(--ds-color-neutral-0);
-		overflow: hidden;
-	}
-	/* Valor da linha "Situação": ícone de 18 à esquerda do texto, como no 1C. */
-	.valor-situacao {
-		flex: 0 1 auto;
-		min-width: 0;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		white-space: nowrap;
-		color: var(--ds-color-neutral-600);
+	.campos {
+		margin-top: 12px;
 	}
 	.erro {
 		margin: 10px 0 0;

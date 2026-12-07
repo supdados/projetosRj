@@ -1,25 +1,24 @@
 <script lang="ts">
 	/**
-	 * Cartão de detalhes da tarefa no app mobile: Situação (1ª linha, desenho
-	 * 1C: ícone + valor + chevron; abre a folha "Situação da tarefa" para todos,
-	 * e a folha trava Finalizada para quem não criou), Responsável(is), Prioridade
-	 * (vermelho se Alta/Urgente), Tipo, Etapa ("Nenhuma ›" quando não ligada) e
-	 * Criada em.
+	 * Campos da tarefa no app mobile, em GRADE com o rótulo em cima do valor
+	 * (proposta "5 + 7 + 6" de 07/12/2026, `GradeDeCampos`): Responsável(is)
+	 * na largura toda (avatares empilhados + todos os nomes, cortando no fim:
+	 * o rótulo nunca corta), Prioridade | Tipo e Etapa | Criada em. A Situação
+	 * saiu daqui para a pílula do topo (`TarefaCabecalho`).
 	 *
-	 * Só vira toque o que a API deixa mudar: responsáveis, prioridade e tipo
-	 * para quem pode editar (`permissions.can_edit` = autor/admin, a mesma trava
-	 * do drawer do desktop); a etapa só quando a tarefa ainda não tem uma
-	 * (associação inicial, como no desktop). Ligar a etapa é escrita de editor
-	 * no backend (`/mover-etapa`), não de autor: o toque fica para todos e o
-	 * servidor recusa quem não pode.
+	 * Cada célula abre a MESMA folha que a linha abria, com as mesmas travas:
+	 * responsáveis, prioridade e tipo para quem pode editar
+	 * (`permissions.can_edit` = autor/admin, a trava do drawer do desktop); a
+	 * etapa só quando a tarefa ainda não tem uma (associação inicial, como no
+	 * desktop). Ligar a etapa é escrita de editor no backend (`/mover-etapa`),
+	 * não de autor: o toque fica para todos e o servidor recusa quem não pode.
 	 *
 	 * Exemplo:
-	 *   <TarefaCartaoDetalhes detalhe={detalhe} onEditar={(campo) => (folha = campo)}
-	 *     onAbrirSituacao={() => (folha = 'situacao')} />
+	 *   <TarefaCartaoDetalhes detalhe={detalhe} onEditar={(campo) => (folha = campo)} />
 	 */
-	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
-	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
-	import { getStatusLabel } from '$lib/utils/taskStatus';
+	import GradeDeCampos from '$lib/components/mobile/GradeDeCampos.svelte';
+	import CelulaDaGrade from '$lib/components/mobile/CelulaDaGrade.svelte';
+	import TaskTipoIcon from '$lib/components/TaskTipoIcon.svelte';
 	import TarefaResponsaveisResumo from './TarefaResponsaveisResumo.svelte';
 	import type { TaskDetail } from '$lib/types/taskDrawer';
 	import { prioridadeLabel, tipoLabel } from '$lib/utils/taskLabels';
@@ -33,82 +32,74 @@
 	interface Props {
 		detalhe: TaskDetail;
 		onEditar: (campo: CampoDaTarefa) => void;
-		onAbrirSituacao: () => void;
 	}
 
-	let { detalhe, onEditar, onAbrirSituacao }: Props = $props();
+	let { detalhe, onEditar }: Props = $props();
 
 	const podeEditar = $derived(detalhe.permissions.can_edit);
 	const podeLigarEtapa = $derived(!detalhe.etapa && detalhe.project !== null);
 	const prioridade = $derived(prioridadeLabel(detalhe.prioridade));
 	const tipo = $derived(tipoLabel(detalhe.tipo_pedido));
+	const temResponsaveis = $derived(detalhe.assignees.length > 0);
 
-	/** Só quem pode editar ganha o toque; os outros veem a linha parada. */
+	/** Só quem pode editar ganha o toque; os outros veem a célula parada. */
 	function toque(campo: CampoDaTarefa, liberado: boolean): (() => void) | undefined {
 		return liberado ? () => onEditar(campo) : undefined;
 	}
 </script>
 
-<div class="cartao">
-	<LinhaLista rotulo="Situação" onEscolher={onAbrirSituacao}>
-		{#snippet fim()}
-			<span class="situacao">
-				<IconeSituacao tipo="tarefa" situacao={detalhe.status} tamanho={18} />
-				<span class="situacao-texto">{getStatusLabel(detalhe.status)}</span>
-			</span>
-		{/snippet}
-	</LinhaLista>
-	<LinhaLista
+<GradeDeCampos rotulo="Detalhes da tarefa">
+	<CelulaDaGrade
 		rotulo={rotuloDosResponsaveis(detalhe.assignees.length)}
-		valor={detalhe.assignees.length ? null : podeEditar ? 'Adicionar' : 'Nenhum'}
-		tomValor="apagado"
+		valor={temResponsaveis ? null : podeEditar ? 'Adicionar' : 'Nenhum'}
+		tom={temResponsaveis ? 'padrao' : 'apagado'}
+		posicao="larga"
+		fio
 		onEscolher={toque('responsaveis', podeEditar)}
-	>
-		{#snippet fim()}<TarefaResponsaveisResumo responsaveis={detalhe.assignees} comNome />{/snippet}
-	</LinhaLista>
-	<LinhaLista
+		conteudo={temResponsaveis ? responsaveis : undefined}
+	/>
+	<CelulaDaGrade
 		rotulo="Prioridade"
 		valor={prioridade ?? 'Nenhuma'}
-		tomValor={prioridadeEmDestaque(detalhe.prioridade) ? 'perigo' : prioridade ? 'padrao' : 'apagado'}
+		tom={prioridadeEmDestaque(detalhe.prioridade) ? 'perigo' : prioridade ? 'padrao' : 'apagado'}
+		posicao="esquerda"
+		fio
 		onEscolher={toque('prioridade', podeEditar)}
 	/>
-	<LinhaLista
+	<CelulaDaGrade
 		rotulo="Tipo"
 		valor={tipo ?? 'Nenhum'}
-		tomValor={tipo ? 'padrao' : 'apagado'}
+		tom={tipo ? 'padrao' : 'apagado'}
+		posicao="direita"
+		fio
 		onEscolher={toque('tipo', podeEditar)}
+		conteudo={tipo ? tipoComIcone : undefined}
 	/>
-	<LinhaLista
+	<CelulaDaGrade
 		rotulo="Etapa"
-		valor={detalhe.etapa?.descricao ?? 'Nenhuma'}
+		valor={detalhe.etapa?.descricao?.trim() || 'Nenhuma'}
+		posicao="esquerda"
 		onEscolher={toque('etapa', podeLigarEtapa)}
 	/>
-	<LinhaLista rotulo="Criada em" valor={formatIsoDateBRLocalTz(detalhe.created_at) ?? '—'} />
-</div>
+	<CelulaDaGrade
+		rotulo="Criada em"
+		valor={formatIsoDateBRLocalTz(detalhe.created_at) ?? '—'}
+		posicao="direita"
+	/>
+</GradeDeCampos>
+
+{#snippet responsaveis()}
+	<TarefaResponsaveisResumo responsaveis={detalhe.assignees} pilha />
+{/snippet}
+
+{#snippet tipoComIcone()}
+	<TaskTipoIcon tipo={detalhe.tipo_pedido} size={18} />
+	<span class="texto">{tipo}</span>
+{/snippet}
 
 <style>
-	.cartao {
-		display: flex;
-		flex-direction: column;
-		border-radius: 16px;
-		background: var(--ds-color-neutral-0);
-		overflow: hidden;
-	}
-	/* Valor da Situação: ícone de 18 à esquerda, texto como os outros valores. */
-	.situacao {
-		flex: 0 1 auto;
+	.texto {
 		min-width: 0;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--ds-color-neutral-600);
-	}
-	.situacao :global(svg) {
-		flex: none;
-	}
-	.situacao-texto {
-		min-width: 0;
-		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}

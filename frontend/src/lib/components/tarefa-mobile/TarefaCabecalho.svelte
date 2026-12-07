@@ -1,88 +1,85 @@
 <script lang="ts">
 	/**
-	 * Topo do detalhe da tarefa no app mobile (desenho 7A de 05/12/2026): barra
-	 * com o "voltar" à esquerda e o contexto (nome do projeto) centralizado em
-	 * 15 cinza; abaixo, a descrição da tarefa como CORPO DE TEXTO — 17 regular,
-	 * completa, com as quebras de linha de quem escreveu. A tarefa não tem
-	 * título separado: a descrição inteira em 26 bold ocupava a tela toda.
+	 * Topo do detalhe da tarefa no app mobile (proposta "5 + 7 + 6", aprovada
+	 * em 07/12/2026): o voltar à esquerda e o "⋯" à direita (só com alguma ação
+	 * permitida) e, embaixo, o cabeçalho em cartão (`TopoDoDetalheMobile`):
+	 * ícone do tipo, "Tarefa #561" (o título do drawer do desktop) e a situação
+	 * numa pílula colorida, que abre a folha de situação para todos (a folha
+	 * trava Finalizada para quem não criou, como antes); o nome tirado da
+	 * descrição (`mancheteDoTexto`, só exibição) e o resto em 3 linhas com
+	 * "Ler mais"; no pé, o projeto e o código da etapa ("3.19"), que abre a
+	 * etapa (ou o projeto, sem etapa).
 	 *
-	 * A situação e o próximo passo saíram daqui (desenho 1C): a situação é a 1ª
-	 * linha do `TarefaCartaoDetalhes` e o passo é o botão fixo do rodapé.
-	 *
-	 * Sem `descricao` (carregando ou falha) só a barra aparece. Com `onAcoes`,
-	 * o "⋯" fica à direita, espelhando o voltar (a 16 da borda).
+	 * O próximo passo segue no botão fixo do rodapé (desenho 1C). Sem `detalhe`
+	 * (carregando ou falha) só a barra aparece.
 	 *
 	 * Exemplo:
-	 *   <TarefaCabecalho contexto={projetoTitulo} descricao={detalhe?.descricao ?? null}
-	 *     onVoltar={() => (tarefaAberta = null)} />
+	 *   <TarefaCabecalho {detalhe} projetoTitulo="Painel DEGASE" codigoDaEtapa="3.19"
+	 *     onVoltar={voltar} onSituacao={abrirSituacao} onLerMais={abrirLeitor} onPe={abrirEtapa} />
 	 */
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import PilulaSituacao from '$lib/components/mobile/PilulaSituacao.svelte';
+	import TopoDoDetalheMobile from '$lib/components/mobile/TopoDoDetalheMobile.svelte';
+	import TaskTipoIcon from '$lib/components/TaskTipoIcon.svelte';
+	import type { TaskDetail } from '$lib/types/taskDrawer';
+	import { getStatusLabel } from '$lib/utils/taskStatus';
+	import { codigoDaTarefa } from '$lib/utils/topoDoDetalheMobile';
 
 	interface Props {
-		contexto: string;
-		descricao: string | null;
+		detalhe: TaskDetail | null;
+		projetoTitulo: string;
+		/** Código "projeto.posição" da etapa ligada (chip do pé); `null` sem etapa. */
+		codigoDaEtapa: string | null;
 		onVoltar: () => void;
 		/** Abre a folha de ações; ausente = sem "⋯" (nenhuma ação permitida). */
 		onAcoes?: () => void;
+		onSituacao: () => void;
+		onLerMais: () => void;
+		/** Toque no pé (projeto · etapa); ausente = pé parado. */
+		onPe?: () => void;
 	}
 
-	let { contexto, descricao, onVoltar, onAcoes }: Props = $props();
+	let { detalhe, projetoTitulo, codigoDaEtapa, onVoltar, onAcoes, onSituacao, onLerMais, onPe }: Props =
+		$props();
 </script>
 
 <nav class="barra" aria-label="Tarefa">
 	<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={onVoltar} />
-	<p class="contexto">{contexto}</p>
 	{#if onAcoes}
-		<span class="mais">
-			<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={onAcoes} />
-		</span>
+		<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={onAcoes} />
 	{/if}
 </nav>
-{#if descricao !== null}
-	<h1 class="descricao">{descricao}</h1>
+
+{#if detalhe}
+	<div class="topo">
+		<TopoDoDetalheMobile
+			codigo={codigoDaTarefa(detalhe.id)}
+			texto={detalhe.descricao}
+			projeto={projetoTitulo}
+			codigoNoPe={codigoDaEtapa}
+			{onPe}
+			{onLerMais}
+		>
+			{#snippet icone()}<TaskTipoIcon tipo={detalhe.tipo_pedido} size={20} />{/snippet}
+			{#snippet pilula()}
+				<PilulaSituacao
+					tipo="tarefa"
+					situacao={detalhe.status}
+					rotulo={getStatusLabel(detalhe.status)}
+					onEscolher={onSituacao}
+				/>
+			{/snippet}
+		</TopoDoDetalheMobile>
+	</div>
 {/if}
 
 <style>
-	/* Barra de 44 recuada 4 dos dois lados: o voltar e o "⋯" ficam a 16 da borda. */
 	.barra {
-		position: relative;
 		display: flex;
-		align-items: center;
-		min-height: 44px;
-		margin: 0 -4px;
+		justify-content: space-between;
+		min-height: 36px;
 	}
-	/* Centralizado na tela (os 4 desfazem o recuo); o padding livra os botões. */
-	.contexto {
-		position: absolute;
-		left: 4px;
-		right: 4px;
-		top: 50%;
-		transform: translateY(-50%);
-		margin: 0;
-		padding: 0 44px;
-		text-align: center;
-		pointer-events: none;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	/* Acima do contexto (que é absoluto e vem antes na ordem de pintura). */
-	.mais {
-		position: relative;
-		margin-left: auto;
-		display: flex;
-	}
-	.descricao {
-		margin: 12px 0 4px;
-		font-size: 17px;
-		line-height: 22px;
-		font-weight: 400;
-		letter-spacing: 0;
-		color: var(--ds-color-neutral-900);
-		overflow-wrap: anywhere;
-		white-space: pre-line;
+	.topo {
+		margin-top: 12px;
 	}
 </style>

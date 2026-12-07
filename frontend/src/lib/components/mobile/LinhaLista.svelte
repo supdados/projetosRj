@@ -11,6 +11,8 @@
 	 * Com `multipla`, a mesma linha é uma opção de escolha MÚLTIPLA
 	 * (`role="checkbox"`, contêiner `role="group"`), com o mesmo check.
 	 * Recuo lateral: `--linha-x` (16 nos cartões; a `FolhaInferior` já usa 20).
+	 * Com `rotuloInteiro`, o rótulo curto nunca corta e quem encolhe é o
+	 * conteúdo da direita ("Responsáveis" + "Gustavo Pereir… +1").
 	 *
 	 * Exemplo:
 	 *   <div class="cartao">
@@ -35,6 +37,8 @@
 		chevron?: boolean;
 		desativada?: boolean;
 		semFio?: boolean;
+		/** Rótulo sempre inteiro: o `valor`/`fim` encolhe no lugar dele. */
+		rotuloInteiro?: boolean;
 		/**
 		 * Código à esquerda (etapa "114.3", como na tabela do desktop), em
 		 * neutral-400; a lista alinha os nomes com `--numero-largura` (ex.: `6ch`).
@@ -59,6 +63,7 @@
 		chevron,
 		desativada = false,
 		semFio = false,
+		rotuloInteiro = false,
 		numero = null,
 		icone,
 		detalhe,
@@ -73,7 +78,7 @@
 {#snippet miolo()}
 	{#if numero}<span class="numero">{numero}</span>{/if}
 	{#if icone}<span class="icone">{@render icone()}</span>{/if}
-	<span class="textos">
+	<span class="textos" class:inteiro={rotuloInteiro}>
 		<span class="rotulo">{rotulo}</span>
 		{#if detalhe}<span class="detalhe">{@render detalhe()}</span>{/if}
 	</span>
@@ -187,6 +192,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+	}
+	.textos.inteiro {
+		flex: none;
 	}
 	.rotulo {
 		display: -webkit-box;

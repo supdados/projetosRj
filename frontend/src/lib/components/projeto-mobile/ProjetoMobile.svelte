@@ -13,7 +13,10 @@
 	 * cache SWR dela). As mutações chamam os endpoints do desktop e pedem
 	 * `onRecarregar` (a cascata de datas e os derivados são do servidor).
 	 * Permissões: só quem edita (`permissions.can_edit`) e com o projeto fora de
-	 * Finalizado vê as ações de criar e mudar.
+	 * Finalizado vê as ações de criar e mudar (`projetoEditavel`, o inverso do
+	 * `fieldsLocked` do desktop). Para os outros o "+" da barra nem aparece, como
+	 * o desktop esconde "Adicionar nova etapa"; enquanto o detalhe carrega ele
+	 * fica parado (`estadoDoMaisDoProjeto`).
 	 *
 	 * As telas de TAREFA (`ProjetoTarefasAba`, `TarefaMobile`, `NovaTarefaFolha`)
 	 * são de outro módulo desta pasta; aqui só são montadas e ligadas.
@@ -46,7 +49,9 @@
 	import { flash } from '$lib/stores/flash';
 	import { hojeIsoUtc } from '$lib/utils/situacaoMobile';
 	import { codigosDasEtapas, etapasDoFluxo, posicaoDaEtapa } from '$lib/utils/etapasMobile';
+	import { codigoDaEtapaNoProjeto, etapasVizinhas } from '$lib/utils/topoDoDetalheMobile';
 	import { etapasParaNovaTarefa } from '$lib/utils/tarefasPaginaMobile';
+	import { estadoDoMaisDoProjeto, projetoEditavel } from '$lib/utils/permissaoDoProjetoMobile';
 	import {
 		buscaDaVista,
 		lembrarOrigemDoVoltar,
@@ -78,9 +83,8 @@
 
 	const vista = $derived(lerVista(page.url.searchParams));
 	const projeto = $derived(dados?.project ?? null);
-	const podeEditar = $derived(
-		dados !== null && (dados.permissions.can_edit ?? false) && dados.project.status !== 'Finalizado'
-	);
+	const podeEditar = $derived(dados !== null && projetoEditavel(dados));
+	const estadoDoMais = $derived(estadoDoMaisDoProjeto(dados));
 	const etapas = $derived(dados ? etapasDoFluxo(dados.etapas) : []);
 	const etapaAberta = $derived(
 		vista.etapaId === null || !dados ? null : (dados.etapas.find((e) => e.id === vista.etapaId) ?? null)
@@ -89,6 +93,15 @@
 	// Código de cada etapa ("114.3"), contado sobre TODAS, como a tabela do desktop.
 	const codigos = $derived(dados ? codigosDasEtapas(projetoId, dados.etapas) : new Map<number, string>());
 	const etapasParaTarefa = $derived(dados ? etapasParaNovaTarefa(projetoId, dados.etapas) : []);
+	// Setas ‹ › do detalhe da etapa: vizinhas entre as etapas de fluxo (a conta do "10 de 14").
+	const vizinhasDaAberta = $derived.by(() => {
+		if (!etapaAberta || !dados) return null;
+		const vizinhas = etapasVizinhas(etapas, etapaAberta.id);
+		if (!vizinhas) return null;
+		const comCodigo = (alvo: { id: number } | null) =>
+			alvo ? { id: alvo.id, codigo: codigoDaEtapaNoProjeto(projetoId, dados.etapas, alvo.id) } : null;
+		return { anterior: comCodigo(vizinhas.anterior), proxima: comCodigo(vizinhas.proxima) };
+	});
 
 	let favorito = $state<boolean | null>(null);
 	let favoritando = $state(false);
@@ -122,6 +135,20 @@
 	function abrirTarefa(tarefaId: number): void {
 		menuCriar = false;
 		void irPara({ tarefaId });
+	}
+
+	/**
+	 * Setas ‹ › do detalhe da etapa: TROCA a entrada (não empilha), mantendo o
+	 * estado dela — o voltar sai das etapas de uma vez, para onde a pessoa veio.
+	 */
+	function trocarDeEtapa(etapaId: number): void {
+		const url = `${page.url.pathname}${buscaDaVista(page.url.searchParams, { etapaId, tarefaId: null })}`;
+		void goto(url, { replaceState: true, state: page.state });
+	}
+
+	/** Pé do detalhe da tarefa sem etapa: o Resumo do projeto. */
+	function abrirResumoDoProjeto(): void {
+		void irPara({ aba: 'resumo', etapaId: null, tarefaId: null });
 	}
 
 	// Origem do "voltar" do cabeçalho: a 1ª navegação que montou esta tela diz de
@@ -187,6 +214,10 @@
 	}
 
 	// --- Criar (menu do "+", Nova etapa, Nova tarefa) -------------------------
+
+	function alternarMenuCriar(): void {
+		menuCriar = !menuCriar;
+	}
 
 	function abrirNovaEtapa(): void {
 		menuCriar = false;
@@ -256,8 +287,11 @@
 		tarefaId={vista.tarefaId}
 		{projetoId}
 		projetoTitulo={dados.project.titulo}
+		etapasDoProjeto={dados.etapas}
 		onVoltar={voltarDoDetalhe}
 		onMudou={aoMudarTarefa}
+		onAbrirEtapa={abrirEtapa}
+		onAbrirProjeto={abrirResumoDoProjeto}
 	/>
 {:else if etapaAberta}
 	<div class="tela">
@@ -267,6 +301,8 @@
 				projetoTitulo={dados.project.titulo}
 				etapa={etapaAberta}
 				posicao={posicaoDaEtapa(dados.etapas, etapaAberta.id)}
+				codigo={codigoDaEtapaNoProjeto(projetoId, dados.etapas, etapaAberta.id)}
+				vizinhas={vizinhasDaAberta}
 				{hojeIso}
 				{podeEditar}
 				{versaoTarefas}
@@ -274,6 +310,7 @@
 				onAbrirTarefa={abrirTarefa}
 				onNovaTarefa={abrirNovaTarefa}
 				{onRecarregar}
+				onTrocarDeEtapa={trocarDeEtapa}
 			/>
 		{/key}
 	</div>
@@ -334,14 +371,14 @@
 {/if}
 
 <!-- Some nos detalhes da etapa e da tarefa: o rodapé é do botão do próximo
-     passo (desenho 1C). -->
+     passo (desenho 1C). Sem permissão de criar, sem "+" (como no desktop). -->
 <BarraAbasMobile
 	ativa="projetos"
 	rotuloMais="Criar no projeto"
 	oculta={dados !== null && (vista.tarefaId !== null || etapaAberta !== null)}
 	maisAberto={menuCriar}
-	maisOcupado={!podeEditar}
-	onMais={() => (menuCriar = !menuCriar)}
+	maisOcupado={estadoDoMais === 'carregando'}
+	onMais={estadoDoMais === 'escondido' ? undefined : alternarMenuCriar}
 />
 
 <MenuCriarProjeto

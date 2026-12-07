@@ -147,6 +147,7 @@
 			rotulo="Responsáveis"
 			valor={responsaveis.length ? null : 'Adicionar'}
 			tomValor="apagado"
+			rotuloInteiro
 			onEscolher={() => (folha = 'responsaveis')}
 		>
 			{#snippet fim()}<TarefaResponsaveisResumo {responsaveis} comNome />{/snippet}

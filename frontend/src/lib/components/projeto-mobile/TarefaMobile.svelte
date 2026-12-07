@@ -1,13 +1,19 @@
 <script lang="ts">
 	/**
-	 * Detalhe da TAREFA no app mobile (tela cheia dentro do projeto): barra com
-	 * voltar + contexto (projeto) e a descrição como corpo de texto (desenho
-	 * 7A), cartão de detalhes com a Situação na 1ª linha (desenho 1C), cartão
-	 * de anexos e a seção de comentários, que termina na linha "Adicionar
-	 * comentário +" (abre a folha de página de escrever). No rodapé, sozinho
-	 * como na etapa, o botão do próximo passo (Iniciar / Pedir validação /
-	 * Finalizar; some sem passo). O container esconde a barra de abas
-	 * enquanto esta tela está aberta.
+	 * Detalhe da TAREFA no app mobile (tela cheia dentro do projeto), no topo
+	 * "5 + 7 + 6" aprovado em 07/12/2026: voltar e "⋯"; o cabeçalho em cartão
+	 * (`TarefaCabecalho`: "Tarefa #N", situação em pílula, o nome tirado da
+	 * descrição e o resto em 3 linhas com "Ler mais", que abre o leitor em tela
+	 * cheia; no pé, o projeto e o código da etapa); os campos em grade
+	 * (`TarefaCartaoDetalhes`); o cartão de anexos e a seção de comentários,
+	 * que termina na linha "Adicionar comentário +" (abre a folha de página de
+	 * escrever). No rodapé, sozinho como na etapa, o botão do próximo passo
+	 * (Iniciar / Pedir validação / Finalizar; some sem passo). O container
+	 * esconde a barra de abas enquanto esta tela está aberta.
+	 *
+	 * O pé do cabeçalho abre a etapa da tarefa (`onAbrirEtapa`) ou, sem etapa,
+	 * o projeto (`onAbrirProjeto`). O "Editar" do leitor (só com a ação
+	 * "Editar descrição") fecha o leitor e abre a mesma folha "Descrição".
 	 *
 	 * Dados e gravações pelos endpoints do drawer do desktop (store
 	 * `createTaskDrawerStore`): `GET /api/tarefas/<id>/detalhe`, `/status`,
@@ -20,13 +26,17 @@
 	 * tela volta para a de origem (`onVoltar`). Tocar num comentário ou anexo
 	 * com ação permitida abre a folha dele (`TarefaItensAcoes`).
 	 *
+	 * "Adicionar anexo" só para quem edita a tarefa (`podeAdicionarAnexo`, a
+	 * trava do `AttachmentsPanel` do drawer do desktop).
+	 *
 	 * Tela própria: margem lateral e respiro do topo (safe area) vêm daqui.
 	 * `onMudou` avisa quem mostra a lista (situação, prioridade, tipo,
 	 * responsáveis ou etapa mudaram).
 	 *
 	 * Exemplo:
 	 *   <TarefaMobile tarefaId={538} projetoId={114} projetoTitulo="Sistema Conselho de Usuários"
-	 *     onVoltar={() => (tarefaAberta = null)} onMudou={() => versaoTarefas++} />
+	 *     etapasDoProjeto={dados.etapas} onVoltar={() => (tarefaAberta = null)}
+	 *     onMudou={() => versaoTarefas++} onAbrirEtapa={abrirEtapa} onAbrirProjeto={abrirResumo} />
 	 */
 	import { tick, untrack } from 'svelte';
 	import TarefaCabecalho from '$lib/components/tarefa-mobile/TarefaCabecalho.svelte';
@@ -38,11 +48,17 @@
 	import TarefaPassoDoRodape from '$lib/components/tarefa-mobile/TarefaPassoDoRodape.svelte';
 	import TarefaAcoesMobile from '$lib/components/tarefa-mobile/TarefaAcoesMobile.svelte';
 	import TarefaItensAcoes from '$lib/components/tarefa-mobile/TarefaItensAcoes.svelte';
+	import LeitorDoTexto from '$lib/components/mobile/LeitorDoTexto.svelte';
 	import { gravarSituacao } from '$lib/components/tarefa-mobile/tarefaAcoes';
 	import { createTaskDrawerStore } from '$lib/stores/taskDrawer';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { acoesDaTarefa } from '$lib/utils/acoesDoDetalheMobile';
-	import { acoesDoAnexo } from '$lib/utils/acoesComentarioAnexoMobile';
+	import { acoesDoAnexo, podeAdicionarAnexo } from '$lib/utils/acoesComentarioAnexoMobile';
+	import {
+		codigoDaEtapaNoProjeto,
+		codigoDaTarefa,
+		type EtapaNaTabela
+	} from '$lib/utils/topoDoDetalheMobile';
 	import {
 		ACEITA_NO_ANEXO,
 		alturaDoPassoNoRodape,
@@ -56,11 +72,26 @@
 		tarefaId: number;
 		projetoId: number;
 		projetoTitulo: string;
+		/** Todas as etapas do projeto (o código "3.19" da etapa da tarefa). */
+		etapasDoProjeto: readonly EtapaNaTabela[];
 		onVoltar: () => void;
 		onMudou?: () => void;
+		/** Pé do cabeçalho com etapa: abre a etapa. */
+		onAbrirEtapa?: (etapaId: number) => void;
+		/** Pé do cabeçalho sem etapa: abre o projeto. */
+		onAbrirProjeto?: () => void;
 	}
 
-	let { tarefaId, projetoId, projetoTitulo, onVoltar, onMudou }: Props = $props();
+	let {
+		tarefaId,
+		projetoId,
+		projetoTitulo,
+		etapasDoProjeto,
+		onVoltar,
+		onMudou,
+		onAbrirEtapa,
+		onAbrirProjeto
+	}: Props = $props();
 
 	const store = createTaskDrawerStore();
 	const tituloComentariosId = $props.id();
@@ -76,13 +107,22 @@
 	let seletorDeArquivo = $state<HTMLInputElement | null>(null);
 	let acoesAbertas = $state(false);
 	let acoesDosItens = $state<ReturnType<typeof TarefaItensAcoes>>();
+	let menuDaTarefa = $state<ReturnType<typeof TarefaAcoesMobile>>();
+	let lendo = $state(false);
+	/** "Editar" do leitor: a folha "Descrição" abre quando o leitor terminar de sair. */
+	let editarAoSairDoLeitor = false;
 
 	const detalhe = $derived($store.detail);
 	const acoes = $derived(detalhe ? acoesDaTarefa(detalhe.permissions) : []);
 	const anexoTemAcoes = $derived(detalhe ? acoesDoAnexo(detalhe.permissions).length > 0 : false);
+	const podeAnexar = $derived(detalhe ? podeAdicionarAnexo(detalhe.permissions) : false);
 	const passo = $derived(
 		detalhe ? proximoPassoDaTarefa(detalhe.status, detalhe.permissions.can_finalize) : null
 	);
+	const codigoDaEtapa = $derived(
+		detalhe?.etapa ? codigoDaEtapaNoProjeto(projetoId, etapasDoProjeto, detalhe.etapa.id) : null
+	);
+	const podeEditarTexto = $derived(acoes.includes('editar'));
 	/** Altura do botão do passo no rodapé, para o respiro do fim e a base do aviso. */
 	const fixosDoRodape = $derived(alturaDoPassoNoRodape(passo !== null));
 
@@ -110,9 +150,28 @@
 		folha = null;
 		folhaComentario = false;
 		acoesAbertas = false;
+		lendo = false;
 		erroDoPasso = erroDoAnexo = erroDoComentario = null;
 		window.scrollTo(0, 0);
 		void store.open(id, { mode: 'list' });
+	}
+
+	/** Pé do cabeçalho: a etapa da tarefa ou, sem etapa, o projeto. */
+	function abrirContexto(): void {
+		const etapaId = detalhe?.etapa?.id ?? null;
+		if (etapaId !== null) onAbrirEtapa?.(etapaId);
+		else onAbrirProjeto?.();
+	}
+
+	function editarPeloLeitor(): void {
+		editarAoSairDoLeitor = true;
+		lendo = false;
+	}
+
+	function aoSairDoLeitor(): void {
+		if (!editarAoSairDoLeitor) return;
+		editarAoSairDoLeitor = false;
+		menuDaTarefa?.abrirEdicao();
 	}
 
 	/** A folha de situação é outro caminho para o mesmo passo: a recusa anterior sai. */
@@ -176,10 +235,14 @@
 
 <div class="tela" style:--fixos-do-rodape={`${fixosDoRodape}px`}>
 	<TarefaCabecalho
-		contexto={projetoTitulo}
-		descricao={detalhe?.descricao ?? null}
+		detalhe={detalhe ?? null}
+		{projetoTitulo}
+		{codigoDaEtapa}
 		{onVoltar}
 		onAcoes={acoes.length > 0 ? () => (acoesAbertas = true) : undefined}
+		onSituacao={abrirSituacao}
+		onLerMais={() => (lendo = true)}
+		onPe={(detalhe?.etapa ? onAbrirEtapa : onAbrirProjeto) ? abrirContexto : undefined}
 	/>
 
 	{#if $store.status === 'error'}
@@ -191,16 +254,12 @@
 		<p class="carregando" role="status">Carregando tarefa…</p>
 	{:else}
 		<div class="cartoes">
-			<TarefaCartaoDetalhes
-				{detalhe}
-				onEditar={(campo) => (folha = campo)}
-				onAbrirSituacao={abrirSituacao}
-			/>
+			<TarefaCartaoDetalhes {detalhe} onEditar={(campo) => (folha = campo)} />
 			<TarefaCartaoAnexos
 				anexos={detalhe.anexos}
 				enviando={anexando}
 				erro={erroDoAnexo}
-				onAdicionar={escolherArquivo}
+				onAdicionar={podeAnexar ? escolherArquivo : undefined}
 				onEscolher={anexoTemAcoes ? (anexo) => acoesDosItens?.escolherAnexo(anexo) : undefined}
 			/>
 		</div>
@@ -233,6 +292,7 @@
 		<TarefaItensAcoes bind:this={acoesDosItens} {store} {detalhe} />
 
 		<TarefaAcoesMobile
+			bind:this={menuDaTarefa}
 			bind:aberta={acoesAbertas}
 			{store}
 			{detalhe}
@@ -240,6 +300,16 @@
 			{acoes}
 			onMudou={() => onMudou?.()}
 			onExcluida={onVoltar}
+		/>
+
+		<LeitorDoTexto
+			open={lendo}
+			titulo={codigoDaTarefa(detalhe.id)}
+			contexto={projetoTitulo}
+			texto={detalhe.descricao}
+			onFechar={() => (lendo = false)}
+			onEditar={podeEditarTexto ? editarPeloLeitor : undefined}
+			aoSumir={aoSairDoLeitor}
 		/>
 	{/if}
 </div>
@@ -294,7 +364,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
-		margin-top: 16px;
+		margin-top: 12px;
 	}
 	.comentarios {
 		margin-top: 28px;
