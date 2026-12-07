@@ -17,8 +17,9 @@
 <script lang="ts">
 	/**
 	 * Projetos no celular (até 767px), porte do desenho aprovado: título grande,
-	 * busca, fileira de filtros (ajustes com selo + Área, Situação, Prioridade),
-	 * "N projetos" e um cartão por projeto, com rolagem infinita.
+	 * busca, fileira de filtros (ajustes com selo + Área, Situação, Prioridade e,
+	 * com filtros do desktop vindos pela URL, "+N filtros"), "N projetos" e um
+	 * cartão por projeto, com rolagem infinita.
 	 *
 	 * Tudo vem de `GET /api/projetos` (40 por página, na ordem da API — por id;
 	 * a API não ordena). Filtros = os da API: busca (`?q`), área (`?orgao`, o
@@ -58,6 +59,7 @@
 		lerFiltrosDaUrl,
 		prioridadesDaFolha,
 		rotuloDaPilulaArea,
+		siglaDaAreaEscolhida,
 		textoDeProjetos,
 		trocarPrimeiraPagina,
 		type ConsultaDosProjetos,
@@ -65,10 +67,13 @@
 		type FiltrosDeFora,
 		type SituacaoDoFiltro
 	} from '$lib/utils/projetosMobile';
+	import { contarFiltrosDeFora, semFiltrosDeFora } from '$lib/utils/projetosFiltrosDeFora';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
 	import InicioFolhaArea from '$lib/components/inicio/InicioFolhaArea.svelte';
 	import ProjetosFiltrosLinha from './ProjetosFiltrosLinha.svelte';
 	import ProjetosFolhaFiltros from './ProjetosFolhaFiltros.svelte';
+	import ProjetosFolhaMaisFiltros from './ProjetosFolhaMaisFiltros.svelte';
+	import ProjetosEsqueletoMobile from './ProjetosEsqueletoMobile.svelte';
 	import ProjetoCartaoMobile from './ProjetoCartaoMobile.svelte';
 
 	interface Props {
@@ -83,7 +88,7 @@
 	let { onNovoProjeto, abrindoNovoProjeto = false, recarga, onOpcoes }: Props = $props();
 
 	type Estado = 'carregando' | 'pronto' | 'erro';
-	type Folha = 'filtros' | 'area' | null;
+	type Folha = 'filtros' | 'area' | 'mais' | null;
 
 	const ATRASO_DA_BUSCA_MS = 300;
 	/** O máximo da API: poucas chamadas cobrem os atrasados de muitas páginas. */
@@ -137,6 +142,7 @@
 			: null
 	);
 	const selo = $derived(contarFiltrosAtivos(folha));
+	const totalDeFora = $derived(contarFiltrosDeFora(deFora, area));
 	const total = $derived(estado === 'pronto' ? (paginacao?.total ?? null) : null);
 	const temMais = $derived(paginacao !== null && paginacao.page < paginacao.total_pages);
 	const prioridades = $derived(prioridadesDaFolha(opcoes?.priorities));
@@ -383,6 +389,12 @@
 		trocarArea(escolha.area);
 	}
 
+	/** "Limpar" da folha "Mais filtros": só os do desktop (Área, Situação e Prioridade ficam). */
+	function limparFiltrosDeFora(): void {
+		folhaAberta = null;
+		deFora = semFiltrosDeFora(deFora, area);
+	}
+
 	function limparTudo(): void {
 		busca = '';
 		buscaAplicada = '';
@@ -430,10 +442,12 @@
 		</form>
 		<ProjetosFiltrosLinha
 			{selo}
+			deFora={totalDeFora}
 			area={pilulaArea}
 			{situacao}
 			{prioridade}
 			onAjustes={() => (folhaAberta = 'filtros')}
+			onDeFora={() => (folhaAberta = 'mais')}
 			onArea={() => (folhaAberta = 'area')}
 			onSituacao={() => (folhaAberta = 'filtros')}
 			onPrioridade={() => (folhaAberta = 'filtros')}
@@ -444,16 +458,7 @@
 		<p class="contagem" role="status">{total === null ? '' : textoDeProjetos(total)}</p>
 
 		{#if estado === 'carregando'}
-			<ul class="lista" aria-hidden="true">
-				{#each [0, 1, 2, 3] as indice (indice)}
-					<li class="esqueleto">
-						<span class="linha-cinza larga"></span>
-						<span class="linha-cinza curta"></span>
-						<span class="trilho-cinza"></span>
-						<span class="linha-cinza legenda"></span>
-					</li>
-				{/each}
-			</ul>
+			<ProjetosEsqueletoMobile />
 		{:else if estado === 'erro'}
 			<div class="aviso" role="alert">
 				<span>Não foi possível carregar os projetos.</span>
@@ -509,6 +514,16 @@
 	areas={opcoesDeArea}
 	{comBuscaNaArea}
 	onAplicar={aplicarFolha}
+	onFechar={fecharFolha}
+/>
+
+<ProjetosFolhaMaisFiltros
+	open={folhaAberta === 'mais'}
+	{deFora}
+	{area}
+	siglaDaArea={siglaDaAreaEscolhida(area, siglaGuardada, opcoesDeArea)}
+	abep={opcoes?.abep_indicadores_options ?? []}
+	onLimpar={limparFiltrosDeFora}
 	onFechar={fecharFolha}
 />
 
@@ -610,38 +625,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-	}
-	.esqueleto {
-		display: flex;
-		flex-direction: column;
-		padding: 16px;
-		border-radius: 16px;
-		background: var(--ds-color-neutral-0);
-	}
-	.linha-cinza,
-	.trilho-cinza {
-		display: block;
-		border-radius: 4px;
-		background: var(--ds-color-neutral-100);
-	}
-	.linha-cinza.larga {
-		width: 72%;
-		height: 17px;
-	}
-	.linha-cinza.curta {
-		width: 38%;
-		height: 14px;
-		margin-top: 9px;
-	}
-	.trilho-cinza {
-		height: 6px;
-		margin-top: 18px;
-		border-radius: 3px;
-	}
-	.linha-cinza.legenda {
-		width: 30%;
-		height: 12px;
-		margin-top: 10px;
 	}
 	.aviso {
 		display: flex;

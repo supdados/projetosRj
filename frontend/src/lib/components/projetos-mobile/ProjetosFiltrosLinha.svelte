@@ -5,13 +5,22 @@
 	 * que conta os filtros ativos e as pílulas Área, Situação e Prioridade. Uma
 	 * pílula ativa mostra o valor escolhido ("GERII", "No prazo", "Alta").
 	 *
+	 * Com filtros do desktop sem controle no celular (vindos pela URL), a pílula
+	 * ativa "+N filtros" entra logo após o botão de ajustes: no fim da fileira
+	 * ela ficaria fora da tela (a fileira já transborda num iPhone de 390), e o
+	 * ponto é justamente não deixar esses filtros escondidos.
+	 *
 	 * Exemplo:
-	 *   <ProjetosFiltrosLinha selo={2} area={{ rotulo: 'GERII', ativa: true }}
-	 *     situacao="no_prazo" prioridade="" onAjustes={…} onArea={…}
+	 *   <ProjetosFiltrosLinha selo={2} deFora={1} area={{ rotulo: 'GERII', ativa: true }}
+	 *     situacao="no_prazo" prioridade="" onAjustes={…} onDeFora={…} onArea={…}
 	 *     onSituacao={…} onPrioridade={…} />
 	 */
 	import BotaoAjustesFiltro from '$lib/components/mobile/BotaoAjustesFiltro.svelte';
 	import PilulaFiltro from '$lib/components/mobile/PilulaFiltro.svelte';
+	import {
+		rotuloAcessivelDaPilulaDeFora,
+		rotuloDaPilulaDeFora
+	} from '$lib/utils/projetosFiltrosDeFora';
 	import {
 		rotuloDaPilulaPrioridade,
 		rotuloDaPilulaSituacao,
@@ -20,11 +29,14 @@
 
 	interface Props {
 		selo: number;
+		/** Quantos filtros do desktop estão valendo (0 = sem a pílula "+N filtros"). */
+		deFora: number;
 		/** `null` = usuário sem áreas para escolher (a pílula some). */
 		area: { rotulo: string; ativa: boolean } | null;
 		situacao: SituacaoDoFiltro;
 		prioridade: string;
 		onAjustes: () => void;
+		onDeFora: () => void;
 		onArea: () => void;
 		onSituacao: () => void;
 		onPrioridade: () => void;
@@ -32,10 +44,12 @@
 
 	let {
 		selo,
+		deFora,
 		area,
 		situacao,
 		prioridade,
 		onAjustes,
+		onDeFora,
 		onArea,
 		onSituacao,
 		onPrioridade
@@ -47,6 +61,14 @@
 
 <div class="fileira" role="group" aria-label="Filtros de projetos">
 	<BotaoAjustesFiltro {selo} onAbrir={onAjustes} />
+	{#if deFora > 0}
+		<PilulaFiltro
+			rotulo={rotuloDaPilulaDeFora(deFora)}
+			ativa
+			onAbrir={onDeFora}
+			rotuloAcessivel={rotuloAcessivelDaPilulaDeFora(deFora)}
+		/>
+	{/if}
 	{#if area}
 		<PilulaFiltro
 			rotulo={area.rotulo}

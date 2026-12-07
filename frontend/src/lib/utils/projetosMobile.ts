@@ -6,7 +6,8 @@
  * `?atraso=atrasado|no_prazo` (só vigentes), `?prioridade=` (uma só), `?orgao=`
  * (área, com a subárvore) e `?q=` (busca). Os demais parâmetros do desktop
  * (`status`, `delivery_type`, `objetivo`, `colecao`…) não têm controle no
- * celular, mas um deep-link com eles continua valendo ("de fora").
+ * celular, mas um deep-link com eles continua valendo ("de fora") e aparece
+ * na pílula "+N filtros" (`utils/projetosFiltrosDeFora.ts`).
  *
  * Exemplo:
  *   const url = lerFiltrosDaUrl(new URLSearchParams('atraso=atrasado'));
@@ -31,7 +32,10 @@ export interface FiltrosDaFolha {
 	area: number | null;
 }
 
-/** Filtros do desktop sem controle no celular, mantidos quando chegam pela URL. */
+/**
+ * Filtros do desktop sem controle no celular, mantidos quando chegam pela URL.
+ * Contagem, rótulos e "Limpar": `utils/projetosFiltrosDeFora.ts`.
+ */
 export interface FiltrosDeFora {
 	status?: string;
 	apenas_orgao?: boolean;
@@ -223,11 +227,15 @@ export type ProjetoDoCartao = Pick<
 >;
 
 /**
- * Linha cinza do cartão: o órgão (campo `orgao`, como no desenho) e, se vazio,
- * a sigla da área responsável.
+ * Linha cinza do cartão: a sigla da área responsável, como a coluna "Área
+ * responsável" da tabela de Projetos do desktop (`orgao_sigla ?? orgao`); sem
+ * a sigla, o órgão legado (texto livre). Vazio = o cartão não desenha a linha.
+ *
+ * Exemplo:
+ *   siglaDaAreaDoCartao({ orgao: 'Prefeitura de Resende', orgao_sigla: 'GERII' }) // → 'GERII'
  */
-export function orgaoDoCartao(projeto: Pick<Project, 'orgao' | 'orgao_sigla'>): string {
-	return projeto.orgao?.trim() || projeto.orgao_sigla?.trim() || '';
+export function siglaDaAreaDoCartao(projeto: Pick<Project, 'orgao' | 'orgao_sigla'>): string {
+	return projeto.orgao_sigla?.trim() || projeto.orgao?.trim() || '';
 }
 
 /** Acrescenta a página nova sem repetir projeto (a lista pode mudar entre páginas). */
@@ -252,14 +260,26 @@ export function trocarPrimeiraPagina(
 	return mesmaOrdem ? [...primeira, ...atuais.slice(primeira.length)] : null;
 }
 
+/**
+ * Sigla da área em vigor (guardada no escopo ou achada na árvore); `null` sem
+ * área ou com uma área fora da árvore do usuário.
+ */
+export function siglaDaAreaEscolhida(
+	area: number | null,
+	siglaGuardada: string | null,
+	opcoes: readonly OrgaoSelectOption[]
+): string | null {
+	if (area === null) return null;
+	if (siglaGuardada) return siglaGuardada;
+	const opcao = opcoes.find((item) => item.value === area);
+	return opcao?.sigla ?? opcao?.nome ?? null;
+}
+
 /** Texto da pílula de área: a sigla (guardada ou achada na árvore) ou "Área". */
 export function rotuloDaPilulaArea(
 	area: number | null,
 	siglaGuardada: string | null,
 	opcoes: readonly OrgaoSelectOption[]
 ): string {
-	if (area === null) return 'Área';
-	if (siglaGuardada) return siglaGuardada;
-	const opcao = opcoes.find((item) => item.value === area);
-	return opcao?.sigla ?? opcao?.nome ?? 'Área';
+	return siglaDaAreaEscolhida(area, siglaGuardada, opcoes) ?? 'Área';
 }

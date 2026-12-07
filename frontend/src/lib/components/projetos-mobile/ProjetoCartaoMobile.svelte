@@ -2,8 +2,9 @@
 	/**
 	 * Cartão de projeto da lista mobile: ID do projeto em cinza antes do título
 	 * (como na lista do desktop, "2186 Projetos RJ"), título 17 semibold (até 2
-	 * linhas), órgão 15 cinza e a barra de etapas com "N de M etapas" e, à direita, o
-	 * atraso. O cartão inteiro leva ao detalhe (`/projetos/<id>`).
+	 * linhas), a sigla da área responsável em 15 cinza (como a coluna "Área
+	 * responsável" do desktop) e a barra de etapas com "N de M etapas" e, à
+	 * direita, o atraso. O cartão inteiro leva ao detalhe (`/projetos/<id>`).
 	 *
 	 * A API da lista não traz o número de etapas vencidas: a direita mostra
 	 * "Com atraso" / "No prazo" quando se sabe (`utils/atrasoDosCartoes.ts`) e
@@ -16,7 +17,7 @@
 	 */
 	import { base } from '$app/paths';
 	import BarraProgressoEtapas from '$lib/components/mobile/BarraProgressoEtapas.svelte';
-	import { orgaoDoCartao, type ProjetoDoCartao } from '$lib/utils/projetosMobile';
+	import { siglaDaAreaDoCartao, type ProjetoDoCartao } from '$lib/utils/projetosMobile';
 
 	interface Props {
 		/** Projeto da lista ou linha de coleção (`colecoesMobile.projetoDoCartao`). */
@@ -27,12 +28,12 @@
 
 	let { projeto, atrasado }: Props = $props();
 
-	const orgao = $derived(orgaoDoCartao(projeto));
+	const siglaDaArea = $derived(siglaDaAreaDoCartao(projeto));
 </script>
 
 <a class="cartao" href={`${base}/projetos/${projeto.id}`} data-cartao-projeto>
 	<h2 class="titulo"><span class="id">{projeto.id}</span>{projeto.titulo}</h2>
-	{#if orgao}<p class="orgao">{orgao}</p>{/if}
+	{#if siglaDaArea}<p class="area">{siglaDaArea}</p>{/if}
 	<div class="progresso">
 		<BarraProgressoEtapas
 			concluidas={projeto.etapas_concluidas}
@@ -75,7 +76,7 @@
 		overflow: hidden;
 		overflow-wrap: anywhere;
 	}
-	.orgao {
+	.area {
 		margin: 3px 0 0;
 		font-size: 15px;
 		line-height: 20px;

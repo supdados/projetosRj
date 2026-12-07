@@ -8,11 +8,12 @@ import {
 	folhaTemFiltro,
 	juntarProjetos,
 	lerFiltrosDaUrl,
-	orgaoDoCartao,
 	prioridadesDaFolha,
 	rotuloDaPilulaArea,
 	rotuloDaPilulaPrioridade,
 	rotuloDaPilulaSituacao,
+	siglaDaAreaDoCartao,
+	siglaDaAreaEscolhida,
 	situacaoValida,
 	textoDeProjetos,
 	textoDoBotaoMostrar,
@@ -194,13 +195,18 @@ describe('textos', () => {
 	});
 });
 
-describe('orgaoDoCartao', () => {
-	it('prefere o órgão; sem ele, a sigla da área', () => {
-		expect(orgaoDoCartao({ orgao: 'Prefeitura de Resende', orgao_sigla: 'GERII' })).toBe(
-			'Prefeitura de Resende'
+describe('siglaDaAreaDoCartao', () => {
+	it('mostra a sigla da área, como a coluna "Área responsável" do desktop', () => {
+		expect(siglaDaAreaDoCartao({ orgao: 'Prefeitura de Resende', orgao_sigla: 'GERII' })).toBe(
+			'GERII'
 		);
-		expect(orgaoDoCartao({ orgao: '  ', orgao_sigla: 'SUPDADOS' })).toBe('SUPDADOS');
-		expect(orgaoDoCartao({ orgao: null, orgao_sigla: null })).toBe('');
+	});
+
+	it('sem sigla, cai no órgão legado; sem os dois, fica vazia', () => {
+		expect(siglaDaAreaDoCartao({ orgao: 'Poder Executivo', orgao_sigla: '  ' })).toBe(
+			'Poder Executivo'
+		);
+		expect(siglaDaAreaDoCartao({ orgao: null, orgao_sigla: null })).toBe('');
 	});
 });
 
@@ -239,5 +245,16 @@ describe('rotuloDaPilulaArea', () => {
 		expect(rotuloDaPilulaArea(61, null, opcoes)).toBe('GERII');
 		expect(rotuloDaPilulaArea(61, 'GER', opcoes)).toBe('GER');
 		expect(rotuloDaPilulaArea(99, null, opcoes)).toBe('Área');
+	});
+});
+
+describe('siglaDaAreaEscolhida', () => {
+	const opcoes = [{ value: 61, label: 'GERII', sigla: 'GERII', nome: 'Gerência', pai_id: null }];
+
+	it('sigla guardada, achada na árvore, ou null', () => {
+		expect(siglaDaAreaEscolhida(null, 'GER', opcoes)).toBeNull();
+		expect(siglaDaAreaEscolhida(61, 'GER', opcoes)).toBe('GER');
+		expect(siglaDaAreaEscolhida(61, null, opcoes)).toBe('GERII');
+		expect(siglaDaAreaEscolhida(99, null, opcoes)).toBeNull();
 	});
 });
