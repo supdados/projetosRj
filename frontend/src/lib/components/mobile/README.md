@@ -412,3 +412,91 @@ escopo" / "− Recolher" (mesma memória do desktop, `pendingExpandedProjects`).
   backend com reserva (`opcoesDosPendentes`), `projetosDaPagina` (linhas prontas: código, situação,
   `prazoDaEtapaPendente` — "Venceu há N dias" em vermelho ou a marca do desktop, "Termina em 5
   dias", "Começa amanhã") e a memória de "fora do escopo" aberta (`lerProjetosExpandidos`).
+
+## Projetos: filtros do desktop na lista do celular
+
+Filtros que chegam pela URL sem controle no celular (`FiltrosDeFora`: Apenas a área, Status,
+Tipo de entrega, Coleção, Objetivo EEGD, Projeto especial, Indicador ABEP) aparecem na pílula
+ativa "+N filtros", logo após o botão de ajustes da fileira (no fim ela sairia da tela). Ela
+abre a folha "Mais filtros" (`projetos-mobile/ProjetosFolhaMaisFiltros`): uma `LinhaLista` por
+filtro, rótulo do desktop e valor na 2ª linha, e "Limpar" que tira só esses (Área, Situação e
+Prioridade ficam). Regras em `$lib/utils/projetosFiltrosDeFora` (`contarFiltrosDeFora`,
+`semFiltrosDeFora`, `linhasDosFiltrosDeFora`): `status=Vigente` é o padrão da API e não conta;
+`apenas_orgao` só conta com área escolhida. O cartão de projeto mostra a sigla da área
+responsável (`siglaDaAreaDoCartao`, como a coluna do desktop).
+
+## Histórico do projeto (`$lib/components/historico-mobile/`)
+
+`HistoricoMobile` é a `/projetos/<id>/historico` no celular (rota no shell). No desktop a rota
+continua redirecionando para o drawer (`?historico=1`); no celular ela É a tela, com o conteúdo
+e os textos do `ProjectHistoryDrawer`: voltar (histórico do navegador quando veio do detalhe do
+mesmo projeto; senão troca a URL por `/projetos/<id>`), nome do projeto 15 + "Histórico do
+projeto" 28, busca "Buscar no histórico…", pílulas "Tipo de evento" e "Período" (folha
+`HistoricoFolhaEscolha` com as opções dos selects: Todos/Projeto/Etapas/Sistema e Todo
+período/7/30/90 dias) e "N eventos". Lista por dia (`HistoricoListaMobile`: "Hoje", "Ontem",
+dd/mm/aaaa em 20 bold + um cartão por dia); cada evento (`HistoricoEventoMobile`) tem o rótulo
+do tipo 13 e a hora, a descrição 17, "por …" e o bloco `--bloco-mobile` com "Antes"/"Depois"
+numa coluna à esquerda. Sem o ponto colorido da linha do tempo e sem barra de abas. A API
+manda tudo de uma vez; a lista cresce de 40 em 40 ao rolar. Regras (rótulos copiados do
+drawer, filtros, dias, `voltaPeloHistorico`, `erroDoHistorico`) em `$lib/utils/historicoMobile`.
+
+## "⋯" dos detalhes da etapa e da tarefa
+
+Mesmo padrão do "⋯" da coleção: `BotaoIconeMobile icone="mais" rotulo="Mais ações"` no topo, só
+quando a pessoa tem alguma ação, abrindo `projeto-mobile/AcoesDoDetalheFolha` (o nome no título,
+uma linha de texto por ação, Excluir por último em vermelho). A ação escolhida só abre quando a
+folha terminou de sair (`aoSumir`): nunca uma folha sobre outra. Quem vê o quê, rótulos e textos
+de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, `acoesDaTarefa`,
+`confirmacaoDeExcluirEtapa`, `CONFIRMACAO_DE_EXCLUIR_TAREFA`, `saidaDaEtapaExcluida`).
+
+- **Etapa** (`projeto-mobile/EtapaAcoesMobile`): quem edita o projeto (fora de Finalizado), fora
+  de reunião Google. "Editar etapa" (some na concluída) reabre a `NovaEtapaFolha` em modo
+  `edicao` (nome, Início/Fim, Responsável, Posição; o comentário fica na linha do detalhe) com
+  "Salvar"; grava só o que mudou pelos endpoints da tabela do desktop
+  (`$lib/utils/edicaoEtapaMobile`: `update-field`, `responsaveis`, `etapas/reordenar`) e, se o
+  início andou, oferece a cascata do desktop ("Atualizar datas subsequentes?"). "Excluir etapa"
+  confirma com o texto do desktop (código "114.3", tarefas que ficam sem etapa) e cai na aba
+  Etapas (volta pelo histórico quando veio dela; senão troca a entrada).
+- **Tarefa** (`tarefa-mobile/TarefaAcoesMobile`, "⋯" pelo `onAcoes` do `TarefaCabecalho`):
+  "Editar descrição" com `can_edit` abre `TarefaDescricaoFolha` ("Descrição" | "Salvar",
+  `/campos`); "Excluir tarefa" com `can_delete` confirma com o texto do drawer e volta para a
+  tela de origem (`onVoltar`).
+- **Comentário e anexo** (`tarefa-mobile/TarefaItensAcoes`, regras em
+  `$lib/utils/acoesComentarioAnexoMobile`): comentário com `can_edit`/`can_delete` e, para quem
+  edita a tarefa, anexo viram botão com um "⋯" discreto; o toque abre a mesma folha ("Editar
+  comentário" reabre a `TarefaComentarioFolha` com `valorInicial` e "Salvar"; "Abrir em nova
+  aba" abre no próprio toque; "Excluir comentário"/"Excluir anexo" confirmam com o texto do
+  desktop). Sem ação, o comentário fica parado e o anexo abre o arquivo.
+- **Áreas da etapa**: Nova etapa e Editar etapa aceitam várias áreas (`EscolherAreaFolha` em
+  escolha múltipla com caixa, "OK" apagado sem nenhuma, as marcadas ao abrir no topo; regras em
+  `$lib/utils/areasDaEtapaMobile`). A `AcoesDoDetalheFolha` recebe `itens` (`itensDaFolha`).
+
+## "⋯" do detalhe do projeto (`projeto-mobile/ProjetoAcoesMobile`)
+
+O `ProjetoCabecalho` ganhou o "⋯" (`onAcoes`) ao lado da estrela, a 12 dela. `ProjetoAcoesMobile`
+reúne a folha de ações (`ProjetoAcoesFolha`: título do projeto, uma linha por ação, Excluir por
+último em vermelho), as folhas seguintes e as confirmações; a próxima só abre quando a folha de
+ações sumiu (`aoSumir`). Quem vê o quê, rótulos e textos do desktop: `$lib/utils/acoesProjetoMobile`.
+
+| Ação | Quem vê (detalhe `permissions`) | O que faz |
+|---|---|---|
+| Compartilhar | `can_manage_members` | `CompartilharProjetoFolha` |
+| Projetos relacionados | todos (vincular: `can_edit`) | `RelacionadosFolha` |
+| Ver histórico | todos | link `/projetos/<id>/historico` |
+| Concluir projeto | `can_edit` + Vigente; apagado sem todas as etapas concluídas | `POST …/concluir`, sem pergunta; a recusa traz a mensagem do backend |
+| Reabrir projeto | `can_edit` + Finalizado | pergunta e `POST …/inline {status: 'Vigente'}` |
+| Excluir projeto | `can_manage` (o backend exige gestor) | pergunta e `DELETE /api/projetos/<id>`; volta à lista |
+
+- **Compartilhar** (`CompartilharProjetoFolha`, regras em `$lib/utils/compartilharMobile`): o modal
+  do desktop em três telas na MESMA folha. Convite (`CompartilharConvite`): "Convidar por" Área |
+  Usuário, busca, "como Leitor ⌄ | por 30 dias ⌄ · até …" com `<select>` nativos e "Convidar" no
+  cabeçalho; embaixo o recibo/erro e a linha "Gerenciar acesso" com o resumo. Gerenciar acesso
+  (`CompartilharAcessos`): filtro fixo no topo, concessões e "N revogados" recolhidos. Concessão
+  (`CompartilharConcessao`): papel Editor | Leitor e as ações do status (Revogar pede confirmação).
+- **Projetos relacionados** (`RelacionadosFolha`): busca fixa só para quem edita; buscando, só os
+  candidatos ("Vincular"); sem busca, "Vinculados (N)" com a lixeira (editor) ou o chevron (leitor).
+- `FolhaInferior` aceita `voltar?: AcaoDaFolha`: troca o "X" por "‹" (folha com telas); Esc, véu e
+  arrastar seguem fechando a folha inteira.
+- O voltar do detalhe ignora as subpáginas do próprio projeto (`origemDoVoltar` em
+  `$lib/utils/projetoMobileVista`): vindo do Histórico, vale a origem lembrada do projeto
+  (`lembrarOrigemDoVoltar`/`origemLembradaDoVoltar`), nunca o Histórico (evita o laço).
