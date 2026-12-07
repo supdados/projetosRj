@@ -5,9 +5,11 @@ import {
 	alternarProjetoExpandido,
 	chaveDePendentes,
 	codigoDaEtapaPendente,
+	consultaDasEscolhasDePendentes,
 	consultaDePendentes,
 	contarFiltrosDePendentes,
 	escolhasDePendentesLembradas,
+	escolhasDePendentesSaoAsPadrao,
 	filtrosPadraoDePendentes,
 	juntarProjetosPendentes,
 	lembrarEscolhasDePendentes,
@@ -17,8 +19,6 @@ import {
 	periodoValido,
 	prazoDaEtapaPendente,
 	projetosDaPagina,
-	textoDoMaiorAtraso,
-	textoDosProjetosNoFoco,
 	textoForaDoEscopo,
 	trocarPrimeiraPaginaDePendentes,
 	type ArmazenamentoDeChaves,
@@ -140,7 +140,7 @@ function pagina(parcial: Partial<PendingData>): PendingData {
 }
 
 function grupo(id: number): ProjetoPendenteMobile {
-	return { id, titulo: `P${id}`, area: '', maiorAtraso: 0, visiveis: [], outras: [] };
+	return { id, titulo: `P${id}`, area: '', visiveis: [], outras: [] };
 }
 
 describe('filtros de pendentes', () => {
@@ -187,6 +187,25 @@ describe('filtros de pendentes', () => {
 		expect(chaveDePendentes(base, '')).not.toBe(chaveDePendentes({ ...base, periodo: '21dias' }, ''));
 	});
 
+	it('reconhece as escolhas da 1ª visita (busca só de espaços conta como vazia)', () => {
+		const padrao = { periodo: 'atrasados' as const, responsavel: '', prioridade: '', busca: '  ' };
+		expect(escolhasDePendentesSaoAsPadrao(padrao)).toBe(true);
+		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, periodo: '21dias' })).toBe(false);
+		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, responsavel: 'SUPIM' })).toBe(false);
+		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, prioridade: 'alta' })).toBe(false);
+		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, busca: 'rede' })).toBe(false);
+	});
+
+	it('monta das escolhas a mesma consulta da 1ª página que a tela usa', () => {
+		const escolhas = { periodo: '14dias' as const, responsavel: 'SUPIM', prioridade: 'alta', busca: ' rede ' };
+		expect(consultaDasEscolhasDePendentes(escolhas, 12)).toEqual(
+			consultaDePendentes({ periodo: '14dias', responsavel: 'SUPIM', prioridade: 'alta', area: 12 }, 'rede', 1)
+		);
+		expect(
+			consultaDasEscolhasDePendentes({ periodo: 'atrasados', responsavel: '', prioridade: '', busca: '' }, null)
+		).toEqual({ periodo: 'atrasados', search: '', responsavel: '', prioridade: '', orgao: null, page: 1 });
+	});
+
 	it('lembra as escolhas da sessão (cópia, não referência)', () => {
 		const escolhas = { periodo: '14dias' as const, responsavel: 'SUPIM', prioridade: 'alta', busca: 'rede' };
 		lembrarEscolhasDePendentes(escolhas);
@@ -220,11 +239,7 @@ describe('opções e textos do desktop', () => {
 		]);
 	});
 
-	it('escreve os contadores no singular e no plural', () => {
-		expect(textoDosProjetosNoFoco(1)).toBe('1 projeto no foco');
-		expect(textoDosProjetosNoFoco(1249)).toBe('1.249 projetos no foco');
-		expect(textoDoMaiorAtraso(1)).toBe('Maior atraso: 1 dia');
-		expect(textoDoMaiorAtraso(108)).toBe('Maior atraso: 108 dias');
+	it('escreve "fora do escopo" no singular e no plural', () => {
 		expect(textoForaDoEscopo(1)).toBe('+ 1 etapa fora do escopo');
 		expect(textoForaDoEscopo(3)).toBe('+ 3 etapas fora do escopo');
 	});
@@ -286,7 +301,7 @@ describe('projetosDaPagina', () => {
 
 		const [grupoDoProjeto] = projetosDaPagina(dados);
 
-		expect(grupoDoProjeto).toMatchObject({ id: 114, titulo: 'Painel EEGD', area: 'SUPDADOS', maiorAtraso: 108 });
+		expect(grupoDoProjeto).toMatchObject({ id: 114, titulo: 'Painel EEGD', area: 'SUPDADOS' });
 		expect(grupoDoProjeto.visiveis).toEqual([
 			{
 				id: 900,

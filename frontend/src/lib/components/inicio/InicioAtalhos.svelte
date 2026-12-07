@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Lista agrupada de atalhos do Início mobile (cartão branco, linhas de 50px
-	 * separadas por fio): Pendentes ›, Minhas tarefas N › e Favoritos N ›. Os
+	 * separadas por fio): Pendentes N ›, Minhas tarefas N › e Favoritos N ›. Os
 	 * números só aparecem quando chegam (nunca um 0 provisório). Projetos não
 	 * entra: já está no menu inferior.
 	 */
@@ -10,13 +10,15 @@
 	import { formatarContagem } from '$lib/utils/inicioMobile';
 
 	interface Props {
+		/** Quantos projetos a tela Pendentes lista (`contagemDePendentes`); `null` enquanto carrega (ou se falhou). */
+		pendentes: number | null;
 		/** Tarefas abertas comigo de responsável; `null` enquanto carrega (ou se falhou). */
 		minhasTarefas: number | null;
 		hrefTarefas: string;
 		favoritos: ColecaoResumo | null;
 	}
 
-	let { minhasTarefas, hrefTarefas, favoritos }: Props = $props();
+	let { pendentes, minhasTarefas, hrefTarefas, favoritos }: Props = $props();
 
 	const hrefFavoritos = $derived(favoritos ? `${base}/colecoes/${favoritos.id}` : `${base}/colecoes`);
 
@@ -27,7 +29,11 @@
 
 <ul class="lista" aria-label="Atalhos">
 	<li>
-		<a class="linha" href={`${base}/projetos/pendentes`}>
+		<a
+			class="linha"
+			href={`${base}/projetos/pendentes`}
+			aria-label={rotuloComNumero('Pendentes', pendentes)}
+		>
 			<svg class="ico alerta" viewBox="0 0 24 24" aria-hidden="true">
 				<path
 					d="M10.4 4.2a1.8 1.8 0 0 1 3.2 0l7.3 13a1.8 1.8 0 0 1-1.6 2.7H4.7a1.8 1.8 0 0 1-1.6-2.7zM12 9.5v4.2M12 16.6v.1"
@@ -35,6 +41,7 @@
 			</svg>
 			<span class="corpo">
 				<span class="nome">Pendentes</span>
+				{#if pendentes !== null}<span class="qtd">{formatarContagem(pendentes)}</span>{/if}
 				{@render seta()}
 			</span>
 		</a>

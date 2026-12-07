@@ -11,6 +11,10 @@
 import type { ColecaoResumo } from '$lib/types/collections';
 import type { User } from '$lib/types/entities';
 import { plural, rotuloAreas } from '$lib/utils/colecaoCapa';
+import {
+	escolhasDePendentesSaoAsPadrao,
+	type EscolhasDePendentes
+} from '$lib/utils/pendentesMobile';
 
 /** Números do cartão "Projetos vigentes": vigentes = no prazo + com atraso. */
 export interface SituacaoDosVigentes {
@@ -96,6 +100,36 @@ export function situacaoDosVigentes(vigentes: number, emAtraso: number): Situaca
 /** Contagem com separador de milhar brasileiro (1542 → "1.542"). */
 export function formatarContagem(valor: number): string {
 	return FORMATO_CONTAGEM.format(valor);
+}
+
+/** O que o Início já tem em mãos para numerar o atalho "Pendentes" (nenhuma chamada nova). */
+export interface FontesDaContagemDePendentes {
+	/** Escolhas com que a tela Pendentes vai abrir (as lembradas na sessão). */
+	escolhas: EscolhasDePendentes;
+	/** `projetos_em_atraso` do painel JÁ na área atual; `null` enquanto carrega ou se falhou. */
+	atrasadosDoPainel: number | null;
+	/** `summary_counts.total_projects` da mesma consulta no cache da tela Pendentes, ou `null`. */
+	totalEmCache: number | null;
+}
+
+/**
+ * Número do atalho "Pendentes": quantos projetos a tela lista ao tocar (o
+ * `summary_counts.total_projects` dela, que no desktop é o "N projetos no
+ * foco"; no celular são os grupos da lista até o fim da rolagem). Nas
+ * escolhas padrão (janela Atrasados, sem filtro) é o `projetos_em_atraso` do
+ * painel, que o Início já recebe; com outra janela ou filtro lembrado na
+ * sessão, só o total que a tela deixou no cache. Sem nenhum dos dois, `null`:
+ * o atalho fica sem número, nunca com um 0 provisório.
+ *
+ * Exemplo:
+ *   contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: 249, totalEmCache: null }) // → 249
+ */
+export function contagemDePendentes(fontes: FontesDaContagemDePendentes): number | null {
+	const { escolhas, atrasadosDoPainel, totalEmCache } = fontes;
+	if (atrasadosDoPainel !== null && escolhasDePendentesSaoAsPadrao(escolhas)) {
+		return Math.max(0, atrasadosDoPainel);
+	}
+	return totalEmCache;
 }
 
 /** A coleção de sistema "Favoritos" (uma por pessoa), ou `null` antes de carregar. */

@@ -3,6 +3,7 @@ import type { ColecaoResumo } from '$lib/types/collections';
 import {
 	colecaoFavoritos,
 	colecoesDoCarrossel,
+	contagemDePendentes,
 	dadoDaCapa,
 	formatarContagem,
 	hrefMinhasTarefas,
@@ -14,6 +15,7 @@ import {
 	situacaoDosVigentes,
 	tarefasAbertas
 } from './inicioMobile';
+import type { EscolhasDePendentes } from './pendentesMobile';
 
 /** Coleção mínima para os testes: só o que as regras olham muda. */
 function colecaoDeTeste(id: number, tipo: ColecaoResumo['tipo'], nome: string): ColecaoResumo {
@@ -115,6 +117,39 @@ describe('formatarContagem', () => {
 	it('usa o ponto como separador de milhar', () => {
 		expect(formatarContagem(1542)).toBe('1.542');
 		expect(formatarContagem(777)).toBe('777');
+	});
+});
+
+describe('contagemDePendentes', () => {
+	const padrao: EscolhasDePendentes = { periodo: 'atrasados', responsavel: '', prioridade: '', busca: '' };
+
+	it('nas escolhas padrão usa os atrasados do painel (sem chamada nova)', () => {
+		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: 249, totalEmCache: null })).toBe(249);
+	});
+
+	it('o painel da área atual vale mais que um cache antigo da tela', () => {
+		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: 250, totalEmCache: 249 })).toBe(250);
+	});
+
+	it('zero atrasado é um número de verdade, não "carregando"', () => {
+		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: 0, totalEmCache: null })).toBe(0);
+	});
+
+	it('painel carregando ou com falha: o cache da tela, se houver; senão nada', () => {
+		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: null, totalEmCache: 31 })).toBe(31);
+		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: null, totalEmCache: null })).toBeNull();
+	});
+
+	it('com outra janela ou filtro lembrado, só o total que a tela deixou no cache', () => {
+		const seteDias: EscolhasDePendentes = { ...padrao, periodo: '7dias' };
+		expect(contagemDePendentes({ escolhas: seteDias, atrasadosDoPainel: 249, totalEmCache: 412 })).toBe(412);
+		expect(contagemDePendentes({ escolhas: seteDias, atrasadosDoPainel: 249, totalEmCache: null })).toBeNull();
+		const comBusca: EscolhasDePendentes = { ...padrao, busca: 'rede' };
+		expect(contagemDePendentes({ escolhas: comBusca, atrasadosDoPainel: 249, totalEmCache: 3 })).toBe(3);
+	});
+
+	it('nunca devolve número negativo', () => {
+		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: -2, totalEmCache: null })).toBe(0);
 	});
 });
 

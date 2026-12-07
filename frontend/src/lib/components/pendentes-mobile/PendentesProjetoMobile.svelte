@@ -4,8 +4,9 @@
 	 * (`PendingProjectCard`) na linguagem mobile:
 	 *
 	 * - cabeçalho-link para o projeto (`/projetos/<id>`): ID em cinza antes do
-	 *   título (como no cartão de Projetos), a sigla da área e "Maior atraso: N
-	 *   dias" em vermelho;
+	 *   título (como no cartão de Projetos) e a sigla da área embaixo. Sem o
+	 *   "Maior atraso: N dias" do desktop (pedido de 07/12/2026): o atraso já
+	 *   está em cada etapa ("Venceu há N dias");
 	 * - cartão com as etapas da janela ativa, na ordem do backend (atrasadas,
 	 *   em andamento, próximas). Cada linha: ícone de situação, nome (até 2
 	 *   linhas) e "114.3 · prazo · responsável" (o código da tabela do desktop);
@@ -22,7 +23,6 @@
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import { ROTULOS_SITUACAO_ETAPA } from '$lib/utils/situacaoMobile';
 	import {
-		textoDoMaiorAtraso,
 		textoForaDoEscopo,
 		type EtapaPendenteMobile,
 		type ProjetoPendenteMobile
@@ -64,15 +64,8 @@
 		<a href={`${base}/projetos/${projeto.id}`}>
 			<span class="textos">
 				<span class="titulo"><span class="id">{projeto.id}</span>{projeto.titulo}</span>
-				{#if projeto.area || projeto.maiorAtraso > 0}
-					<span class="dados">
-						{#if projeto.area}<span class="sr-only">Área responsável: </span>{projeto.area}{/if}{projeto.area &&
-						projeto.maiorAtraso > 0
-							? ' · '
-							: ''}{#if projeto.maiorAtraso > 0}<span class="perigo"
-								>{textoDoMaiorAtraso(projeto.maiorAtraso)}</span
-							>{/if}
-					</span>
+				{#if projeto.area}
+					<span class="dados"><span class="sr-only">Área responsável: </span>{projeto.area}</span>
 				{/if}
 			</span>
 			<svg class="seta" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true">

@@ -8,7 +8,6 @@
 		pagina: number;
 		totalDePaginas: number;
 		porPagina: number;
-		total: number;
 		opcoes: OpcoesDePendentes;
 	}
 
@@ -21,9 +20,11 @@
 	 * (`routes/(app)/projetos/pendentes`) com o MESMO conteúdo e os MESMOS
 	 * textos, na linguagem mobile do app.
 	 *
-	 * - Topo: voltar ao Início (o atalho "Pendentes ›" de lá), título grande,
-	 *   busca, fileira de filtros (ajustes + Janela, Área, Responsável,
-	 *   Prioridade) e "N projetos no foco" (· Limpar com filtro).
+	 * - Topo: voltar ao Início (o atalho "Pendentes N ›" de lá), título grande,
+	 *   busca e fileira de filtros (ajustes + Janela, Área, Responsável,
+	 *   Prioridade). Sem a linha "N projetos no foco" do desktop (pedido de
+	 *   07/12/2026): "Limpar" fica na folha de ajustes e, sem resultado, no
+	 *   cartão de vazio.
 	 * - Lista: um grupo por projeto, o mais atrasado primeiro (ordem do
 	 *   backend), com as etapas da janela por urgência e "+ N etapas fora do
 	 *   escopo" (`PendentesProjetoMobile`). Rolagem infinita de 15 em 15 (a
@@ -75,7 +76,6 @@
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import InicioFolhaArea from '$lib/components/inicio/InicioFolhaArea.svelte';
 	import FolhaEscolhaLista from '$lib/components/novo-projeto-mobile/FolhaEscolhaLista.svelte';
-	import PendentesContagem from './PendentesContagem.svelte';
 	import PendentesEsqueleto from './PendentesEsqueleto.svelte';
 	import PendentesFiltrosLinha from './PendentesFiltrosLinha.svelte';
 	import PendentesFolhaFiltros from './PendentesFolhaFiltros.svelte';
@@ -118,7 +118,6 @@
 	let pagina = $state(restaurada?.pagina ?? 0);
 	let totalDePaginas = $state(restaurada?.totalDePaginas ?? 0);
 	let porPagina = $state(restaurada?.porPagina ?? 15);
-	let total = $state<number | null>(restaurada?.total ?? null);
 	let opcoes = $state.raw<OpcoesDePendentes>(restaurada?.opcoes ?? OPCOES_PADRAO_DE_PENDENTES);
 	let estado = $state<Estado>(restaurada ? 'pronto' : 'carregando');
 	let carregandoMais = $state(false);
@@ -155,8 +154,8 @@
 	}
 
 	function guardarNaMemoria(): void {
-		if (estado !== 'pronto' || total === null) return;
-		memoria = { chave: chaveCarregada, projetos, pagina, totalDePaginas, porPagina, total, opcoes };
+		if (estado !== 'pronto') return;
+		memoria = { chave: chaveCarregada, projetos, pagina, totalDePaginas, porPagina, opcoes };
 	}
 
 	function aplicarPrimeiraPagina(dados: PendingData, revalidando: boolean): void {
@@ -165,7 +164,6 @@
 		pagina = revalidando ? Math.max(pagina, 1) : dados.pagination.page;
 		totalDePaginas = dados.pagination.total_pages;
 		porPagina = dados.pagination.per_page;
-		total = dados.summary_counts.total_projects;
 		opcoes = opcoesDosPendentes(dados);
 	}
 
@@ -179,7 +177,6 @@
 		else {
 			projetos = [];
 			pagina = 0;
-			total = null;
 		}
 		estado = doCache ? 'pronto' : 'carregando';
 	}
@@ -353,7 +350,6 @@
 			onArea={() => (folha = 'area')}
 			onResponsavel={() => (folha = 'responsavel')}
 		/>
-		<PendentesContagem total={estado === 'pronto' ? total : null} {comFiltro} onLimpar={limpar} />
 	</header>
 
 	<main class="conteudo" aria-busy={estado === 'carregando'}>
@@ -366,10 +362,18 @@
 					Tentar de novo
 				</button>
 			</div>
+		{:else if projetos.length === 0 && comFiltro}
+			<!-- Filtro ou busca sem resultado: o vazio leve com "Limpar filtros",
+				 como na página Tarefas (o "· Limpar" da linha de contagem saiu). -->
+			<CartaoVazio
+				leve
+				icone="check"
+				texto="Nenhum projeto pendente para os filtros selecionados."
+				acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }}
+			/>
 		{:else if projetos.length === 0}
 			<!-- Os dois textos do vazio do desktop: título e a frase de ajuda. Sem
-				 ação no cartão (no cheio ela ganha "+", de criar): limpar é o
-				 "· Limpar" da linha de contagem, logo acima. -->
+				 ação (no cheio ela ganharia "+", de criar) e nada a limpar. -->
 			<CartaoVazio
 				icone="check"
 				titulo="Nenhum projeto pendente para os filtros selecionados."

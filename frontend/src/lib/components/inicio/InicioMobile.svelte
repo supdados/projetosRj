@@ -12,7 +12,10 @@
 	 *
 	 * Dados: o painel (`/api/dashboard`) e o "Novo projeto" vêm da página — os
 	 * mesmos do desktop; aqui se buscam a árvore de áreas, as coleções e a
-	 * contagem de Minhas tarefas. O escopo de área é o `orgaoScope` de sempre.
+	 * contagem de Minhas tarefas. O número de Pendentes não custa chamada: é o
+	 * `projetos_em_atraso` do painel (ou o total que a tela Pendentes deixou no
+	 * cache, se a sessão lembra outra janela ou filtro). O escopo de área é o
+	 * `orgaoScope` de sempre.
 	 */
 	import { base } from '$app/paths';
 	import { auth } from '$lib/stores/auth';
@@ -20,14 +23,20 @@
 	import { fetchOrgaoScopeTree } from '$lib/api/orgaos';
 	import { fetchColecoes, peekColecoes } from '$lib/api/collections';
 	import { contarMinhasTarefasAbertas } from '$lib/api/minhasTarefas';
+	import { peekPendentes } from '$lib/api/pendentes';
 	import { effectiveTaskFilters } from '$lib/utils/taskFilters';
 	import { encaixeNaAltura } from '$lib/actions/encaixeNaAltura';
 	import {
 		colecaoFavoritos,
 		colecoesDoCarrossel,
+		contagemDePendentes,
 		hrefMinhasTarefas,
 		nomeDeResponsavel
 	} from '$lib/utils/inicioMobile';
+	import {
+		consultaDasEscolhasDePendentes,
+		escolhasDePendentesLembradas
+	} from '$lib/utils/pendentesMobile';
 	import { folhaDeAreaTemBusca, opcoesDaArvore, rotuloDaArea } from '$lib/utils/orgaoEscopo';
 	import type { ColecaoResumo } from '$lib/types/collections';
 	import type { DashboardData } from '$lib/types/dashboard';
@@ -63,12 +72,26 @@
 	// --- Minhas tarefas: só o número; `null` = ainda sem resposta ---
 	let minhasTarefas = $state<number | null>(null);
 
+	// --- Pendentes: o atalho abre a tela com as escolhas lembradas na sessão ---
+	const escolhasDePendentes = escolhasDePendentesLembradas();
+
 	const usuario = $derived($auth.user);
 	const nomeResponsavel = $derived(usuario ? nomeDeResponsavel(usuario) : '');
 	const rotuloArea = $derived(rotuloDaArea($orgaoScope, opcoesDeArea));
 	const mostrarArea = $derived(!arvoreCarregada || opcoesDeArea.length > 0);
 	const carrossel = $derived(colecoes ? colecoesDoCarrossel(colecoes) : null);
 	const favoritos = $derived(colecoes ? colecaoFavoritos(colecoes) : null);
+	// `estado === 'ready'` garante o painel da área ATUAL: trocando de área sem
+	// cache, a página segura o painel antigo em 'loading' e o número some.
+	const pendentes = $derived(
+		contagemDePendentes({
+			escolhas: escolhasDePendentes,
+			atrasadosDoPainel: estado === 'ready' && dados ? dados.projetos_em_atraso : null,
+			totalEmCache:
+				peekPendentes(consultaDasEscolhasDePendentes(escolhasDePendentes, $orgaoScope.selectedId))
+					?.summary_counts.total_projects ?? null
+		})
+	);
 	// O que muda a altura compacta: o encaixe mede de novo quando isto muda.
 	const chaveDoEncaixe = $derived(
 		`${estado}|${carrossel === null ? 'carregando' : carrossel.length > 0}|${mostrarArea}`
@@ -134,6 +157,7 @@
 				{onRecarregar}
 			/>
 			<InicioAtalhos
+				{pendentes}
 				{minhasTarefas}
 				hrefTarefas={hrefMinhasTarefas(base, nomeResponsavel)}
 				{favoritos}

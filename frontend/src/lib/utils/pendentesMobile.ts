@@ -14,7 +14,6 @@
  * Exemplo:
  *   const projetos = projetosDaPagina(dados);
  *   projetos[0].visiveis[0].prazo; // { texto: 'Venceu há 108 dias', perigo: true }
- *   textoDosProjetosNoFoco(dados.summary_counts.total_projects); // "249 projetos no foco"
  */
 
 import type {
@@ -120,6 +119,35 @@ export function escolhasDePendentesLembradas(): EscolhasDePendentes {
 		: { periodo: PERIODO_PADRAO, responsavel: '', prioridade: '', busca: '' };
 }
 
+/**
+ * As escolhas são as da 1ª visita (janela Atrasados, sem responsável,
+ * prioridade nem busca)? Nesse caso a quantidade de projetos que a tela lista
+ * (`summary_counts.total_projects`) é o `projetos_em_atraso` do painel: os
+ * dois contam os vigentes com etapa vencida (`services/atraso.py`).
+ */
+export function escolhasDePendentesSaoAsPadrao(escolhas: EscolhasDePendentes): boolean {
+	return (
+		escolhas.periodo === PERIODO_PADRAO &&
+		escolhas.responsavel === '' &&
+		escolhas.prioridade === '' &&
+		escolhas.busca.trim() === ''
+	);
+}
+
+/**
+ * A consulta da 1ª página com que a tela abre para estas escolhas, na área do
+ * app (a mesma chave do cache SWR que a `PendentesMobile` preenche).
+ *
+ * Exemplo: `consultaDasEscolhasDePendentes(escolhasDePendentesLembradas(), 12)`
+ */
+export function consultaDasEscolhasDePendentes(
+	escolhas: EscolhasDePendentes,
+	area: number | null
+): PendingFilters {
+	const { periodo, responsavel, prioridade, busca } = escolhas;
+	return consultaDePendentes({ periodo, responsavel, prioridade, area }, busca, 1);
+}
+
 // --- Opções e textos do desktop -------------------------------------------
 
 /** O que a tela usa das opções do payload (os rótulos vêm do backend). */
@@ -179,16 +207,6 @@ function numeroBr(n: number): string {
 	return n.toLocaleString('pt-BR');
 }
 
-/** O contador do título do desktop: "1 projeto no foco" / "249 projetos no foco". */
-export function textoDosProjetosNoFoco(total: number): string {
-	return `${numeroBr(total)} ${total === 1 ? 'projeto' : 'projetos'} no foco`;
-}
-
-/** "Maior atraso: 108 dias" (o "N dia(s)" do desktop, já no singular/plural). */
-export function textoDoMaiorAtraso(dias: number): string {
-	return `Maior atraso: ${numeroBr(dias)} ${dias === 1 ? 'dia' : 'dias'}`;
-}
-
 /** O botão do desktop: "+ 3 etapas fora do escopo" / "+ 1 etapa fora do escopo". */
 export function textoForaDoEscopo(quantidade: number): string {
 	return `+ ${quantidade} ${quantidade === 1 ? 'etapa fora do escopo' : 'etapas fora do escopo'}`;
@@ -221,7 +239,6 @@ export interface ProjetoPendenteMobile {
 	titulo: string;
 	/** Sigla da área responsável; '' sem área. */
 	area: string;
-	maiorAtraso: number;
 	visiveis: EtapaPendenteMobile[];
 	outras: EtapaPendenteMobile[];
 }
@@ -299,7 +316,6 @@ function projetoPendente(linha: PendingProjectRow, dados: PendingData): ProjetoP
 		id: project.id,
 		titulo: project.titulo?.trim() || 'Projeto sem nome',
 		area: project.orgao_sigla?.trim() || project.orgao?.trim() || '',
-		maiorAtraso: linha.max_overdue_days,
 		visiveis: linha.etapas_visiveis.map(etapa),
 		outras: linha.etapas_outras.map(etapa)
 	};

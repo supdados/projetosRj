@@ -6,8 +6,9 @@
 	 *
 	 * Trabalha num RASCUNHO, como as de Projetos e Tarefas: nada muda na lista
 	 * até "Mostrar N projetos"; o X descarta; "Limpar" volta à janela Atrasados
-	 * sem filtros. O número do botão é o "projetos no foco" do rascunho, de uma
-	 * chamada à mesma API (que fica no cache: aplicar mostra a lista na hora).
+	 * sem filtros. O número do botão é o total de projetos do rascunho
+	 * (`summary_counts.total_projects`), de uma chamada à mesma API (que fica
+	 * no cache: aplicar mostra a lista na hora).
 	 *
 	 * Exemplo:
 	 *   <PendentesFolhaFiltros open={folha === 'filtros'} aplicados={filtros} busca={buscaAplicada}
