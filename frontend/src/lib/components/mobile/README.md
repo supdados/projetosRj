@@ -71,7 +71,7 @@ Pílula branca (Início `/dashboard`, Projetos `/projetos`, Tarefas `/tarefas`) 
 | prop | tipo | |
 |---|---|---|
 | `ativa` | `'inicio' \| 'projetos' \| 'tarefas'` | aba atual (`aria-current`, ícone cheio) |
-| `onMais` | `() => void` | toque no "+" |
+| `onMais` | `() => void` (opcional) | toque no "+"; sem ele o "+" não é desenhado e a pílula vai de borda a borda (20 px), como no projeto só de leitura ou finalizado |
 | `rotuloMais?` | `string` = `'Criar'` | nome acessível do "+" |
 | `maisAberto?` | `boolean` | menu de criar aberto: "+" vira "×" num círculo neutral-900 (`aria-expanded`). Omitido = "+" abre diálogo |
 | `maisOcupado?` | `boolean` | desativa o "+" enquanto carrega |
@@ -252,7 +252,7 @@ primary-600, "+" de 20 à direita, mínimo 50. Props: `rotulo`, `onAcionar()`, `
 Vazio dentro do cartão da lista (desenho 3C). Cheio: ícone 40 neutral-400 + frase 15
 neutral-600 centralizados (mín. 164) e, abaixo do fio, a ação com "+". `leve`: uma linha (ícone
 22 + frase) e a ação sem "+". Props: `texto`, `icone: 'documento' | 'etapas' | 'check' |
-'filtro' | 'busca'`, `leve?`, `acao?: { rotulo; aoTocar; abreDialogo? }` (sem `acao` = só a frase),
+'filtro' | 'busca' | 'sino'` (sino = o de traço do topo do Início, vazio de Notificações), `leve?`, `acao?: { rotulo; aoTocar; abreDialogo? }` (sem `acao` = só a frase),
 `titulo?` (só no cheio: frase 17 semibold acima do texto, ex.: os vazios da Busca).
 
 ```svelte
@@ -359,17 +359,29 @@ o teclado já de pé (`$lib/actions/tecladoAntecipado`: o iPhone só abre o tecl
 no toque — a lupa foca uma isca e a busca passa o foco ao campo real).
 
 ### Pendentes (`$lib/components/pendentes-mobile/`)
-`PendentesMobile` é a `/projetos/pendentes` no celular (atalho "Pendentes ›" do Início; voltar →
+`PendentesMobile` é a `/projetos/pendentes` no celular (atalho "Pendentes N ›" do Início; voltar →
 Início, barra de abas em Início, "+" = Novo projeto). MESMA API (`/api/projetos-pendentes`, SWR) e
-MESMOS textos do desktop: "N projetos no foco", janela (pílula "Atrasados"/"Próximos 7 Dias", folha
+MESMOS textos do desktop: janela (pílula "Atrasados"/"Próximos 7 Dias", folha
 `PendentesFolhaPeriodo` com "Projetos Atrasados"…), Área (= escopo do app), Responsável
 (`FolhaEscolhaLista` com "Todos os responsáveis") e Prioridade; folha `PendentesFolhaFiltros` em
-rascunho com "Mostrar N projetos". Lista = um grupo por projeto na ordem do backend
-(`PendentesProjetoMobile`: "ID título" 20 bold, "SIGLA · Maior atraso: N dias" em vermelho, link
+rascunho com "Mostrar N projetos" e "Limpar". Saíram em 07/12/2026, a pedido do usuário: a linha
+"N projetos no foco" (com o "· Limpar") e o "Maior atraso: N dias" do cabeçalho do projeto (o
+atraso já está em cada etapa). Sem resultado com filtro ou busca, o vazio é o leve com "Limpar
+filtros"; sem filtro, os dois textos do desktop. Lista = um grupo por projeto na ordem do backend
+(`PendentesProjetoMobile`: "ID título" 20 bold, a sigla da área em cinza embaixo, link
 ao projeto), etapas da janela com ícone de situação e "114.3 · Venceu há 12 dias · SUPIM" (o
 código na 2ª linha: na coluna `numero` os ids de 4 dígitos espremiam o nome) e "+ N etapas fora do
 escopo" / "− Recolher" (mesma memória do desktop, `pendingExpandedProjects`). Etapa abre
 `/projetos/<id>?etapa=<id>` com `interno`; rolagem infinita de 15 em 15.
+
+O atalho do Início mostra "Pendentes N", N = quantos projetos a tela lista (o
+`summary_counts.total_projects`: os grupos da lista até o fim da rolagem), SEM chamar
+`/api/projetos-pendentes` (consulta pesada): na janela padrão (Atrasados, sem filtro nem busca) é
+o `projetos_em_atraso` do `/api/dashboard` que o Início já recebe (mesmo critério de
+`services/atraso.py`; a igualdade é travada em
+`tests/routes/test_inicio_pendentes_contagem_contract.py`); com outra janela ou filtro lembrado
+na sessão, o total que a tela deixou no cache SWR. Painel carregando (ou de outra área) e sem
+cache: fica só "Pendentes ›".
 
 ## Tipos e utilitários
 
@@ -378,15 +390,15 @@ escopo" / "− Recolher" (mesma memória do desktop, `pendingExpandedProjects`).
 - `$lib/utils/folhaArrastar`: regra do arrastar para fechar.
 - `$lib/utils/inicioMobile`: `hrefProjetosVigentes(base)` → `/projetos`,
   `hrefProjetosComAtraso(base)` → `/projetos?atraso=atrasado` (valores aceitos por
-  `GET /api/projetos`: `atrasado` | `no_prazo`).
+  `GET /api/projetos`: `atrasado` | `no_prazo`); `contagemDePendentes` → o número do atalho
+  "Pendentes N ›" (ver Pendentes, acima).
 - `$lib/utils/filtrosTarefasMobile`: estado único dos filtros da aba Tarefas do projeto
   (`FiltrosDeTarefas`), pílulas rápidas (`alternarMinhas`, `alternarAltaPrioridade` = Urgente +
   Alta, `alternarCriadasPorMim`), `filtrarTarefas`, selo (`contarCamposAtivos`), contagens da
   folha e memória por projeto (`lembrarFiltros`/`filtrosLembrados`, zera ao recarregar).
 - `$lib/utils/tarefasPaginaMobile`: página Tarefas (`/tarefas` no celular) sobre o MESMO
   `FiltrosDeTarefas` (+ `projeto` do escopo): `tarefasDoHub` (hub de `?todas=1` achatado, com
-  `projeto_titulo` e `projeto_orgao_sigla`), `buscarTarefas`, contagem da linha sempre visível
-  (`textoDaContagemDaPagina`), memória do agrupamento junto dos filtros
+  `projeto_titulo` e `projeto_orgao_sigla`), `buscarTarefas`, memória do agrupamento junto dos filtros
   (`lembrarAgrupamentoDaPagina`), pílula "Para eu validar" (`alternarParaEuValidar`),
   contagem só das abertas (`contarParaOResultado`), links (`hrefDaTarefa`, `filtrosDoLink`,
   `tarefaEmFocoDoLink`) e a escolha de projeto da Nova tarefa (`projetosParaNovaTarefa`).
@@ -394,7 +406,9 @@ escopo" / "− Recolher" (mesma memória do desktop, `pendingExpandedProjects`).
   `agruparTarefasDaPagina(tarefas, 'situacao' | 'projeto')`: por situação
   (`agruparPorSituacao`: Para validação, Para ajustes, Em andamento, Não iniciada) ou por projeto
   (`agruparPorProjeto`: mais abertas primeiro, empate pelo nome; dentro, situação e prioridade);
-  as finalizadas sempre à parte ("Concluídas N ›").
+  as finalizadas sempre à parte ("Concluídas N ›"). A escolha fica na 1ª seção da folha Filtros
+  da página (`ControleSegmentado` com `ITENS_DO_AGRUPAMENTO`): preferência de exibição, fora do
+  selo e do "Limpar", aplicada no "Mostrar N tarefas" como o resto do rascunho.
 - `$lib/utils/resumoColecaoMobile`: aba Resumo da coleção (`colecoes-mobile/ColecaoResumoMobile`) —
   `faixasDoAndamento` (concluídas · vigentes · atrasadas · não iniciadas, cores da capa),
   `percentualConcluido`, `etapasAtrasadasDaColecao` / `proximosPrazosDaColecao` (do cronograma da
@@ -440,6 +454,59 @@ numa coluna à esquerda. Sem o ponto colorido da linha do tempo e sem barra de a
 manda tudo de uma vez; a lista cresce de 40 em 40 ao rolar. Regras (rótulos copiados do
 drawer, filtros, dias, `voltaPeloHistorico`, `erroDoHistorico`) em `$lib/utils/historicoMobile`.
 
+## Topo do detalhe da tarefa e da etapa ("5 + 7 + 6", aprovado em 07/12/2026)
+
+Proposta em `~/Downloads/detalhe-tarefa-etapa-v2-2026-12-07/` (`recomendacao-5-7-6.html` e os PNG
+`recomendada-*`). Tarefa e etapa têm o MESMO topo: voltar e "⋯" (36, sem contexto na barra) e,
+embaixo, o cabeçalho em cartão `TopoDoDetalheMobile`; depois os campos em grade. Só nesses dois
+detalhes: o resto do app segue em linhas (`LinhaLista`).
+
+- **`TopoDoDetalheMobile`** (cartão branco raio 16, padding 14 16 0): 1ª linha com o ícone (20; o
+  `TaskTipoIcon` da tarefa ou o `etapa` de `appIcons`), o código em 13 bold maiúsculas neutral-600
+  e, à direita, o snippet `pilula`. Depois o chapéu (13 maiúsculas), o nome 17/24 semibold SEMPRE
+  inteiro e o resto do texto 17/24 neutral-700 em até 3 linhas: só quando passa disso (medido com
+  `ResizeObserver`) ele esmaece e aparece "Ler mais" (abre o `LeitorDoTexto`). Pé com fio: pasta +
+  projeto (corta no fim) e o chip do código da etapa (`codigoNoPe`, "3.19") ou a posição
+  (`posicaoNoPe`, "10 de 14"). `onPe` faz do pé um botão com chevron; `setas` desenha as setas ‹ ›
+  (círculo 32 com borda, alvo 44, nome acessível "Etapa 2404.9"; apagada na ponta). Sem nome
+  (texto sem corte natural), o texto inteiro é o corpo e o h1 (`tituloId`) vira o código, oculto.
+- **`PilulaSituacao`**: situação em pílula de 28 (raio 14, 15 semibold, ícone 16 da
+  `IconeSituacao`), na cor do tom do ícone (`desenhoDaSituacao`): cinza `--bloco-mobile`, azul
+  primary-50/700, âmbar attention-50/700, vermelho danger-50/700 (para ajustes; etapa vencida),
+  verde success-50/700. Com `onEscolher` é botão com chevron ("Situação: <rótulo>").
+- **`GradeDeCampos` + `CelulaDaGrade`**: cartão em 2 colunas, rótulo 13 neutral-600 em cima do valor
+  17 (uma linha, corta no fim). `posicao` larga/esquerda/direita, `fio` = fio embaixo (16 recuado
+  de fora), fio vertical entre as colunas; `onEscolher` vira botão e abre a MESMA folha da linha;
+  `conteudo` troca o valor (avatares, ícone + texto); `tom` padrão/perigo/apagado (neutral-600).
+  Com o rótulo em cima, "Responsáveis" nunca corta.
+- **`LeitorDoTexto`**: página branca em tela cheia que sobe de baixo, "X | Tarefa #233 | Editar",
+  pasta + projeto em 15 cinza e o texto como foi gravado (17/26, quebras preservadas). "Editar" só
+  com a ação de editar o texto; o leitor fecha e a folha de sempre abre em `aoSumir`
+  (`TarefaAcoesMobile.abrirEdicao()` → `TarefaDescricaoFolha`; `EtapaAcoesMobile.abrirEdicao()` →
+  "Editar etapa"), nunca uma folha sobre outra.
+- **Tarefa** (`tarefa-mobile/TarefaCabecalho` + `TarefaCartaoDetalhes`): "Tarefa #N" (o título do
+  drawer do desktop); a pílula abre a folha de situação para todos (como a linha de antes); pé
+  "projeto · 3.19 ›" abre a etapa da tarefa ou, sem etapa, o Resumo do projeto. Grade:
+  Responsável(is) na largura toda (`TarefaResponsaveisResumo pilha`: até 3 avatares de 24
+  empilhados + todos os nomes), Prioridade | Tipo (com o ícone), Etapa | Criada em, com as mesmas
+  travas de antes (`can_edit`; Etapa só sem etapa).
+- **Etapa** (`projeto-mobile/EtapaMobile`): "Etapa P.N" e a pílula (botão só para quem pode mudar
+  a situação); pé "projeto · 10 de 14" com as setas ‹ › para a etapa de fluxo vizinha (sem
+  trilha nem deslize; a seta TROCA a entrada do histórico, então o voltar sai das etapas de uma
+  vez). Depois o aviso de vencida e a grade Início | Fim (vermelho se vencida), Responsável.
+- Regras puras: `$lib/utils/mancheteDoTexto` (nome e chapéu, regra abaixo) e
+  `$lib/utils/topoDoDetalheMobile` (`codigoDaTarefa`, `codigoDaEtapa`, `codigoDaEtapaNoProjeto` —
+  TODAS as etapas por `ordem`, nulo = 0, depois `id` —, `etapasVizinhas`, `responsaveisDaGrade`).
+- **Nome derivado (só exibição; o texto gravado e a edição não mudam)**: sem espaços nem "|" nas
+  pontas; tudo antes do último " | " é chapéu (trechos com " · "); o nome vai até o primeiro ":",
+  ";", ".", "?" ou "!" seguido de espaço/fim, ou quebra de linha, se couber em 120 caracteres
+  ("?" e "!" ficam no nome); senão o texto de até 120 vira nome inteiro; senão corta na 1ª vírgula
+  que deixe 30 a 120 caracteres; sem corte, tudo é corpo. Nas 237 tarefas abertas do banco de
+  dev: 144 inteiras, 27 na pontuação, 36 na vírgula, 30 sem corte, 129 chapéus (a conta da
+  proposta).
+- `LinhaLista` ganhou `rotuloInteiro` (o rótulo não encolhe; encolhe o valor/`fim`): usado na
+  linha "Responsáveis" da Nova tarefa.
+
 ## "⋯" dos detalhes da etapa e da tarefa
 
 Mesmo padrão do "⋯" da coleção: `BotaoIconeMobile icone="mais" rotulo="Mais ações"` no topo, só
@@ -459,8 +526,8 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
   Etapas (volta pelo histórico quando veio dela; senão troca a entrada).
 - **Tarefa** (`tarefa-mobile/TarefaAcoesMobile`, "⋯" pelo `onAcoes` do `TarefaCabecalho`):
   "Editar descrição" com `can_edit` abre `TarefaDescricaoFolha` ("Descrição" | "Salvar",
-  `/campos`); "Excluir tarefa" com `can_delete` confirma com o texto do drawer e volta para a
-  tela de origem (`onVoltar`).
+  `/campos`; também pelo "Editar" do leitor do texto); "Excluir tarefa" com `can_delete`
+  confirma com o texto do drawer e volta para a tela de origem (`onVoltar`).
 - **Comentário e anexo** (`tarefa-mobile/TarefaItensAcoes`, regras em
   `$lib/utils/acoesComentarioAnexoMobile`): comentário com `can_edit`/`can_delete` e, para quem
   edita a tarefa, anexo viram botão com um "⋯" discreto; o toque abre a mesma folha ("Editar
@@ -500,3 +567,35 @@ ações sumiu (`aoSumir`). Quem vê o quê, rótulos e textos do desktop: `$lib/
 - O voltar do detalhe ignora as subpáginas do próprio projeto (`origemDoVoltar` em
   `$lib/utils/projetoMobileVista`): vindo do Histórico, vale a origem lembrada do projeto
   (`lembrarOrigemDoVoltar`/`origemLembradaDoVoltar`), nunca o Histórico (evita o laço).
+
+## Notificações (`$lib/components/notificacoes-mobile/`)
+
+`NotificacoesMobile` é a `/notificacoes` no celular (rota no shell; opção A de 06/12/2026,
+`~/Downloads/notificacoes-mobile-2026-12-06/`). O sino do topo do Início deixou de abrir o menu
+suspenso do desktop: `NotificationBell` com `aparencia="clara"` e `href` vira um LINK para a
+página, com o mesmo polling, o mesmo ponto (sem número) e o mesmo toast de convite. No desktop o
+sino e o menu não mudam, e quem abre `/notificacoes` numa tela larga vai ao Início
+(`goto('/dashboard', { replaceState: true })`, o padrão do Histórico).
+
+- Topo: `BotaoIconeMobile` voltar ("Voltar para o Início", `/dashboard`) e o título
+  "Notificações" 28 bold NA MESMA LINHA (pedido do usuário; o círculo fica onde está em Pendentes).
+  Barra de abas com Início ativo; o "+" é o Novo projeto (a página monta o `NovoProjetoMobile`).
+- 1ª linha: os convites de coleção pendentes, um cartão com uma `LinhaLista` ("1 convite
+  aguardando resposta" + "Responder" em primary-600, ícone `convite`), como no desktop.
+- Lista: MESMA API e MESMA regra do desktop (`GET /api/notificacoes`, as 20 mais recentes, sem
+  paginação; abrir marca todas como lidas com o `POST …/marcar-lidas` que já existe). As que eram
+  novas ficam em "Não lidas N" (com o ponto azul na margem) enquanto a página está aberta; as
+  demais em "Lidas N" (`TituloDoGrupo`). Sem novas (a volta seguinte), um cartão só, sem título.
+  Depois de marcar, a página pede o resumo (`GET …/resumo`): o sino que o consulta mora no Início.
+- Linha (`NotificacaoLinhaMobile`): ícone do tipo (`notificationIcon`, 22, primary-600), título
+  17 semibold (até 2 linhas), "ator + mensagem" 15 com o ator em 500 neutral-900, e o tempo
+  relativo 13 na 3ª linha. O toque abre o `target_url`, como no desktop. Sem deslizar a linha.
+- Estados: `NotificacoesEsqueleto` (quatro linhas cinza; "Carregando notificações…" para o
+  leitor de tela), erro "Não foi possível carregar as notificações." com "Tentar de novo", vazio
+  `CartaoVazio icone="sino"` com "Nenhuma notificação no momento." (textos do desktop).
+- Regras comuns ao sino do desktop e à página: `$lib/utils/notificacoesLista` —
+  `abrirNotificacoes` (listar → `aoListar` → marcar; erro ao marcar não perde a lista),
+  `textoDaNotificacao` (o nome do ator UMA vez: as notificações de tarefa e de coleção gravam a
+  frase com o nome E o ator; defeito 41), `tituloDaNotificacao` ("Atualização" de reserva),
+  `tempoRelativoDaNotificacao`, `rotuloDosConvites`, `hrefDosConvites`. Grupos da página:
+  `secoesDasNotificacoes` em `$lib/utils/notificacoesMobile`.
