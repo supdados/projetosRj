@@ -19,7 +19,6 @@ import {
 	rotuloDaAreaDoEscopo,
 	rotuloDoProjetoEscolhido,
 	seloDaPagina,
-	textoDaContagemDaPagina,
 	tarefaEmFocoDoLink,
 	tarefasDoHub,
 	vazioDaPagina,
@@ -160,18 +159,6 @@ describe('filtrosIniciaisDaPagina e memória', () => {
 		expect(agrupamentoDaPaginaLembrado()).toBe('projeto');
 		esquecerFiltrosDaPagina();
 		expect(agrupamentoDaPaginaLembrado()).toBe('situacao');
-	});
-});
-
-describe('textoDaContagemDaPagina', () => {
-	it('sem filtro, só o total de abertas', () => {
-		expect(textoDaContagemDaPagina(12, 12, false)).toBe('12 tarefas');
-		expect(textoDaContagemDaPagina(1, 1, false)).toBe('1 tarefa');
-	});
-
-	it('com filtro ou busca, "N de M tarefas"', () => {
-		expect(textoDaContagemDaPagina(4, 26, true)).toBe('4 de 26 tarefas');
-		expect(textoDaContagemDaPagina(0, 1, true)).toBe('0 de 1 tarefa');
 	});
 });
 

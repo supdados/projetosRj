@@ -4,11 +4,18 @@
 	 * RASCUNHO, como a da aba do projeto: nada muda na lista até "Mostrar N
 	 * tarefas"; o X descarta; "Limpar" zera o rascunho (inclusive a área).
 	 *
-	 * Seções, na ordem do desenho: RESPONSÁVEL ("Eu", quem aparece nas tarefas,
-	 * "Ver todos ›"), SITUAÇÃO (5, com quantas sobrariam), PRIORIDADE e TIPO
-	 * (chips), ESCOPO ("Projeto · Todos ›", "Área · Todas ›") e os interruptores
-	 * "Criadas por mim" e "Mostrar arquivadas". As seções são as mesmas peças
-	 * da folha da aba do projeto (`tarefas-mobile/Filtro*`).
+	 * Seções: AGRUPAR POR (Situação | Projeto, no topo), depois as do desenho:
+	 * RESPONSÁVEL ("Eu", quem aparece nas tarefas, "Ver todos ›"), SITUAÇÃO (5,
+	 * com quantas sobrariam), PRIORIDADE e TIPO (chips), ESCOPO ("Projeto ·
+	 * Todos ›", "Área · Todas ›") e os interruptores "Criadas por mim" e
+	 * "Mostrar arquivadas". As seções de filtro são as mesmas peças da folha da
+	 * aba do projeto (`tarefas-mobile/Filtro*`).
+	 *
+	 * O AGRUPAMENTO veio da linha de contagem que saiu da página (07/12/2026).
+	 * Fica no topo, separado dos filtros, como o "Grouping" antes do "Filter"
+	 * no Linear, Todoist e Cursor. É preferência de exibição, não filtro: não
+	 * entra no selo nem no "Limpar". Mas segue o rascunho: vale no "Mostrar N
+	 * tarefas" e o X descarta.
 	 *
 	 * A ÁREA é o escopo de área do app (vai ao servidor): trocada no rascunho, o
 	 * botão vira "Mostrar tarefas" (o número só se sabe depois de buscar). O
@@ -16,12 +23,13 @@
 	 *
 	 * Exemplo:
 	 *   <TarefasPaginaFolhaFiltros open={folha} aplicados={filtros} areaAplicada={area}
-	 *     siglaAplicada={$orgaoScope.selectedSigla} {tarefas} {arquivadas} {meuId} meuNome="Jose"
-	 *     ehAdmin={false} onPedirArquivadas={carregarArquivadas} onAplicar={aplicar}
-	 *     onFechar={() => (folha = false)} />
+	 *     siglaAplicada={$orgaoScope.selectedSigla} agrupamentoAplicado="situacao" {tarefas}
+	 *     {arquivadas} {meuId} meuNome="Jose" ehAdmin={false} onPedirArquivadas={carregarArquivadas}
+	 *     onAplicar={aplicar} onFechar={() => (folha = false)} />
 	 */
 	import { untrack } from 'svelte';
 	import BotaoMostrarFolha from '$lib/components/mobile/BotaoMostrarFolha.svelte';
+	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
 	import FolhaInferior from '$lib/components/mobile/FolhaInferior.svelte';
 	import InterruptorMobile from '$lib/components/mobile/InterruptorMobile.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
@@ -34,6 +42,7 @@
 	import { fetchOrgaoScopeTree } from '$lib/api/orgaos';
 	import { folhaDeAreaTemBusca, opcoesDaArvore } from '$lib/utils/orgaoEscopo';
 	import { TIPOS_DA_TAREFA } from '$lib/utils/tarefaMobile';
+	import { ITENS_DO_AGRUPAMENTO, type AgrupamentoDaPagina } from '$lib/utils/agrupamentoTarefasPagina';
 	import {
 		PRIORIDADES_DA_FOLHA,
 		alternarNaLista,
@@ -63,6 +72,8 @@
 		areaAplicada: number | null;
 		/** Sigla guardada da área em vigor (mostrada antes de a árvore chegar). */
 		siglaAplicada: string | null;
+		/** Agrupamento em vigor na lista (ponto de partida do rascunho). */
+		agrupamentoAplicado: AgrupamentoDaPagina;
 		/** Tarefas não arquivadas da página (já com a busca aplicada). */
 		tarefas: readonly TarefaDaPagina[];
 		/** Arquivadas (`null` = ainda não carregadas). */
@@ -71,8 +82,16 @@
 		meuNome: string;
 		ehAdmin: boolean;
 		onPedirArquivadas: () => void;
-		/** Filtros, área e a sigla dela (para o escopo do app mostrar sem esperar a árvore). */
-		onAplicar: (filtros: FiltrosDeTarefas, area: number | null, sigla: string | null) => void;
+		/**
+		 * Filtros, área, a sigla dela (para o escopo do app mostrar sem esperar a
+		 * árvore) e o agrupamento (vai sempre, mesmo quando só ele mudou).
+		 */
+		onAplicar: (
+			filtros: FiltrosDeTarefas,
+			area: number | null,
+			sigla: string | null,
+			agrupamento: AgrupamentoDaPagina
+		) => void;
 		onFechar: () => void;
 	}
 
@@ -81,6 +100,7 @@
 		aplicados,
 		areaAplicada,
 		siglaAplicada,
+		agrupamentoAplicado,
 		tarefas,
 		arquivadas,
 		meuId,
@@ -93,6 +113,7 @@
 
 	let rascunho = $state<FiltrosDeTarefas>(filtrosVazios());
 	let area = $state<number | null>(null);
+	let agrupamento = $state<AgrupamentoDaPagina>('situacao');
 	let subfolha = $state<'projeto' | 'area' | null>(null);
 	let opcoesDeArea = $state.raw<OrgaoSelectOption[]>([]);
 	let arvorePedida = false;
@@ -117,6 +138,7 @@
 		untrack(() => {
 			rascunho = copiarFiltros(aplicados);
 			area = areaAplicada;
+			agrupamento = agrupamentoAplicado;
 			subfolha = null;
 			carregarArvore();
 		});
@@ -144,6 +166,7 @@
 		subfolha = null;
 	}
 
+	// O agrupamento fica: é como a lista se mostra, não o que ela filtra.
 	function limpar(): void {
 		rascunho = filtrosVazios();
 		area = null;
@@ -152,7 +175,7 @@
 	function aplicar(): void {
 		const opcao = opcoesDeArea.find((item) => item.value === area);
 		const sigla = opcao ? (opcao.sigla ?? opcao.nome) : area === areaAplicada ? siglaAplicada : null;
-		onAplicar(copiarFiltros(rascunho), area, sigla);
+		onAplicar(copiarFiltros(rascunho), area, sigla, agrupamento);
 	}
 </script>
 
@@ -162,6 +185,19 @@
 	{onFechar}
 	acao={{ rotulo: 'Limpar', aoTocar: limpar, desativada: !temFiltro(rascunho) && area === null }}
 >
+	<SecaoDoFiltro titulo="Agrupar por">
+		{#snippet children()}
+			<div class="agrupar">
+				<ControleSegmentado
+					rotulo="Agrupar por"
+					itens={ITENS_DO_AGRUPAMENTO}
+					valor={agrupamento}
+					onEscolher={(valor) => (agrupamento = valor)}
+				/>
+			</div>
+		{/snippet}
+	</SecaoDoFiltro>
+
 	<FiltroResponsavelTarefas
 		{meuId}
 		{meuNome}
@@ -237,3 +273,10 @@
 	onEscolher={escolherArea}
 	onFechar={() => (subfolha = null)}
 />
+
+<style>
+	/* Mesmo recuo de 20 das linhas da folha; 4 a mais deixam o cabeçalho respirar. */
+	.agrupar {
+		padding: 4px 20px 0;
+	}
+</style>

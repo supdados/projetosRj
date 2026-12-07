@@ -5,8 +5,8 @@
  * Tarefas do projeto (`FiltrosDeTarefas`, `utils/filtrosTarefasMobile.ts`),
  * aplicados no aparelho sobre `GET /api/tarefas?todas=1` (o hub inteiro numa
  * chamada); só a ÁREA vai ao servidor (`?orgao=`, o escopo de área do app).
- * O agrupamento troca para "por projeto" no "Por situação ⌄" da linha de
- * contagem (`agruparTarefasDaPagina`, em `utils/agrupamentoTarefasPagina.ts`); a
+ * O agrupamento troca para "por projeto" na seção "Agrupar por" da folha
+ * Filtros (`agruparTarefasDaPagina`, em `utils/agrupamentoTarefasPagina.ts`); a
  * escolha vive em memória junto com os filtros (`lembrarAgrupamentoDaPagina`).
  *
  * Exemplo:
@@ -19,13 +19,12 @@ import { codigosDasEtapas, type EtapaDaNovaTarefa } from '$lib/utils/etapasMobil
 import { normalizeStatus, type TaskStatus } from '$lib/utils/taskStatus';
 import type { AgrupamentoDaPagina } from '$lib/utils/agrupamentoTarefasPagina';
 import { normalizeSearchText } from '$lib/utils/orgaoTree';
-import { plural } from '$lib/utils/colecaoCapa';
+import { projetoEditavel } from '$lib/utils/permissaoDoProjetoMobile';
 import {
 	contarCamposAtivos,
 	copiarFiltros,
 	filtrosVazios,
 	minhasAtiva,
-	textoDoResultado,
 	vazioDoFiltro,
 	type EtapaDoFiltro,
 	type FiltrosDeTarefas,
@@ -129,8 +128,8 @@ export function filtrosIniciaisDaPagina(meuId: number | null): FiltrosDeTarefas 
 }
 
 /**
- * Quantas tarefas a contagem mostra ("38 de 237 tarefas", "Mostrar 38
- * tarefas"): só as ABERTAS, porque as finalizadas ficam recolhidas em
+ * Quantas tarefas o botão da folha Filtros conta ("Mostrar 38 tarefas"): só
+ * as ABERTAS, porque as finalizadas ficam recolhidas em
  * "Concluídas N ›" — a não ser que o filtro peça Finalizada, quando contam todas.
  */
 export function contarParaOResultado(
@@ -139,16 +138,6 @@ export function contarParaOResultado(
 ): number {
 	if (filtros.situacoes.includes('finalizada')) return tarefas.length;
 	return tarefas.filter((t) => normalizeStatus(t.status) !== 'finalizada').length;
-}
-
-/**
- * Texto da linha de contagem (sempre visível quando há tarefas): "12 tarefas"
- * sem filtro; com filtro ou busca, "4 de 26 tarefas" (o "· Limpar" vem ao lado).
- *
- * Exemplo: `textoDaContagemDaPagina(4, 26, true)` → `'4 de 26 tarefas'`
- */
-export function textoDaContagemDaPagina(mostradas: number, total: number, comFiltro: boolean): string {
-	return comFiltro ? textoDoResultado(mostradas, total) : plural(mostradas, 'tarefa');
 }
 
 /** Selo do botão de ajustes da página: os campos de `FiltrosDeTarefas` + a área, se houver. */
@@ -300,7 +289,7 @@ export function projetosParaNovaTarefa(
 export function podeCriarTarefaNoProjeto(
 	detalhe: Pick<ProjectDetailData, 'permissions' | 'project'>
 ): boolean {
-	return (detalhe.permissions.can_edit ?? false) && detalhe.project.status !== 'Finalizado';
+	return projetoEditavel(detalhe);
 }
 
 /**

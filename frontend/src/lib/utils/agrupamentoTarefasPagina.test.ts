@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+	ITENS_DO_AGRUPAMENTO,
 	ORDEM_DOS_GRUPOS,
 	agruparPorProjeto,
 	agruparPorSituacao,
 	agruparTarefasDaPagina,
-	ordenarPorSituacaoEPrioridade,
-	textoDoBotaoAgrupar
+	ordenarPorSituacaoEPrioridade
 } from './agrupamentoTarefasPagina';
 
 /** Tarefa falsa nomeada: só o que o agrupamento lê, com o projeto achatado. */
@@ -153,9 +153,11 @@ describe('agruparTarefasDaPagina', () => {
 	});
 });
 
-describe('textoDoBotaoAgrupar', () => {
-	it('"Por situação" / "Por projeto"', () => {
-		expect(textoDoBotaoAgrupar('situacao')).toBe('Por situação');
-		expect(textoDoBotaoAgrupar('projeto')).toBe('Por projeto');
+describe('ITENS_DO_AGRUPAMENTO', () => {
+	it('situação (o padrão) antes de projeto, com os rótulos da antiga folha "Agrupar por"', () => {
+		expect(ITENS_DO_AGRUPAMENTO).toEqual([
+			{ valor: 'situacao', rotulo: 'Situação' },
+			{ valor: 'projeto', rotulo: 'Projeto' }
+		]);
 	});
 });

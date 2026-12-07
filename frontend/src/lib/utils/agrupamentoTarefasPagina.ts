@@ -135,16 +135,21 @@ export function agruparPorProjeto<T extends TarefaComProjeto>(
 /** Como a lista da página se agrupa: por situação (padrão) ou por projeto. */
 export type AgrupamentoDaPagina = 'situacao' | 'projeto';
 
-/** Nome de cada agrupamento (linhas da folha "Agrupar por"). */
+/** Nome de cada agrupamento (seção "Agrupar por" da folha Filtros). */
 export const ROTULOS_DO_AGRUPAMENTO: Readonly<Record<AgrupamentoDaPagina, string>> = {
 	situacao: 'Situação',
 	projeto: 'Projeto'
 };
 
-/** Texto do botão da linha de contagem: "Por situação" / "Por projeto". */
-export function textoDoBotaoAgrupar(agrupamento: AgrupamentoDaPagina): string {
-	return `Por ${ROTULOS_DO_AGRUPAMENTO[agrupamento].toLowerCase()}`;
-}
+/**
+ * Opções do controle segmentado "Agrupar por" da folha Filtros, na ordem
+ * (o padrão primeiro). Mesmo formato do `ItemSegmentado` do kit mobile.
+ *
+ * Exemplo: `ITENS_DO_AGRUPAMENTO[0]` → `{ valor: 'situacao', rotulo: 'Situação' }`
+ */
+export const ITENS_DO_AGRUPAMENTO: readonly { valor: AgrupamentoDaPagina; rotulo: string }[] = (
+	['situacao', 'projeto'] as const
+).map((valor) => ({ valor, rotulo: ROTULOS_DO_AGRUPAMENTO[valor] }));
 
 /** A lista pronta para a tela, no agrupamento escolhido (as concluídas sempre à parte). */
 export type ListaAgrupada<T> =

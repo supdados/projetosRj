@@ -2,11 +2,11 @@
 	/**
 	 * Página Tarefas no celular (até 767px), desenho 10A aprovado em 05/12/2026:
 	 * título grande, busca "Buscar tarefa ou projeto", fileira de filtros (ajustes
-	 * com selo + "Minhas", "Para eu validar", "Alta prioridade"), a linha de
-	 * contagem ("N tarefas"; com filtro, "N de M tarefas · Limpar") com o botão
-	 * "Por situação ⌄" à direita e a lista agrupada POR SITUAÇÃO (padrão) ou POR
-	 * PROJETO (folha "Agrupar por"), com as finalizadas recolhidas em
-	 * "Concluídas N ›" no fim nos dois modos.
+	 * com selo + "Minhas", "Para eu validar", "Alta prioridade") e a lista
+	 * agrupada POR SITUAÇÃO (padrão) ou POR PROJETO (seção "Agrupar por" da folha
+	 * Filtros), com as finalizadas recolhidas em "Concluídas N ›" no fim nos dois
+	 * modos. Sem linha de contagem entre a fileira e a lista (saiu em 07/12/2026:
+	 * a tela tinha texto demais); o "Limpar filtros" fica no cartão de vazio.
 	 *
 	 * Estados:
 	 * - carregando: cartões cinza;
@@ -20,7 +20,8 @@
 	 * (`utils/tarefasPaginaMobile.ts` + `utils/filtrosTarefasMobile.ts`).
 	 * "Mostrar arquivadas" busca `?modo=arquivadas` uma vez por área. Reabre com
 	 * o último payload (SWR) e revalida. Os filtros e o agrupamento ficam em
-	 * memória até recarregar; abre em "Minhas", por situação. `?responsavel=`/`?status=` de um link
+	 * memória até recarregar; abre em "Minhas", por situação. A folha Filtros
+	 * aplica os dois juntos no "Mostrar N tarefas". `?responsavel=`/`?status=` de um link
 	 * (o "Minhas tarefas N ›" do Início) valem na chegada e saem da URL.
 	 *
 	 * Tocar numa tarefa abre o detalhe mobile dela dentro do projeto
@@ -38,7 +39,6 @@
 	import CampoBuscaMobile from '$lib/components/mobile/CampoBuscaMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import NovaTarefaDaPagina from './NovaTarefaDaPagina.svelte';
-	import TarefasFolhaAgrupar from './TarefasFolhaAgrupar.svelte';
 	import TarefasPaginaFiltros from './TarefasPaginaFiltros.svelte';
 	import TarefasPaginaFolhaFiltros from './TarefasPaginaFolhaFiltros.svelte';
 	import TarefasPaginaLista from './TarefasPaginaLista.svelte';
@@ -52,7 +52,6 @@
 	import {
 		agrupamentoDaPaginaLembrado,
 		buscarTarefas,
-		contarParaOResultado,
 		filtrosDaPaginaLembrados,
 		filtrosDoLink,
 		hrefDaTarefa,
@@ -66,7 +65,7 @@
 	} from '$lib/utils/tarefasPaginaMobile';
 	import type { TaskHubData, TaskHubQuery } from '$lib/types/tasks';
 
-	type Folha = 'filtros' | 'nova' | 'agrupar' | null;
+	type Folha = 'filtros' | 'nova' | null;
 
 	// Já com o último payload (SWR): na volta do detalhe a lista existe no 1º
 	// render, e o navegador consegue devolver a rolagem.
@@ -197,16 +196,17 @@
 		if (novaArea !== area) selectOrgaoScope(novaArea, sigla);
 	}
 
-	function aplicarDaFolha(novos: FiltrosDeTarefas, novaArea: number | null, sigla: string | null): void {
+	function aplicarDaFolha(
+		novos: FiltrosDeTarefas,
+		novaArea: number | null,
+		sigla: string | null,
+		novoAgrupamento: AgrupamentoDaPagina
+	): void {
 		folha = null;
 		mudarFiltros(novos);
 		trocarArea(novaArea, sigla);
-	}
-
-	function trocarAgrupamento(novo: AgrupamentoDaPagina): void {
-		folha = null;
-		agrupamento = novo;
-		lembrarAgrupamentoDaPagina(novo);
+		agrupamento = novoAgrupamento;
+		lembrarAgrupamentoDaPagina(novoAgrupamento);
 	}
 
 	function limpar(): void {
@@ -263,14 +263,9 @@
 					filtros={aplicados}
 					{meuId}
 					{selo}
-					comFiltro={selo > 0 || busca.trim() !== ''}
-					mostradas={contarParaOResultado(filtradas, aplicados)}
-					total={contarParaOResultado(universo, aplicados)}
-					{agrupamento}
 					onAjustes={() => (folha = 'filtros')}
 					onMudar={mudarFiltros}
 					onLimpar={limpar}
-					onAgrupar={() => (folha = 'agrupar')}
 				/>
 			</div>
 		{/if}
@@ -315,6 +310,7 @@
 	{aplicados}
 	areaAplicada={area}
 	siglaAplicada={$orgaoScope.selectedSigla}
+	agrupamentoAplicado={agrupamento}
 	tarefas={ativasDaBusca}
 	arquivadas={arquivadasDaBusca}
 	{meuId}
@@ -322,13 +318,6 @@
 	ehAdmin={$auth.user?.is_admin ?? false}
 	onPedirArquivadas={carregarArquivadas}
 	onAplicar={aplicarDaFolha}
-	onFechar={() => (folha = null)}
-/>
-
-<TarefasFolhaAgrupar
-	open={folha === 'agrupar'}
-	valor={agrupamento}
-	onEscolher={trocarAgrupamento}
 	onFechar={() => (folha = null)}
 />
 
