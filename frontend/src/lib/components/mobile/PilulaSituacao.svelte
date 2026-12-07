@@ -1,12 +1,13 @@
 <script lang="ts">
 	/**
-	 * Situação numa pílula colorida, sempre com texto (topo do detalhe da
-	 * tarefa e da etapa, proposta "5 + 7 + 6" de 07/12/2026): ícone de 16 da
-	 * `IconeSituacao`, rótulo 15 semibold e, quando abre a folha de situação,
-	 * o chevron. A cor segue o tom do ícone (`desenhoDaSituacao`): cinza não
-	 * iniciada, azul em andamento, âmbar para validação, vermelho para ajustes
-	 * e etapa vencida, verde finalizada/concluída. A cor nunca vem sozinha: o
-	 * texto e o desenho do ícone dizem a situação.
+	 * Situação numa pílula colorida, só com o texto (topo do detalhe da tarefa
+	 * e da etapa, proposta "5 + 7 + 6" de 07/12/2026, sem o ícone desde o
+	 * ajuste do mesmo dia): rótulo 15 semibold e, quando abre a folha de
+	 * situação, o chevron. A cor é a do chip de situação do desktop
+	 * (`corDaPilulaDaTarefa` / `corDaPilulaDaEtapa`): cinza não iniciada, azul
+	 * em andamento, amarelo para validação, laranja para ajustes, verde
+	 * finalizada/concluída. A etapa pinta pelo FLUXO (o que a pílula escreve):
+	 * vencida não fica vermelha, quem avisa o atraso é a faixa "Venceu há…".
 	 *
 	 * Com `onEscolher` vira botão (nome acessível "Situação: <rótulo>"); sem
 	 * ele, texto parado (quem não pode mudar a situação da etapa).
@@ -14,30 +15,24 @@
 	 * Exemplo:
 	 *   <PilulaSituacao tipo="tarefa" situacao={detalhe.status}
 	 *     rotulo={getStatusLabel(detalhe.status)} onEscolher={abrirSituacao} />
+	 *   <PilulaSituacao tipo="etapa" situacao={fluxoDaEtapa(etapa)} rotulo="Em andamento" />
 	 */
-	import IconeSituacao from './IconeSituacao.svelte';
-	import { desenhoDaSituacao, type SituacaoEtapa } from '$lib/utils/situacaoMobile';
+	import type { FluxoDaEtapa } from '$lib/utils/etapasMobile';
+	import { corDaPilulaDaEtapa, corDaPilulaDaTarefa } from '$lib/utils/topoDoDetalheMobile';
 
 	type Props = {
 		rotulo: string;
 		onEscolher?: () => void;
-	} & ({ tipo: 'tarefa'; situacao: string | null | undefined } | { tipo: 'etapa'; situacao: SituacaoEtapa });
+	} & ({ tipo: 'tarefa'; situacao: string | null | undefined } | { tipo: 'etapa'; situacao: FluxoDaEtapa });
 
 	let props: Props = $props();
 
-	const tom = $derived(
-		props.tipo === 'tarefa'
-			? desenhoDaSituacao('tarefa', props.situacao).tom
-			: desenhoDaSituacao('etapa', props.situacao).tom
+	const cor = $derived(
+		props.tipo === 'tarefa' ? corDaPilulaDaTarefa(props.situacao) : corDaPilulaDaEtapa(props.situacao)
 	);
 </script>
 
 {#snippet miolo()}
-	{#if props.tipo === 'tarefa'}
-		<IconeSituacao tipo="tarefa" situacao={props.situacao} tamanho={16} />
-	{:else}
-		<IconeSituacao tipo="etapa" situacao={props.situacao} tamanho={16} />
-	{/if}
 	<span class="texto">{props.rotulo}</span>
 	{#if props.onEscolher}
 		<svg class="chevron" viewBox="0 0 7 12" width="7" height="12" aria-hidden="true">
@@ -49,7 +44,7 @@
 {#if props.onEscolher}
 	<button
 		type="button"
-		class="pilula tom-{tom}"
+		class="pilula cor-{cor}"
 		aria-haspopup="dialog"
 		aria-label={`Situação: ${props.rotulo}`}
 		onclick={props.onEscolher}
@@ -57,7 +52,7 @@
 		{@render miolo()}
 	</button>
 {:else}
-	<span class="pilula tom-{tom}">{@render miolo()}</span>
+	<span class="pilula cor-{cor}">{@render miolo()}</span>
 {/if}
 
 <style>
@@ -69,8 +64,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		padding: 0 10px 0 7px;
-		border: 0;
+		padding: 0 12px;
+		border: 1px solid transparent;
 		border-radius: 14px;
 		font: inherit;
 		font-size: 15px;
@@ -83,6 +78,10 @@
 		content: '';
 		position: absolute;
 		inset: -8px 0;
+	}
+	/* O chevron já dá peso visual à direita: 2px a menos desse lado. */
+	button.pilula {
+		padding-right: 10px;
 	}
 	button.pilula:active {
 		filter: brightness(0.96);
@@ -101,24 +100,33 @@
 		margin-left: 2px;
 		opacity: 0.55;
 	}
-	.tom-neutro {
-		background: var(--bloco-mobile);
-		color: var(--ds-color-neutral-700);
+	/* As cores do chip de situação do desktop, no tema claro (fundo 100, borda
+	   200, texto 600): tarefa = `.chip--neutral|brand|warning|attention|success`
+	   do app.css; etapa = `.etapa-status-toggle` idle/started/done de
+	   styles/stage-chips.css (wash/border/text, os mesmos degraus). */
+	.cor-neutral {
+		background: var(--ds-color-neutral-100);
+		border-color: var(--ds-color-neutral-200);
+		color: var(--ds-color-neutral-600);
 	}
-	.tom-primario {
-		background: var(--ds-color-primary-50);
-		color: var(--ds-color-primary-700);
+	.cor-brand {
+		background: var(--ds-color-primary-100);
+		border-color: var(--ds-color-primary-200);
+		color: var(--ds-color-primary-600);
 	}
-	.tom-atencao {
-		background: var(--ds-color-attention-50);
-		color: var(--ds-color-attention-700);
+	.cor-warning {
+		background: var(--ds-color-warning-100);
+		border-color: var(--ds-color-warning-200);
+		color: var(--ds-color-warning-600);
 	}
-	.tom-perigo {
-		background: var(--ds-color-danger-50);
-		color: var(--ds-color-danger-700);
+	.cor-attention {
+		background: var(--ds-color-attention-100);
+		border-color: var(--ds-color-attention-200);
+		color: var(--ds-color-attention-600);
 	}
-	.tom-sucesso {
-		background: var(--ds-color-success-50);
-		color: var(--ds-color-success-700);
+	.cor-success {
+		background: var(--ds-color-success-100);
+		border-color: var(--ds-color-success-200);
+		color: var(--ds-color-success-600);
 	}
 </style>

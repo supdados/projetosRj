@@ -1,8 +1,10 @@
 <script lang="ts">
 	/**
 	 * Célula da `GradeDeCampos`: rótulo 13 neutral-600 em cima, valor 17 numa
-	 * linha que corta no fim ("Demandar exclus…"). Com `onEscolher` vira botão
-	 * e abre a MESMA folha que a linha do cartão abria; sem ele, texto parado.
+	 * linha que corta no fim ("Demandar exclus…"); com `linhas={2}` o valor
+	 * quebra e só corta no fim da 2ª linha (Etapa da tarefa, na largura toda).
+	 * Com `onEscolher` vira botão e abre a MESMA folha que a linha do cartão
+	 * abria; sem ele, texto parado.
 	 *
 	 * Fios de 1 pixel físico: `fio` desenha o de baixo (16 recuado do lado de
 	 * fora); `esquerda` desenha o vertical entre as duas colunas.
@@ -27,14 +29,25 @@
 		onEscolher?: () => void;
 		/** Valor próprio (avatares, ícone + texto) no lugar de `valor`. */
 		conteudo?: Snippet;
+		/** Linhas do `valor` antes de cortar com "…" (padrão 1). */
+		linhas?: 1 | 2;
 	}
 
-	let { rotulo, valor = null, tom = 'padrao', posicao, fio = false, onEscolher, conteudo }: Props = $props();
+	let {
+		rotulo,
+		valor = null,
+		tom = 'padrao',
+		posicao,
+		fio = false,
+		onEscolher,
+		conteudo,
+		linhas = 1
+	}: Props = $props();
 </script>
 
 {#snippet miolo()}
 	<span class="rotulo">{rotulo}</span>
-	<span class="valor tom-{tom}">
+	<span class="valor tom-{tom}" class:duas-linhas={linhas === 2}>
 		{#if conteudo}{@render conteudo()}{:else}<span class="texto">{valor ?? ''}</span>{/if}
 	</span>
 {/snippet}
@@ -120,6 +133,16 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.duas-linhas {
+		white-space: normal;
+	}
+	.duas-linhas .texto {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow-wrap: anywhere;
 	}
 	.tom-perigo {
 		color: var(--ds-color-danger-600);

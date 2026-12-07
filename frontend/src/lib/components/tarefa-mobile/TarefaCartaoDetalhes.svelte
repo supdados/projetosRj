@@ -1,10 +1,11 @@
 <script lang="ts">
 	/**
 	 * Campos da tarefa no app mobile, em GRADE com o rótulo em cima do valor
-	 * (proposta "5 + 7 + 6" de 07/12/2026, `GradeDeCampos`): Responsável(is)
-	 * na largura toda (avatares empilhados + todos os nomes, cortando no fim:
-	 * o rótulo nunca corta), Prioridade | Tipo e Etapa | Criada em. A Situação
-	 * saiu daqui para a pílula do topo (`TarefaCabecalho`).
+	 * (proposta "5 + 7 + 6" de 07/12/2026, `GradeDeCampos`), na ordem do ajuste
+	 * do mesmo dia: Etapa na largura toda (o nome em até 2 linhas),
+	 * Prioridade | Tipo e Responsável(is) | Criada em. Responsáveis mostra SÓ
+	 * os avatares (até 3 empilhados e "+N"; os nomes vão no nome acessível).
+	 * A Situação saiu daqui para a pílula do topo (`TarefaCabecalho`).
 	 *
 	 * Cada célula abre a MESMA folha que a linha abria, com as mesmas travas:
 	 * responsáveis, prioridade e tipo para quem pode editar
@@ -50,13 +51,12 @@
 
 <GradeDeCampos rotulo="Detalhes da tarefa">
 	<CelulaDaGrade
-		rotulo={rotuloDosResponsaveis(detalhe.assignees.length)}
-		valor={temResponsaveis ? null : podeEditar ? 'Adicionar' : 'Nenhum'}
-		tom={temResponsaveis ? 'padrao' : 'apagado'}
+		rotulo="Etapa"
+		valor={detalhe.etapa?.descricao?.trim() || 'Nenhuma'}
 		posicao="larga"
+		linhas={2}
 		fio
-		onEscolher={toque('responsaveis', podeEditar)}
-		conteudo={temResponsaveis ? responsaveis : undefined}
+		onEscolher={toque('etapa', podeLigarEtapa)}
 	/>
 	<CelulaDaGrade
 		rotulo="Prioridade"
@@ -76,10 +76,12 @@
 		conteudo={tipo ? tipoComIcone : undefined}
 	/>
 	<CelulaDaGrade
-		rotulo="Etapa"
-		valor={detalhe.etapa?.descricao?.trim() || 'Nenhuma'}
+		rotulo={rotuloDosResponsaveis(detalhe.assignees.length)}
+		valor={temResponsaveis ? null : podeEditar ? 'Adicionar' : 'Nenhum'}
+		tom={temResponsaveis ? 'padrao' : 'apagado'}
 		posicao="esquerda"
-		onEscolher={toque('etapa', podeLigarEtapa)}
+		onEscolher={toque('responsaveis', podeEditar)}
+		conteudo={temResponsaveis ? responsaveis : undefined}
 	/>
 	<CelulaDaGrade
 		rotulo="Criada em"

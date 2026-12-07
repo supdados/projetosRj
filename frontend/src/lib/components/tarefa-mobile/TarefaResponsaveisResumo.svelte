@@ -5,9 +5,10 @@
 	 * Com `comNome`, o nome do primeiro vai ao lado do avatar (linha
 	 * "Responsável" da Nova tarefa).
 	 *
-	 * Com `pilha` (célula "Responsáveis" da grade do detalhe, proposta
-	 * "5 + 7 + 6" de 07/12/2026): até 3 avatares de 24 empilhados e TODOS os
-	 * nomes ao lado, cortando no fim ("Gustavo Pereira Lauro, Murilo Rich…").
+	 * Com `pilha` (célula "Responsáveis" da grade do detalhe, meia largura
+	 * desde o ajuste de 07/12/2026): SÓ os avatares, até 3 de 24 empilhados e
+	 * "+N" para o resto; os nomes não aparecem, mas TODOS formam o nome
+	 * acessível ("Flora Chang, Jose Hudson, Junior").
 	 *
 	 * Exemplo:
 	 *   <TarefaResponsaveisResumo responsaveis={tarefa.assignees} />
@@ -37,13 +38,13 @@
 </script>
 
 {#if pilha && grade.avatares.length > 0}
-	<span class="resumo em-pilha">
+	<span class="resumo em-pilha" role="img" aria-label={grade.nomes}>
 		<span class="empilhados" aria-hidden="true">
 			{#each grade.avatares as pessoa, indice (pessoa.id)}
 				<span class="avatar a24" style:z-index={grade.avatares.length - indice}>{iniciais(pessoa)}</span>
 			{/each}
 		</span>
-		<span class="nome nome-pilha">{grade.nomes}</span>
+		{#if grade.extras > 0}<span class="extras" aria-hidden="true">+{grade.extras}</span>{/if}
 	</span>
 {:else if !pilha && resumo.primeiro}
 	<span class="resumo" aria-label={comNome ? undefined : nomes} role={comNome ? undefined : 'img'}>
@@ -104,9 +105,6 @@
 		font-size: 17px;
 		line-height: 22px;
 		color: var(--ds-color-neutral-600);
-	}
-	.nome-pilha {
-		color: var(--ds-color-neutral-900);
 	}
 	.extras {
 		flex: none;

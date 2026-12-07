@@ -1,16 +1,19 @@
 <script lang="ts">
 	/**
 	 * Detalhe da ETAPA no celular (`/projetos/<id>?etapa=<id>`), no topo
-	 * "5 + 7 + 6" aprovado em 07/12/2026 (o mesmo da tarefa): voltar e "⋯"; o
-	 * cabeçalho em cartão (`TopoDoDetalheMobile`) com o ícone de etapa,
-	 * "Etapa 3.19" (código projeto.posição, `codigo`), a situação numa pílula
-	 * (abre a folha de situação para quem pode mudar), o nome tirado do texto
+	 * "5 + 7 + 6" aprovado em 07/12/2026 (o mesmo da tarefa): voltar e "⋯";
+	 * logo abaixo, o aviso danger-50 quando vencida ("Venceu há N dias. O prazo
+	 * era …", o PRIMEIRO item, acima do cartão: ajuste de 07/12/2026); o
+	 * cabeçalho em cartão (`TopoDoDetalheMobile`) com "Etapa 3.19" (código
+	 * projeto.posição, `codigo`, sem ícone), a situação numa pílula na cor do
+	 * fluxo, como no desktop (vencida não pinta a pílula; abre a folha de
+	 * situação para quem pode mudar), o nome tirado do texto
 	 * (`mancheteDoTexto`, só exibição) e o resto em 3 linhas com "Ler mais"
-	 * (leitor em tela cheia); no pé, o projeto, "10 de 14" e as setas ‹ › para
-	 * a etapa vizinha (`vizinhas`, `onTrocarDeEtapa`). Depois, o aviso
-	 * danger-50 quando vencida; os campos em grade (Início | Fim, vermelho se
-	 * vencida; Responsável); tarefas da etapa e o comentário único
-	 * (`EtapaComentario`, desenho 2B).
+	 * (abre o texto inteiro no próprio cartão; "Ler menos" recolhe; a etapa
+	 * vizinha das setas remonta esta tela, então volta recolhido); no pé, o projeto, "10 de 14" e as setas ‹ › para
+	 * a etapa vizinha (`vizinhas`, `onTrocarDeEtapa`). Depois, os campos em
+	 * grade (Início | Fim, vermelho se vencida; Responsável); tarefas da etapa e
+	 * o comentário único (`EtapaComentario`, desenho 2B).
 	 *
 	 * O PRÓXIMO PASSO real — "Iniciar etapa" (`toggle-iniciada`) e, iniciada,
 	 * "Concluir etapa" (`toggle`) — é o botão fixo do rodapé
@@ -23,18 +26,15 @@
 	 * (regras de `assert_etapa_editavel` e da criação de tarefa).
 	 *
 	 * O "⋯" do topo (só com alguma ação permitida, `acoesDaEtapa`) abre Editar
-	 * etapa e Excluir etapa (`EtapaAcoesMobile`). O "Editar" do leitor (só com
-	 * a ação Editar etapa) fecha o leitor e abre o mesmo "Editar etapa".
+	 * etapa e Excluir etapa (`EtapaAcoesMobile`): é por ali que o texto se edita.
 	 */
 	import { tick } from 'svelte';
 	import BotaoAcaoRodape from '$lib/components/mobile/BotaoAcaoRodape.svelte';
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
 	import CelulaDaGrade from '$lib/components/mobile/CelulaDaGrade.svelte';
 	import GradeDeCampos from '$lib/components/mobile/GradeDeCampos.svelte';
-	import LeitorDoTexto from '$lib/components/mobile/LeitorDoTexto.svelte';
 	import PilulaSituacao from '$lib/components/mobile/PilulaSituacao.svelte';
 	import TopoDoDetalheMobile from '$lib/components/mobile/TopoDoDetalheMobile.svelte';
-	import AppIcon from '$lib/components/AppIcon.svelte';
 	import EtapaTarefas from './EtapaTarefas.svelte';
 	import EtapaSituacaoFolha from './EtapaSituacaoFolha.svelte';
 	import ComentarioEtapaFolha from './ComentarioEtapaFolha.svelte';
@@ -110,10 +110,6 @@
 	let erroDoComentario = $state<string | null>(null);
 	let erroEl = $state<HTMLParagraphElement | null>(null);
 	let acoesAbertas = $state(false);
-	let acoesDaEtapaEl = $state<ReturnType<typeof EtapaAcoesMobile>>();
-	let lendo = $state(false);
-	/** "Editar" do leitor: o "Editar etapa" abre quando o leitor terminar de sair. */
-	let editarAoSairDoLeitor = false;
 
 	const nome = $derived(etapa.descricao?.trim() || 'Etapa sem nome');
 	const situacao = $derived(situacaoDaEtapa(etapa, hojeIso));
@@ -126,7 +122,6 @@
 	const comentario = $derived((etapa.comentarios ?? '').trim());
 	const acoes = $derived(acoesDaEtapa(etapa, podeEditar));
 	const rotuloDoCodigo = $derived(codigoDaEtapa(codigo));
-	const podeEditarTexto = $derived(acoes.includes('editar'));
 	/** Setas do pé só quando há ao menos uma vizinha (etapa única: nenhuma). */
 	const setas = $derived(
 		vizinhas && (vizinhas.anterior || vizinhas.proxima)
@@ -137,17 +132,6 @@
 	function seta(alvo: { id: number; codigo: string | null } | null): SetaDoTopo | null {
 		if (!alvo) return null;
 		return { rotulo: codigoDaEtapa(alvo.codigo), aoTocar: () => onTrocarDeEtapa(alvo.id) };
-	}
-
-	function editarPeloLeitor(): void {
-		editarAoSairDoLeitor = true;
-		lendo = false;
-	}
-
-	function aoSairDoLeitor(): void {
-		if (!editarAoSairDoLeitor) return;
-		editarAoSairDoLeitor = false;
-		acoesDaEtapaEl?.abrirEdicao();
 	}
 
 	async function irPara(alvo: FluxoDaEtapa): Promise<void> {
@@ -215,6 +199,13 @@
 		{/if}
 	</div>
 
+	{#if situacao === 'vencida' && etapa.data_fim}
+		<p class="alerta">
+			<strong>{textoDoAtraso(etapa.data_fim, hojeIso)}</strong>
+			O prazo era {formatIsoDatePartsBR(etapa.data_fim)}.
+		</p>
+	{/if}
+
 	<div class="cabecalho">
 		<TopoDoDetalheMobile
 			codigo={rotuloDoCodigo}
@@ -223,26 +214,17 @@
 			projeto={projetoTitulo}
 			posicaoNoPe={posicao ? `${posicao.numero} de ${posicao.total}` : null}
 			{setas}
-			onLerMais={() => (lendo = true)}
 		>
-			{#snippet icone()}<AppIcon id="etapa" size={20} />{/snippet}
 			{#snippet pilula()}
 				<PilulaSituacao
 					tipo="etapa"
-					{situacao}
+					situacao={fluxo}
 					rotulo={ROTULOS_DO_FLUXO[fluxo]}
 					onEscolher={podeMudar ? abrirSituacao : undefined}
 				/>
 			{/snippet}
 		</TopoDoDetalheMobile>
 	</div>
-
-	{#if situacao === 'vencida' && etapa.data_fim}
-		<p class="alerta">
-			<strong>{textoDoAtraso(etapa.data_fim, hojeIso)}</strong>
-			O prazo era {formatIsoDatePartsBR(etapa.data_fim)}.
-		</p>
-	{/if}
 
 	<div class="campos">
 		<GradeDeCampos rotulo="Detalhes da etapa">
@@ -301,7 +283,6 @@
 />
 
 <EtapaAcoesMobile
-	bind:this={acoesDaEtapaEl}
 	bind:aberta={acoesAbertas}
 	{projetoId}
 	{projetoTitulo}
@@ -309,16 +290,6 @@
 	{nome}
 	{acoes}
 	{onRecarregar}
-/>
-
-<LeitorDoTexto
-	open={lendo}
-	titulo={rotuloDoCodigo}
-	contexto={projetoTitulo}
-	texto={etapa.descricao ?? nome}
-	onFechar={() => (lendo = false)}
-	onEditar={podeEditarTexto ? editarPeloLeitor : undefined}
-	aoSumir={aoSairDoLeitor}
 />
 
 <ComentarioEtapaFolha

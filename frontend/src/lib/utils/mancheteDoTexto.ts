@@ -1,10 +1,11 @@
 /**
- * Nome e chapéu tirados do PRÓPRIO texto da tarefa ou da etapa, para o topo do
- * detalhe no celular (direção 7 da proposta "5 + 7 + 6", aprovada em
- * 07/12/2026). A tarefa não tem campo de título (a descrição é o título) e as
+ * Nome e chapéu tirados do PRÓPRIO texto da etapa, para o topo do detalhe no
+ * celular (direção 7 da proposta "5 + 7 + 6", aprovada em 07/12/2026). As
  * pessoas já escrevem "Nome: conteúdo" e "Categoria | Nome"; aqui isso vira
  * manchete. É SÓ exibição: o texto gravado nunca muda, e editar continua
- * editando o texto inteiro.
+ * editando o texto inteiro. A TAREFA deixou de usar esta regra no mesmo dia
+ * (pedido do usuário: a 1ª frase em negrito "não faz sentido"); ela mostra o
+ * texto como foi gravado (`textoDoTopo` em `topoDoDetalheMobile`).
  *
  * A regra, sobre o texto sem espaços nem "|" soltos nas pontas (e sem ":", ";"
  * ou "," solto no começo):

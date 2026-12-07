@@ -13,9 +13,6 @@
 	 * desktop. A exclusão vai direto à API (não pela store): a store fecharia
 	 * o detalhe e a tela piscaria "Carregando tarefa…" antes de sair.
 	 *
-	 * `abrirEdicao()` (via `bind:this`) abre a mesma folha "Descrição" sem
-	 * passar pela folha de ações: é o "Editar" do leitor do texto.
-	 *
 	 * Exemplo:
 	 *   <TarefaAcoesMobile bind:aberta {store} {detalhe} {projetoTitulo} acoes={['editar', 'excluir']}
 	 *     onMudou={avisarLista} onExcluida={onVoltar} />
@@ -75,16 +72,6 @@
 		if (acao === null || excluindo) return;
 		erro = null;
 		vista = acao;
-	}
-
-	/**
-	 * Abre a folha "Descrição" direto, sem a folha de ações: o "Editar" do
-	 * leitor em tela cheia (`LeitorDoTexto`), chamado quando ele já saiu.
-	 */
-	export function abrirEdicao(): void {
-		if (!acoes.includes('editar') || excluindo) return;
-		erro = null;
-		vista = 'editar';
 	}
 
 	function fecharDescricao(): void {

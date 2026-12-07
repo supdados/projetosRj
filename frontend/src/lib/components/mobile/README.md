@@ -18,7 +18,14 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
   `color-mix()`) e monta o `AvisoMobile`.
 - Variáveis herdadas por tudo: `--menu-base` (base da barra de abas, acima da barra do
   Safari; no app instalado `max(22px, env(safe-area-inset-bottom) - 12px)`), `--borda`
-  (margem lateral dos fixos, 20px até 480px de largura) e as do tema claro (abaixo).
+  (margem lateral dos fixos, 20px até 480px de largura), `--topo-titulo-mobile` (abaixo) e as
+  do tema claro (mais abaixo).
+- **Topo da tela:** quem COMEÇA por um título grande (Projetos, Tarefas, Notificações) usa
+  `padding-top: var(--topo-titulo-mobile)` (= área segura + 24). O Safari do iOS 26 desenha sob
+  a barra de status uma borda suave (desfoque) que avança ~20px página adentro mesmo parada; com
+  o título a 10–12px o alto das letras ficava embaçado (07/12). Quem começa pelos botões redondos
+  (detalhes, Pendentes, Coleções, Histórico) segue em `env(safe-area-inset-top) + 10px`. Topo
+  sticky (Início, Busca) não sofre: o Safari pinta a barra de status com a cor dele.
 - A tela é responsável por: `{#if $telaMobile}<MinhaTelaMobile/>{:else}…desktop…{/if}`, o
   próprio topo, padding inferior para não ficar sob a barra
   (`calc(var(--menu-base) + 82px)`) e montar a `BarraAbasMobile`.
@@ -457,53 +464,72 @@ drawer, filtros, dias, `voltaPeloHistorico`, `erroDoHistorico`) em `$lib/utils/h
 ## Topo do detalhe da tarefa e da etapa ("5 + 7 + 6", aprovado em 07/12/2026)
 
 Proposta em `~/Downloads/detalhe-tarefa-etapa-v2-2026-12-07/` (`recomendacao-5-7-6.html` e os PNG
-`recomendada-*`). Tarefa e etapa têm o MESMO topo: voltar e "⋯" (36, sem contexto na barra) e,
-embaixo, o cabeçalho em cartão `TopoDoDetalheMobile`; depois os campos em grade. Só nesses dois
-detalhes: o resto do app segue em linhas (`LinhaLista`).
+`recomendada-*`); ajustes do mesmo dia em `~/Downloads/detalhe-ajustes-2026-12-07/`. Tarefa e
+etapa têm o MESMO topo: voltar e "⋯" (36, sem contexto na barra); o aviso de atraso, quando há
+(só a etapa tem: "Venceu há N dias. O prazo era …"), é o PRIMEIRO item, entre a barra e o cartão;
+depois o cabeçalho em cartão `TopoDoDetalheMobile` e os campos em grade. Só nesses dois detalhes:
+o resto do app segue em linhas (`LinhaLista`).
 
-- **`TopoDoDetalheMobile`** (cartão branco raio 16, padding 14 16 0): 1ª linha com o ícone (20; o
-  `TaskTipoIcon` da tarefa ou o `etapa` de `appIcons`), o código em 13 bold maiúsculas neutral-600
-  e, à direita, o snippet `pilula`. Depois o chapéu (13 maiúsculas), o nome 17/24 semibold SEMPRE
-  inteiro e o resto do texto 17/24 neutral-700 em até 3 linhas: só quando passa disso (medido com
-  `ResizeObserver`) ele esmaece e aparece "Ler mais" (abre o `LeitorDoTexto`). Pé com fio: pasta +
+- **`TopoDoDetalheMobile`** (cartão branco raio 16, padding 14 16 0): 1ª linha de 28 (a altura da
+  pílula) com o código em 13 bold maiúsculas neutral-600, SEM ícone (ajuste de 07/12: tarefa e
+  etapa iguais; alinha à esquerda com o nome), e, à direita, o snippet `pilula`. Depois o texto,
+  em dois modos (`textoDoTopo`): ETAPA (padrão) com o chapéu (13 maiúsculas), o nome 17/24
+  semibold SEMPRE inteiro e o resto do texto 17/24 neutral-700 em até 3 linhas; TAREFA
+  (`comNome={false}`, pedido do usuário de 07/12: a 1ª frase em negrito "não faz sentido") com o
+  texto como foi gravado (todos os sinais e quebras de linha, sem nome nem chapéu), todo em 17/24
+  regular neutral-900, em até 4 linhas (texto curto aparece inteiro e não parece rodapé). Só
+  quando passa do corte (medido com `ResizeObserver`) ele esmaece e aparece "Ler mais". O toque abre o texto inteiro NO PRÓPRIO CARTÃO (sem esmaecido, quebras de linha de quem
+  escreveu) e o botão vira "Ler menos" (`aria-expanded`), o mesmo par do Resumo do projeto
+  (`ProjetoResumo`). O topo do cartão não sai do lugar (`rolagemAoAlternarTexto`: desfaz o ajuste
+  automático de rolagem); "Ler menos" lido lá embaixo, com o topo acima da tela, traz o topo de
+  volta até o `scroll-margin-top` (safe area + 12). O estado aberto é do componente: outra tarefa
+  (`{#key detalhe.id}` no `TarefaCabecalho`) ou outra etapa (`{#key}` do `ProjetoMobile`, setas
+  inclusive) remonta o cartão recolhido. Desde 07/12 não há leitor em tela cheia: editar o texto
+  é pelo "⋯" ("Editar descrição" / "Editar etapa"). Pé com fio: pasta +
   projeto (corta no fim) e o chip do código da etapa (`codigoNoPe`, "3.19") ou a posição
   (`posicaoNoPe`, "10 de 14"). `onPe` faz do pé um botão com chevron; `setas` desenha as setas ‹ ›
   (círculo 32 com borda, alvo 44, nome acessível "Etapa 2404.9"; apagada na ponta). Sem nome
   (texto sem corte natural), o texto inteiro é o corpo e o h1 (`tituloId`) vira o código, oculto.
-- **`PilulaSituacao`**: situação em pílula de 28 (raio 14, 15 semibold, ícone 16 da
-  `IconeSituacao`), na cor do tom do ícone (`desenhoDaSituacao`): cinza `--bloco-mobile`, azul
-  primary-50/700, âmbar attention-50/700, vermelho danger-50/700 (para ajustes; etapa vencida),
-  verde success-50/700. Com `onEscolher` é botão com chevron ("Situação: <rótulo>").
+- **`PilulaSituacao`**: situação em pílula de 28 (raio 14, 15 semibold, padding 12; 10 do lado do
+  chevron), SÓ texto (sem ícone desde 07/12), na cor do chip de situação do desktop — fundo 100,
+  borda 1px 200, texto 600 da régua: cinza `neutral` (não iniciada), azul `primary` (em andamento),
+  amarelo `warning` (para validação), laranja `attention` (para ajustes), verde `success`
+  (finalizada/concluída). Regra pura: `corDaPilulaDaTarefa(status)` (= `statusTone` + `chipClass`
+  de `utils/taskLabels.ts`, conferido no vitest) e `corDaPilulaDaEtapa(fluxo)` (= `.etapa-status-toggle`
+  idle/started/done de `styles/stage-chips.css`). A etapa pinta pelo FLUXO (`fluxoDaEtapa`, o que a
+  pílula escreve): o atraso NUNCA muda a cor; quem avisa é a faixa "Venceu há…". Com `onEscolher` é
+  botão com chevron ("Situação: <rótulo>").
 - **`GradeDeCampos` + `CelulaDaGrade`**: cartão em 2 colunas, rótulo 13 neutral-600 em cima do valor
-  17 (uma linha, corta no fim). `posicao` larga/esquerda/direita, `fio` = fio embaixo (16 recuado
-  de fora), fio vertical entre as colunas; `onEscolher` vira botão e abre a MESMA folha da linha;
-  `conteudo` troca o valor (avatares, ícone + texto); `tom` padrão/perigo/apagado (neutral-600).
-  Com o rótulo em cima, "Responsáveis" nunca corta.
-- **`LeitorDoTexto`**: página branca em tela cheia que sobe de baixo, "X | Tarefa #233 | Editar",
-  pasta + projeto em 15 cinza e o texto como foi gravado (17/26, quebras preservadas). "Editar" só
-  com a ação de editar o texto; o leitor fecha e a folha de sempre abre em `aoSumir`
-  (`TarefaAcoesMobile.abrirEdicao()` → `TarefaDescricaoFolha`; `EtapaAcoesMobile.abrirEdicao()` →
-  "Editar etapa"), nunca uma folha sobre outra.
+  17 (uma linha, corta no fim; `linhas={2}` quebra e só corta no fim da 2ª). `posicao`
+  larga/esquerda/direita, `fio` = fio embaixo (16 recuado de fora), fio vertical entre as colunas;
+  `onEscolher` vira botão e abre a MESMA folha da linha; `conteudo` troca o valor (avatares, ícone
+  + texto); `tom` padrão/perigo/apagado (neutral-600). Com o rótulo em cima, o rótulo nunca corta.
 - **Tarefa** (`tarefa-mobile/TarefaCabecalho` + `TarefaCartaoDetalhes`): "Tarefa #N" (o título do
-  drawer do desktop); a pílula abre a folha de situação para todos (como a linha de antes); pé
-  "projeto · 3.19 ›" abre a etapa da tarefa ou, sem etapa, o Resumo do projeto. Grade:
-  Responsável(is) na largura toda (`TarefaResponsaveisResumo pilha`: até 3 avatares de 24
-  empilhados + todos os nomes), Prioridade | Tipo (com o ícone), Etapa | Criada em, com as mesmas
-  travas de antes (`can_edit`; Etapa só sem etapa).
-- **Etapa** (`projeto-mobile/EtapaMobile`): "Etapa P.N" e a pílula (botão só para quem pode mudar
-  a situação); pé "projeto · 10 de 14" com as setas ‹ › para a etapa de fluxo vizinha (sem
-  trilha nem deslize; a seta TROCA a entrada do histórico, então o voltar sai das etapas de uma
-  vez). Depois o aviso de vencida e a grade Início | Fim (vermelho se vencida), Responsável.
-- Regras puras: `$lib/utils/mancheteDoTexto` (nome e chapéu, regra abaixo) e
-  `$lib/utils/topoDoDetalheMobile` (`codigoDaTarefa`, `codigoDaEtapa`, `codigoDaEtapaNoProjeto` —
-  TODAS as etapas por `ordem`, nulo = 0, depois `id` —, `etapasVizinhas`, `responsaveisDaGrade`).
-- **Nome derivado (só exibição; o texto gravado e a edição não mudam)**: sem espaços nem "|" nas
+  drawer do desktop); a descrição como foi gravada, sem nome derivado (`comNome={false}`); a pílula abre a folha de situação para todos (como a linha de antes); pé
+  "projeto · 3.19 ›" abre a etapa da tarefa ou, sem etapa, o Resumo do projeto. Sem aviso de
+  atraso (a tarefa não tem prazo). Grade (ajuste de 07/12): Etapa na largura toda (nome em até 2
+  linhas; "Nenhuma" sem etapa), Prioridade | Tipo (com o ícone), Responsável(is) | Criada em.
+  Responsáveis mostra SÓ os avatares (`TarefaResponsaveisResumo pilha`: até 3 de 24 empilhados e
+  "+N" para o resto, `responsaveisDaGrade`; nome acessível com todos os nomes; sem ninguém,
+  "Adicionar" para quem edita, "Nenhum" para os outros). Mesmas folhas e travas de antes
+  (`can_edit`; Etapa só abre "ligar etapa" quando a tarefa não tem etapa).
+- **Etapa** (`projeto-mobile/EtapaMobile`): o aviso de vencida (danger-50, raio 12) logo abaixo da
+  barra, acima do cartão; no cartão, "Etapa P.N" e a pílula (botão só para quem pode mudar a
+  situação); pé "projeto · 10 de 14" com as setas ‹ › para a etapa de fluxo vizinha (sem trilha
+  nem deslize; a seta TROCA a entrada do histórico, então o voltar sai das etapas de uma vez).
+  Depois a grade Início | Fim (vermelho se vencida), Responsável.
+- Regras puras: `$lib/utils/mancheteDoTexto` (nome e chapéu da etapa, regra abaixo) e
+  `$lib/utils/topoDoDetalheMobile` (`textoDoTopo`, `codigoDaTarefa`, `codigoDaEtapa`,
+  `codigoDaEtapaNoProjeto` — TODAS as etapas por `ordem`, nulo = 0, depois `id` —, `corDaPilulaDaTarefa`,
+  `corDaPilulaDaEtapa`, `rolagemAoAlternarTexto`, `etapasVizinhas`, `responsaveisDaGrade`).
+- **Nome derivado — SÓ NA ETAPA desde 07/12 (só exibição; o texto gravado e a edição não mudam)**:
+  sem espaços nem "|" nas
   pontas; tudo antes do último " | " é chapéu (trechos com " · "); o nome vai até o primeiro ":",
   ";", ".", "?" ou "!" seguido de espaço/fim, ou quebra de linha, se couber em 120 caracteres
   ("?" e "!" ficam no nome); senão o texto de até 120 vira nome inteiro; senão corta na 1ª vírgula
   que deixe 30 a 120 caracteres; sem corte, tudo é corpo. Nas 237 tarefas abertas do banco de
   dev: 144 inteiras, 27 na pontuação, 36 na vírgula, 30 sem corte, 129 chapéus (a conta da
-  proposta).
+  proposta, feita quando a regra valia também para a tarefa).
 - `LinhaLista` ganhou `rotuloInteiro` (o rótulo não encolhe; encolhe o valor/`fim`): usado na
   linha "Responsáveis" da Nova tarefa.
 
@@ -526,7 +552,7 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
   Etapas (volta pelo histórico quando veio dela; senão troca a entrada).
 - **Tarefa** (`tarefa-mobile/TarefaAcoesMobile`, "⋯" pelo `onAcoes` do `TarefaCabecalho`):
   "Editar descrição" com `can_edit` abre `TarefaDescricaoFolha` ("Descrição" | "Salvar",
-  `/campos`; também pelo "Editar" do leitor do texto); "Excluir tarefa" com `can_delete`
+  `/campos`); "Excluir tarefa" com `can_delete`
   confirma com o texto do drawer e volta para a tela de origem (`onVoltar`).
 - **Comentário e anexo** (`tarefa-mobile/TarefaItensAcoes`, regras em
   `$lib/utils/acoesComentarioAnexoMobile`): comentário com `can_edit`/`can_delete` e, para quem
@@ -578,7 +604,9 @@ sino e o menu não mudam, e quem abre `/notificacoes` numa tela larga vai ao In�
 (`goto('/dashboard', { replaceState: true })`, o padrão do Histórico).
 
 - Topo: `BotaoIconeMobile` voltar ("Voltar para o Início", `/dashboard`) e o título
-  "Notificações" 28 bold NA MESMA LINHA (pedido do usuário; o círculo fica onde está em Pendentes).
+  "Notificações" 28 bold NA MESMA LINHA (pedido do usuário). A linha começa em
+  `--topo-titulo-mobile` (o título fica abaixo do desfoque da barra de status), então o círculo
+  fica 14px abaixo do de Pendentes.
   Barra de abas com Início ativo; o "+" é o Novo projeto (a página monta o `NovoProjetoMobile`).
 - 1ª linha: os convites de coleção pendentes, um cartão com uma `LinhaLista` ("1 convite
   aguardando resposta" + "Responder" em primary-600, ícone `convite`), como no desktop.
