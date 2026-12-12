@@ -627,3 +627,60 @@ sino e o menu não mudam, e quem abre `/notificacoes` numa tela larga vai ao In�
   frase com o nome E o ator; defeito 41), `tituloDaNotificacao` ("Atualização" de reserva),
   `tempoRelativoDaNotificacao`, `rotuloDosConvites`, `hrefDosConvites`. Grupos da página:
   `secoesDasNotificacoes` em `$lib/utils/notificacoesMobile`.
+
+## Arquivar tarefas finalizadas
+
+O fluxo do card "Arquivar concluídas" do desktop (`ArchiveFinalizadasDialog`), com os mesmos
+textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
+
+- **Entrada:** "Arquivar concluídas" à direita do título "Concluídas N" (página Tarefas e aba
+  Tarefas do projeto) e de "Tarefas N" (detalhe da etapa), só quando há finalizadas não
+  arquivadas. Escopo = as finalizadas que a tela mostra (`task_ids`) + a área (página) ou o
+  projeto (aba e etapa); o servidor revalida situação e permissão.
+- **`ArquivarConcluidasMobile`** (`tarefas-mobile/`): consulta (`abrir(escopo)` via `bind:this`,
+  `bind:consultando` apaga a entrada), aviso do desktop quando não há o que a pessoa possa
+  arquivar (`flash.info`), erro no `flash`, sucesso "N tarefas arquivadas." no `AvisoMobile` e
+  `onArquivadas` para a tela buscar a lista de novo.
+- **`ArquivarConcluidasConfirmacao`**: a revisão na `ConfirmacaoMobile` — pergunta "Arquivar N
+  tarefas concluídas?", barra "N de M selecionadas · Revisar ⌄"; aberta, "Desmarcar todas" /
+  "Selecionar todas" e as linhas (`LinhaLista multipla`, projeto na 2ª linha quando o lote
+  mistura projetos); "Arquivar"/"Arquivando…" e "Cancelar".
+- **Kit:** `AcaoDoTitulo` (ação de texto 15 medium primary-600 à direita de um título, alvo 44,
+  a receita do "✎ Editar"); `TituloDoGrupo` ganhou `acao?: AcaoNoTitulo` (fora do h2);
+  `ConfirmacaoMobile` ganhou `conteudo?` (snippet entre a pergunta e a ação),
+  `confirmarDesativado?` e `ocupado?`.
+- **Desarquivar:** ver arquivadas continua no "Mostrar arquivadas" da folha Filtros; no detalhe
+  de uma tarefa arquivada, o "⋯" traz "Desarquivar tarefa" (para todos, como o botão da gaveta
+  do desktop; o servidor recusa quem não é autor nem admin), sem pergunta, com "Tarefa
+  desarquivada." no aviso (`acoesDaTarefa(permissoes, arquivada)`).
+- Regras e textos: `$lib/utils/arquivarConcluidasMobile` (o teste confere cada texto nos fontes
+  do desktop) e `$lib/utils/acoesDoDetalheMobile` (`AcaoDaTarefa`, `AVISO_DE_DESARQUIVADA`).
+
+## Editar projeto e importar modelo no detalhe
+
+- **Editar projeto** — 1ª linha do "⋯" do projeto (`acoesDoProjeto` → `'editar'`), só com
+  `can_edit` e fora de Finalizado (`projetoEditavel`). Abre `projeto-mobile/EditarProjetoFolha`
+  ("Cancelar | Editar projeto | Salvar") com os campos que o detalhe do desktop edita no lugar, na
+  ordem e com os textos de lá: título e descrição; Status, Prioridade, Tipo de entrega e Projeto
+  especial (folhas em `EditarProjetoEscolhas`, com a 1ª linha "Sem prioridade"/"Sem tipo"/"Sem
+  categoria" do menu do desktop; Status sem "Finalizado"); "Informações Adicionais" (Área
+  responsável na `InicioFolhaArea`, Órgão, Processo SEI); "EEGD - Estratégia Estadual de Governo
+  Digital" (`SecaoObjetivosMobile` com `podeRemover={false}`, cascata restaurada por
+  `CascataEegd.restaurar`); "Links e Observação" (`SecaoLinksMobile` com
+  `TEXTOS_DOS_LINKS_DO_DETALHE`). O período não aparece (é derivado). `ProjetoAcoesMobile` grava
+  um `POST /inline` só com o que mudou e mostra "Projeto atualizado"; a recusa do backend fica no
+  topo da folha. Enter num campo de uma linha só fecha o teclado.
+- Regras: `$lib/utils/edicaoProjetoMobile` (`rascunhoDoProjeto`, `mudancasDoProjeto` — texto
+  aparado e vazio = `null`, EEGD inteira quando um nível muda, link sem endereço sai e nome vazio
+  mantém o gravado —, `podeSalvarProjeto`, `opcoesDeStatus`, `areasDoProjeto`, `siglaDaArea`).
+- **Importar modelo** — na aba Etapas, "Importar modelo" (sem "+") logo abaixo de "Nova etapa +";
+  no vazio, `CartaoVazio` com `outraAcao`. Só para quem cria etapas. Abre
+  `projeto-mobile/ImportarModeloFolha` ("Cancelar | Importar modelo | Importar"): Modelo
+  (`FolhaEscolhaLista` com busca e `obrigatoria`), Data de início (`LinhaDataDoCadastro`, hoje por
+  padrão), prévia "Etapas do modelo" com datas estimadas, total e a nota do desktop;
+  `POST …/importar-modelo`; aviso "N etapas importadas do modelo.". A conta da prévia é a do
+  desktop, agora comum: `$lib/utils/previaImportarModelo` (o `ImportModelModal` usa a mesma).
+- Peças do kit que ganharam opção: `FolhaEscolhaLista` (`opcaoVazia`, `obrigatoria`),
+  `CartaoVazio` (`outraAcao`), `SecaoLinksMobile` (`textos`), `SecaoObjetivosMobile`
+  (`podeRemover`); novas: `LinhaDataDoCadastro` (também na seção Etapas do Novo projeto) e a action
+  `$lib/actions/crescerComTexto`.
