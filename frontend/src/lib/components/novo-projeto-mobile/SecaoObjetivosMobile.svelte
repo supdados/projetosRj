@@ -12,6 +12,10 @@
 	 *
 	 * O estado vive na `CascataEegd` do fluxo (sobrevive a ir e voltar do resumo).
 	 *
+	 * Também é a parte EEGD do "Editar projeto" (`projeto-mobile/EditarProjetoFolha`),
+	 * com `podeRemover={false}`: no detalhe do desktop o objetivo se troca, mas
+	 * não se apaga (o `InlineCombobox` não tem a opção vazia).
+	 *
 	 * Exemplo:
 	 *   <SecaoObjetivosMobile {objetivos} {cascata} />
 	 */
@@ -25,9 +29,11 @@
 	interface Props {
 		objetivos: readonly ObjetivoCatalogo[];
 		cascata: CascataEegd;
+		/** Linha "Remover objetivo" ao alterar (o Novo projeto tem; o detalhe não). */
+		podeRemover?: boolean;
 	}
 
-	let { objetivos, cascata }: Props = $props();
+	let { objetivos, cascata, podeRemover = true }: Props = $props();
 
 	let alterandoObjetivo = $state(false);
 	let trocandoResultado = $state(false);
@@ -92,7 +98,7 @@
 					/>
 				{/each}
 			</div>
-			{#if objetivo}
+			{#if objetivo && podeRemover}
 				<LinhaAcaoMobile rotulo="Remover objetivo" mais={false} fioAcima onAcionar={() => escolherObjetivo('')} />
 			{/if}
 		{/snippet}

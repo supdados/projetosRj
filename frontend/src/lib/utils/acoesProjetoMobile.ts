@@ -4,6 +4,10 @@
  * MESMOS textos do desktop.
  *
  * Onde mora cada ação no desktop e quem a vê:
+ * - Editar projeto: no desktop cada campo do detalhe se edita no lugar (e a
+ *   lista de projetos tem o lápis "Editar projeto"); só com `can_edit` e fora
+ *   de Finalizado (`fieldsLocked`). No celular os campos se editam juntos numa
+ *   folha (`EditarProjetoFolha`).
  * - Compartilhar: botão do `ProjectHeader`, só com `permissions.can_manage_members`
  *   (o servidor já embute a flag de convites e o papel gestor por área).
  * - Projetos relacionados e Ver histórico: botões do divisor "Detalhes do Projeto",
@@ -16,13 +20,15 @@
  *
  * Exemplo:
  *   acoesDoProjeto({ project: { status: 'Vigente' }, permissions: { can_edit: true } })
- *   // → ['relacionados', 'historico', 'concluir']
+ *   // → ['editar', 'relacionados', 'historico', 'concluir']
  */
 
 import { ApiClientError } from '$lib/api/client';
+import { projetoEditavel } from '$lib/utils/permissaoDoProjetoMobile';
 import type { ProjectDetailData } from '$lib/types/projectDetail';
 
 export type AcaoDoProjeto =
+	| 'editar'
 	| 'compartilhar'
 	| 'relacionados'
 	| 'historico'
@@ -51,6 +57,7 @@ export interface ConfirmacaoDoProjeto {
  * confirmações).
  */
 export const ROTULOS_DAS_ACOES_DO_PROJETO: Readonly<Record<AcaoDoProjeto, string>> = {
+	editar: 'Editar projeto',
 	compartilhar: 'Compartilhar',
 	relacionados: 'Projetos relacionados',
 	historico: 'Ver histórico',
@@ -74,16 +81,18 @@ function acaoDeStatus(dados: ProjetoParaAcoes): AcaoDoProjeto | null {
 }
 
 /**
- * Linhas da folha do "⋯", na ordem: Compartilhar, Projetos relacionados, Ver
- * histórico, Concluir/Reabrir e, por último, Excluir (a única destrutiva).
+ * Linhas da folha do "⋯", na ordem: Editar projeto, Compartilhar, Projetos
+ * relacionados, Ver histórico, Concluir/Reabrir e, por último, Excluir (a
+ * única destrutiva).
  *
  * Exemplo:
  *   acoesDoProjeto({ project: { status: 'Finalizado' },
  *     permissions: { can_edit: true, can_manage: true, can_manage_members: true } })
- *   // → ['compartilhar', 'relacionados', 'historico', 'reabrir', 'excluir']
+ *   // → ['compartilhar', 'relacionados', 'historico', 'reabrir', 'excluir']  (Finalizado: sem Editar)
  */
 export function acoesDoProjeto(dados: ProjetoParaAcoes): AcaoDoProjeto[] {
 	const acoes: AcaoDoProjeto[] = [];
+	if (projetoEditavel(dados)) acoes.push('editar');
 	if (dados.permissions.can_manage_members) acoes.push('compartilhar');
 	acoes.push('relacionados', 'historico');
 	const status = acaoDeStatus(dados);

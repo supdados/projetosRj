@@ -27,15 +27,16 @@ describe('acoesDoProjeto', () => {
 		expect(acoesDoProjeto(projetoDeTeste('Vigente', LEITOR))).toEqual(['relacionados', 'historico']);
 	});
 
-	it('editor de projeto Vigente ganha Concluir, mas não Excluir nem Compartilhar', () => {
+	it('editor de projeto Vigente ganha Editar e Concluir, mas não Excluir nem Compartilhar', () => {
 		expect(acoesDoProjeto(projetoDeTeste('Vigente', EDITOR))).toEqual([
+			'editar',
 			'relacionados',
 			'historico',
 			'concluir'
 		]);
 	});
 
-	it('projeto Finalizado troca Concluir por Reabrir', () => {
+	it('projeto Finalizado troca Concluir por Reabrir e fica sem Editar (só leitura)', () => {
 		expect(acoesDoProjeto(projetoDeTeste('Finalizado', EDITOR))).toEqual([
 			'relacionados',
 			'historico',
@@ -43,13 +44,14 @@ describe('acoesDoProjeto', () => {
 		]);
 	});
 
-	it('status legado (Suspenso, fora do tipo atual) não tem Concluir nem Reabrir', () => {
+	it('status legado (Suspenso, fora do tipo atual) não tem Concluir nem Reabrir, mas edita', () => {
 		const suspenso = 'Suspenso' as unknown as ProjectStatus;
-		expect(acoesDoProjeto(projetoDeTeste(suspenso, EDITOR))).toEqual(['relacionados', 'historico']);
+		expect(acoesDoProjeto(projetoDeTeste(suspenso, EDITOR))).toEqual(['editar', 'relacionados', 'historico']);
 	});
 
-	it('gestor vê tudo, com Compartilhar no topo e Excluir por último', () => {
+	it('gestor vê tudo, com Editar no topo e Excluir por último', () => {
 		expect(acoesDoProjeto(projetoDeTeste('Vigente', GESTOR))).toEqual([
+			'editar',
 			'compartilhar',
 			'relacionados',
 			'historico',
@@ -65,6 +67,7 @@ describe('acoesDoProjeto', () => {
 
 	it('chaves ausentes (backend antigo) valem como negadas', () => {
 		expect(acoesDoProjeto(projetoDeTeste('Vigente', { can_edit: true }))).toEqual([
+			'editar',
 			'relacionados',
 			'historico',
 			'concluir'
@@ -90,6 +93,7 @@ describe('tomDaRecusaDeConcluir', () => {
 
 describe('textos', () => {
 	it('rótulos em caixa de frase, com os verbos do desktop', () => {
+		expect(ROTULOS_DAS_ACOES_DO_PROJETO.editar).toBe('Editar projeto');
 		expect(ROTULOS_DAS_ACOES_DO_PROJETO.historico).toBe('Ver histórico');
 		expect(ROTULOS_DAS_ACOES_DO_PROJETO.excluir).toBe('Excluir projeto');
 	});

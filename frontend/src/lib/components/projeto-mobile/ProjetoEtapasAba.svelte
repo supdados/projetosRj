@@ -11,13 +11,18 @@
 	 * para quem pode criar); sem etapas abertas, ela vai num cartão próprio
 	 * antes de Concluídas; projeto sem nenhuma etapa mostra o `CartaoVazio`.
 	 *
+	 * Logo abaixo de "Nova etapa +" vem "Importar modelo" (sem "+"), que abre a
+	 * folha de importar modelo de etapas — no desktop o botão mora no cabeçalho
+	 * da seção Etapas e no vazio dela; o vazio daqui também traz as duas.
+	 *
 	 * Grupos pela regra de `utils/etapasMobile.ts` (`iniciada`/`done`/prazo);
 	 * reuniões Google não entram. `destaqueId` pinta a linha de primary-50
 	 * (etapa recém-criada).
 	 *
 	 * Exemplo:
 	 *   <ProjetoEtapasAba etapas={dados.etapas} {hojeIso} podeCriar={podeEditar}
-	 *     {destaqueId} onNovaEtapa={abrirNovaEtapa} onAbrirEtapa={abrirEtapa} />
+	 *     {destaqueId} onNovaEtapa={abrirNovaEtapa} onAbrirEtapa={abrirEtapa}
+	 *     onImportarModelo={abrirImportar} />
 	 */
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
@@ -35,9 +40,18 @@
 		destaqueId: number | null;
 		onNovaEtapa: () => void;
 		onAbrirEtapa: (etapaId: number) => void;
+		/** Abre "Importar modelo" (só para quem pode criar etapas). */
+		onImportarModelo?: () => void;
 	}
 
-	let { etapas, hojeIso, podeCriar, destaqueId, onNovaEtapa, onAbrirEtapa }: Props = $props();
+	let { etapas, hojeIso, podeCriar, destaqueId, onNovaEtapa, onAbrirEtapa, onImportarModelo }: Props =
+		$props();
+
+	const importar = $derived(
+		podeCriar && onImportarModelo
+			? { rotulo: 'Importar modelo', aoTocar: onImportarModelo, abreDialogo: true }
+			: undefined
+	);
 
 	let concluidasAbertas = $state(false);
 
@@ -51,6 +65,9 @@
 
 {#snippet novaEtapa()}
 	<LinhaAcaoMobile rotulo="Nova etapa" abreDialogo onAcionar={onNovaEtapa} />
+	{#if importar}
+		<LinhaAcaoMobile rotulo={importar.rotulo} mais={false} fioAcima abreDialogo onAcionar={importar.aoTocar} />
+	{/if}
 {/snippet}
 
 <div class="etapas">
@@ -59,6 +76,7 @@
 			icone="etapas"
 			texto="Nenhuma etapa neste projeto."
 			acao={podeCriar ? { rotulo: 'Nova etapa', aoTocar: onNovaEtapa, abreDialogo: true } : undefined}
+			outraAcao={importar}
 		/>
 	{:else if podeCriar && grupoDaNovaEtapa === null}
 		<div class="cartao sozinho">{@render novaEtapa()}</div>

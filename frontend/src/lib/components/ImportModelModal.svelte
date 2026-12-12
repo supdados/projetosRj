@@ -24,8 +24,8 @@
 	import type { StageTemplateOption } from '$lib/types/projectDetail';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
 	import { fetchTemplateStages, type TemplateStage } from '$lib/api/projects';
-	import { addBusinessDays, nextBusinessDay } from '$lib/utils/businessDays';
-	import { formatDateBR, formatIsoDatePartsBR } from '$lib/utils/dateFormat';
+	import { formatIsoDatePartsBR } from '$lib/utils/dateFormat';
+	import { etapasDaPrevia, totalDeDiasDaPrevia } from '$lib/utils/previaImportarModelo';
 	import Modal from '$lib/components/Modal.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
@@ -128,49 +128,14 @@
 		return () => controller.abort();
 	});
 
-	/** Uma linha do preview: número, nome, datas calculadas e duração. */
-	interface PreviewStage {
-		order: number;
-		name: string;
-		duration: number;
-		startLabel: string;
-		endLabel: string;
-	}
-
 	/**
-	 * Etapas com datas calculadas, acumulando as durações (em dias úteis) a partir
-	 * da data de início. Cada etapa começa no próximo dia útil após o fim da
-	 * anterior; a duração D ocupa D dias úteis (início inclusive). Estimativa — o
-	 * servidor grava as datas reais considerando feriados.
+	 * Etapas com datas calculadas em dias úteis a partir da data de início
+	 * (estimativa: o servidor grava as reais considerando feriados). A conta é
+	 * compartilhada com o "Importar modelo" do celular (`utils/previaImportarModelo`).
 	 */
-	const previewStages = $derived.by<PreviewStage[]>(() => {
-		if (stages.length === 0 || !startDate) return [];
-		const parsed = new Date(`${startDate}T00:00:00Z`);
-		if (Number.isNaN(parsed.getTime())) return [];
+	const previewStages = $derived(etapasDaPrevia(stages, startDate));
 
-		const rows: PreviewStage[] = [];
-		let cursor = nextBusinessDay(parsed);
-		for (const stage of stages) {
-			const duration = stage.duration > 0 ? stage.duration : 1;
-			const start = cursor;
-			// Duração inclui o dia de início, logo o fim soma (duração - 1) dias úteis.
-			const end = addBusinessDays(start, duration - 1);
-			rows.push({
-				order: stage.order,
-				name: stage.name,
-				duration,
-				startLabel: formatDateBR(start),
-				endLabel: formatDateBR(end)
-			});
-			// Próxima etapa começa no dia útil seguinte ao fim desta.
-			cursor = addBusinessDays(end, 1);
-		}
-		return rows;
-	});
-
-	const previewTotalDays = $derived(
-		previewStages.reduce((sum, row) => sum + row.duration, 0)
-	);
+	const previewTotalDays = $derived(totalDeDiasDaPrevia(previewStages));
 
 	// O toast de sucesso é da página, que tem a contagem real do servidor
 	// (`etapas_criadas`); aqui só se dispara a ação.

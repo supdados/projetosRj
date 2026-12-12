@@ -1,7 +1,9 @@
 <script lang="ts">
 	/**
 	 * Tudo o que sai do "⋯" do detalhe do projeto no celular: a folha de ações
-	 * (`ProjetoAcoesFolha`), as folhas Compartilhar e Projetos relacionados, as
+	 * (`ProjetoAcoesFolha`), o "Editar projeto" (`EditarProjetoFolha`, gravado
+	 * pelo `/inline` do desktop só com o que mudou e com o aviso "Projeto
+	 * atualizado"), as folhas Compartilhar e Projetos relacionados, as
 	 * confirmações de Reabrir e Excluir e as chamadas de Concluir, Reabrir e
 	 * Excluir, com as MESMAS APIs, regras e textos do desktop.
 	 *
@@ -18,6 +20,7 @@
 	import { base } from '$app/paths';
 	import ConfirmacaoMobile from '$lib/components/mobile/ConfirmacaoMobile.svelte';
 	import ProjetoAcoesFolha from './ProjetoAcoesFolha.svelte';
+	import EditarProjetoFolha from './EditarProjetoFolha.svelte';
 	import CompartilharProjetoFolha from './CompartilharProjetoFolha.svelte';
 	import RelacionadosFolha from './RelacionadosFolha.svelte';
 	import { concludeProject, updateProjectInline } from '$lib/api/projectDetail';
@@ -26,6 +29,12 @@
 	import { flash } from '$lib/stores/flash';
 	import { invalidateAssigneeCandidates } from '$lib/utils/assigneeCandidates';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
+	import {
+		AVISO_PROJETO_ATUALIZADO,
+		FALHA_AO_ATUALIZAR_PROJETO,
+		mudancasDoProjeto,
+		type RascunhoDoProjeto
+	} from '$lib/utils/edicaoProjetoMobile';
 	import {
 		acoesDoProjeto,
 		concluirLiberado,
@@ -50,13 +59,15 @@
 	let { aberta, projetoId, dados, onFechar, onRecarregar }: Props = $props();
 
 	/** O que abre depois que a folha de ações sumir. */
-	type Seguinte = 'compartilhar' | 'relacionados' | 'reabrir' | 'excluir';
+	type Seguinte = 'editar' | 'compartilhar' | 'relacionados' | 'reabrir' | 'excluir';
 
 	let proxima: Seguinte | null = null;
-	let folha = $state<'compartilhar' | 'relacionados' | null>(null);
+	let folha = $state<'editar' | 'compartilhar' | 'relacionados' | null>(null);
 	let pergunta = $state<'reabrir' | 'excluir' | null>(null);
 	let concluindo = $state(false);
 	let excluindo = $state(false);
+	let salvando = $state(false);
+	let erroDaEdicao = $state<string | null>(null);
 
 	const titulo = $derived(dados.project.titulo);
 	const acoes = $derived(acoesDoProjeto(dados));
@@ -77,8 +88,31 @@
 	function abrirProxima(): void {
 		const seguinte = proxima;
 		proxima = null;
-		if (seguinte === 'compartilhar' || seguinte === 'relacionados') folha = seguinte;
+		if (seguinte === 'editar') erroDaEdicao = null;
+		if (seguinte === 'editar' || seguinte === 'compartilhar' || seguinte === 'relacionados') folha = seguinte;
 		else if (seguinte) pergunta = seguinte;
+	}
+
+	/** Um pedido só, com o que mudou; a recusa do backend fica no topo da folha. */
+	async function salvarEdicao(original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto): Promise<void> {
+		const corpo = mudancasDoProjeto(original, rascunho);
+		if (salvando || Object.keys(corpo).length === 0) return;
+		salvando = true;
+		erroDaEdicao = null;
+		try {
+			await updateProjectInline(projetoId, corpo);
+			folha = null;
+			avisoMobile.mostrar({ texto: AVISO_PROJETO_ATUALIZADO });
+			await onRecarregar();
+		} catch (falha) {
+			if (!semSessao(falha)) erroDaEdicao = mensagemDoErro(falha, FALHA_AO_ATUALIZAR_PROJETO);
+		} finally {
+			salvando = false;
+		}
+	}
+
+	function cancelarEdicao(): void {
+		if (!salvando) folha = null;
 	}
 
 	async function concluir(): Promise<void> {
@@ -155,6 +189,18 @@
 	{onFechar}
 	aoSumir={abrirProxima}
 />
+
+{#if acoes.includes('editar')}
+	<EditarProjetoFolha
+		open={folha === 'editar'}
+		projeto={dados.project}
+		opcoes={dados.options}
+		enviando={salvando}
+		erro={erroDaEdicao}
+		onCancelar={cancelarEdicao}
+		onSalvar={salvarEdicao}
+	/>
+{/if}
 
 {#if acoes.includes('compartilhar')}
 	<CompartilharProjetoFolha open={folha === 'compartilhar'} {projetoId} onFechar={fecharCompartilhar} />

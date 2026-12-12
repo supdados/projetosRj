@@ -10,6 +10,8 @@
 	 *   ("Limpar filtros"). Ex.: o filtro não achou nada.
 	 *
 	 * Sem `acao` (ex.: quem não pode criar), fica só o ícone e a frase.
+	 * `outraAcao` acrescenta uma 2ª linha, sem "+", abaixo da primeira (o vazio
+	 * de Etapas do desktop oferece "Adicionar etapa" e "Importar modelo").
 	 * `titulo` (só no cheio) põe uma frase 17 semibold acima do texto, para
 	 * vazios de duas linhas como os da tela Busca.
 	 *
@@ -30,9 +32,11 @@
 		acao?: AcaoDoVazio;
 		/** Frase de destaque acima do texto (só no cheio). */
 		titulo?: string;
+		/** 2ª ação, em texto, abaixo da primeira (ex.: "Importar modelo"). */
+		outraAcao?: AcaoDoVazio;
 	}
 
-	let { texto, icone, leve = false, acao, titulo }: Props = $props();
+	let { texto, icone, leve = false, acao, titulo, outraAcao }: Props = $props();
 
 	const tamanho = $derived(leve ? 22 : 40);
 </script>
@@ -81,6 +85,15 @@
 			fioAcima
 			abreDialogo={acao.abreDialogo ?? false}
 			onAcionar={acao.aoTocar}
+		/>
+	{/if}
+	{#if outraAcao}
+		<LinhaAcaoMobile
+			rotulo={outraAcao.rotulo}
+			mais={false}
+			fioAcima
+			abreDialogo={outraAcao.abreDialogo ?? false}
+			onAcionar={outraAcao.aoTocar}
 		/>
 	{/if}
 </div>

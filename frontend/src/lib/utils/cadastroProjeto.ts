@@ -174,6 +174,39 @@ export function resumoDosLinks(preenchidos: number, total: number, personalizado
 	return `${base} Limite de ${MAX_LINKS_PERSONALIZADOS} links personalizados atingido.`;
 }
 
+/** Título e placeholder de um dos 3 links fixos (GitHub, documentação, produto). */
+export interface TextoDoLinkFixo {
+	titulo: string;
+	placeholder: string;
+}
+
+/**
+ * Textos da seção de links do celular (`SecaoLinksMobile`): os do Novo projeto
+ * (`CriarProjetoModal`) ou os do detalhe do desktop ("Editar projeto").
+ */
+export interface TextosDosLinks {
+	github: TextoDoLinkFixo;
+	documentacao: TextoDoLinkFixo;
+	produto: TextoDoLinkFixo;
+	/** Título do cartão de um link personalizado ainda sem nome. */
+	personalizado: string;
+	nomePlaceholder: string;
+	adicionar: string;
+	/** Linha "N de M itens preenchidos." (só o modal de criação tem). */
+	comResumo: boolean;
+}
+
+/** Os textos do Novo projeto (seção 3 de 4 do `CriarProjetoModal`). */
+export const TEXTOS_DOS_LINKS_DO_CADASTRO: TextosDosLinks = {
+	github: { titulo: 'Link GitHub', placeholder: 'https://github.com/...' },
+	documentacao: { titulo: 'Link documentação', placeholder: 'https://...' },
+	produto: { titulo: 'Link para o produto', placeholder: 'https://...' },
+	personalizado: 'Link personalizado',
+	nomePlaceholder: 'Nome do link (ex.: Painel de BI)',
+	adicionar: 'Adicionar link personalizado',
+	comResumo: true
+};
+
 /** O que foi gravado no cadastro, para a ficha do "Cadastro concluído". */
 export interface DadosDaFicha {
 	area: string;

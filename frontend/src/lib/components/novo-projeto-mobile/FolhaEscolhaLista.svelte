@@ -6,6 +6,12 @@
 	 * quando há algo escolhido (o "Selecione…" do desktop, que zera o campo).
 	 * Tocar numa linha escolhe e fecha.
 	 *
+	 * Editar projeto (detalhe do desktop): `opcaoVazia` põe a opção que zera o
+	 * campo como 1ª linha, com o texto do menu do desktop ("Sem prioridade",
+	 * "Sem tipo", "Sem categoria"), e tira o "Limpar" (seria a mesma função
+	 * duas vezes); `obrigatoria` tira o "Limpar" de campo que não fica vazio
+	 * (Status, Modelo).
+	 *
 	 * Exemplo:
 	 *   <FolhaEscolhaLista open={folha === 'tipo'} titulo="Tipo de entrega"
 	 *     opcoes={tipos.map((t) => ({ valor: t, rotulo: t }))} valor={tipo}
@@ -29,6 +35,10 @@
 		onFechar: () => void;
 		/** Ícone de 22 de cada opção (tipo de entrega, projeto especial). */
 		iconeDaOpcao?: Snippet<[string]>;
+		/** 1ª linha que zera o campo ('' = valor), no lugar do "Limpar". */
+		opcaoVazia?: string;
+		/** Campo sem valor vazio: nada de "Limpar". */
+		obrigatoria?: boolean;
 	}
 
 	let {
@@ -39,15 +49,22 @@
 		comBusca = false,
 		onEscolher,
 		onFechar,
-		iconeDaOpcao
+		iconeDaOpcao,
+		opcaoVazia,
+		obrigatoria = false
 	}: Props = $props();
 
 	let termo = $state('');
 
+	const todas = $derived<readonly OpcaoDaFolha[]>(
+		opcaoVazia === undefined ? opcoes : [{ valor: '', rotulo: opcaoVazia }, ...opcoes]
+	);
+	const comLimpar = $derived(Boolean(valor) && opcaoVazia === undefined && !obrigatoria);
+
 	const visiveis = $derived.by(() => {
 		const busca = normalizeSearchText(termo.trim());
-		if (!busca) return opcoes;
-		return opcoes.filter((opcao) => normalizeSearchText(opcao.rotulo).includes(busca));
+		if (!busca) return todas;
+		return todas.filter((opcao) => normalizeSearchText(opcao.rotulo).includes(busca));
 	});
 
 	$effect(() => {
@@ -69,7 +86,7 @@
 	{titulo}
 	{onFechar}
 	fixoNoTopo={comBusca ? busca : undefined}
-	acao={valor ? { rotulo: 'Limpar', aoTocar: () => escolher('') } : undefined}
+	acao={comLimpar ? { rotulo: 'Limpar', aoTocar: () => escolher('') } : undefined}
 >
 	<div role="radiogroup" aria-label={titulo}>
 		{#each visiveis as opcao (opcao.valor)}

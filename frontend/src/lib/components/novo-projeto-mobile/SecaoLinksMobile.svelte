@@ -5,13 +5,22 @@
 	 * links personalizados (nome + endereço; "Remover link" no rótulo). No fim,
 	 * "Adicionar link personalizado" e a contagem "N de M itens preenchidos.".
 	 *
+	 * `textos` troca os rótulos: no "Editar projeto" valem os do detalhe do
+	 * desktop (`TEXTOS_DOS_LINKS_DO_DETALHE`: "Github", "Adicionar link"…, sem a
+	 * contagem de preenchidos).
+	 *
 	 * Exemplo:
 	 *   <SecaoLinksMobile bind:github bind:documentacao bind:produto bind:personalizados />
 	 */
 	import { tick } from 'svelte';
 	import CampoDoCadastro from './CampoDoCadastro.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
-	import { MAX_LINKS_PERSONALIZADOS, resumoDosLinks } from '$lib/utils/cadastroProjeto';
+	import {
+		MAX_LINKS_PERSONALIZADOS,
+		TEXTOS_DOS_LINKS_DO_CADASTRO,
+		resumoDosLinks,
+		type TextosDosLinks
+	} from '$lib/utils/cadastroProjeto';
 	import type { LinkPersonalizado } from './tipos';
 
 	interface Props {
@@ -19,13 +28,15 @@
 		documentacao: string;
 		produto: string;
 		personalizados: LinkPersonalizado[];
+		textos?: TextosDosLinks;
 	}
 
 	let {
 		github = $bindable(),
 		documentacao = $bindable(),
 		produto = $bindable(),
-		personalizados = $bindable()
+		personalizados = $bindable(),
+		textos = TEXTOS_DOS_LINKS_DO_CADASTRO
 	}: Props = $props();
 
 	let listaEl = $state<HTMLDivElement | null>(null);
@@ -34,7 +45,9 @@
 		[github, documentacao, produto].filter((valor) => valor.trim() !== '').length +
 			personalizados.filter((link) => link.label.trim() !== '' && link.url.trim() !== '').length
 	);
-	const resumo = $derived(resumoDosLinks(preenchidos, 3 + personalizados.length, personalizados.length));
+	const resumo = $derived(
+		textos.comResumo ? resumoDosLinks(preenchidos, 3 + personalizados.length, personalizados.length) : ''
+	);
 
 	/** Adicionar já é intenção de digitar: foca o nome do link novo. */
 	async function adicionar(): Promise<void> {
@@ -70,14 +83,14 @@
 	</CampoDoCadastro>
 {/snippet}
 
-{@render endereco('Link GitHub', 'https://github.com/...', github, (novo) => (github = novo))}
-{@render endereco('Link documentação', 'https://...', documentacao, (novo) => (documentacao = novo))}
-{@render endereco('Link para o produto', 'https://...', produto, (novo) => (produto = novo))}
+{@render endereco(textos.github.titulo, textos.github.placeholder, github, (novo) => (github = novo))}
+{@render endereco(textos.documentacao.titulo, textos.documentacao.placeholder, documentacao, (novo) => (documentacao = novo))}
+{@render endereco(textos.produto.titulo, textos.produto.placeholder, produto, (novo) => (produto = novo))}
 
 <div bind:this={listaEl} class:com-itens={personalizados.length > 0}>
 	{#each personalizados as link, indice (link)}
 		<CampoDoCadastro
-			titulo={link.label.trim() || 'Link personalizado'}
+			titulo={link.label.trim() || textos.personalizado}
 			acao={{ rotulo: 'Remover link', aoTocar: () => remover(indice) }}
 		>
 			{#snippet children()}
@@ -86,7 +99,7 @@
 					type="text"
 					maxlength="80"
 					bind:value={link.label}
-					placeholder="Nome do link (ex.: Painel de BI)"
+					placeholder={textos.nomePlaceholder}
 					aria-label="Nome do link personalizado"
 					data-nome-do-link
 					enterkeyhint="next"
@@ -114,7 +127,7 @@
 	<div class="adicionar">
 		<CampoDoCadastro nota={resumo || null}>
 			{#snippet children()}
-				<LinhaAcaoMobile rotulo="Adicionar link personalizado" onAcionar={adicionar} />
+				<LinhaAcaoMobile rotulo={textos.adicionar} onAcionar={adicionar} />
 			{/snippet}
 		</CampoDoCadastro>
 	</div>

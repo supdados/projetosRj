@@ -3,7 +3,7 @@
 	 * Detalhe do projeto no celular (até 767px), no desenho aprovado: cabeçalho
 	 * (voltar, favorito, "⋯" das ações em `ProjetoAcoesMobile`, título, área), controle segmentado Resumo | Etapas N |
 	 * Tarefas N, o detalhe da etapa, o detalhe da tarefa, o menu do "+" e as
-	 * folhas de Nova etapa e Nova tarefa.
+	 * folhas de Nova etapa, Nova tarefa e Importar modelo (`ImportarModeloFolha`).
 	 *
 	 * Estado na URL (`utils/projetoMobileVista.ts`): `?aba=`, `?etapa=<id>` e
 	 * `?tarefa=<id>` — o voltar do navegador e o link direto funcionam. Abrir um
@@ -35,6 +35,7 @@
 	import EtapaMobile from './EtapaMobile.svelte';
 	import MenuCriarProjeto from './MenuCriarProjeto.svelte';
 	import NovaEtapaFolha from './NovaEtapaFolha.svelte';
+	import ImportarModeloFolha from './ImportarModeloFolha.svelte';
 	import ProjetoTarefasAba from './ProjetoTarefasAba.svelte';
 	import TarefaMobile from './TarefaMobile.svelte';
 	import NovaTarefaFolha from './NovaTarefaFolha.svelte';
@@ -46,6 +47,7 @@
 		toggleFavorito
 	} from '$lib/api/collections';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
+	import { avisoDaImportacao } from '$lib/utils/previaImportarModelo';
 	import { flash } from '$lib/stores/flash';
 	import { hojeIsoUtc } from '$lib/utils/situacaoMobile';
 	import { codigosDasEtapas, etapasDoFluxo, posicaoDaEtapa } from '$lib/utils/etapasMobile';
@@ -110,6 +112,7 @@
 	let menuCriar = $state(false);
 	let acoesAbertas = $state(false);
 	let novaEtapaAberta = $state(false);
+	let importarAberto = $state(false);
 	let novaTarefa = $state<{ etapaId: number | null } | null>(null);
 	let destaqueId = $state<number | null>(null);
 	let destaqueTimer: ReturnType<typeof setTimeout> | null = null;
@@ -222,6 +225,18 @@
 	function abrirNovaEtapa(): void {
 		menuCriar = false;
 		if (podeEditar) novaEtapaAberta = true;
+	}
+
+	/** "Importar modelo" da aba Etapas (no desktop, o botão da seção Etapas). */
+	function abrirImportarModelo(): void {
+		if (podeEditar) importarAberto = true;
+	}
+
+	/** Como o desktop: fecha, recarrega e conta as etapas que o servidor criou. */
+	async function aoImportarModelo(criadas: number): Promise<void> {
+		importarAberto = false;
+		await onRecarregar();
+		avisoMobile.mostrar({ texto: avisoDaImportacao(criadas) });
 	}
 
 	function abrirNovaTarefa(etapaId: number | null): void {
@@ -352,6 +367,7 @@
 					{destaqueId}
 					onNovaEtapa={abrirNovaEtapa}
 					onAbrirEtapa={abrirEtapa}
+					onImportarModelo={abrirImportarModelo}
 				/>
 			{/if}
 		</div>
@@ -399,6 +415,13 @@
 		{codigos}
 		onFechar={() => (novaEtapaAberta = false)}
 		onCriada={aoCriarEtapa}
+	/>
+	<ImportarModeloFolha
+		open={importarAberto}
+		{projetoId}
+		projetoTitulo={dados.project.titulo}
+		onFechar={() => (importarAberto = false)}
+		onImportado={aoImportarModelo}
 	/>
 	<ProjetoAcoesMobile
 		aberta={acoesAbertas}

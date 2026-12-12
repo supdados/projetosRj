@@ -126,6 +126,22 @@ export class CascataEegd {
 	}
 
 	/**
+	 * Volta à seleção gravada de um projeto que já existe ("Editar projeto" no
+	 * celular): objetivo e resultado com as listas carregadas e os indicadores
+	 * marcados. Sem objetivo, zera tudo.
+	 *
+	 * Exemplo: `await cascata.restaurar('5', '8', [13, 14])`
+	 */
+	async restaurar(objetivoId: string, resultadoId: string, marcados: readonly number[]): Promise<void> {
+		const pedidos = [this.escolherObjetivo(objetivoId)];
+		const comResultado = objetivoId !== '' && resultadoId !== '';
+		if (comResultado) pedidos.push(this.escolherResultado(resultadoId));
+		// Depois das escolhas: elas zeram os marcados antes de carregar as listas.
+		this.estado.indicadoresMarcados = comResultado ? [...marcados] : [];
+		await Promise.all(pedidos);
+	}
+
+	/**
 	 * Marca/desmarca um indicador. Devolve `false` (sem marcar) quando já há
 	 * `MAX_INDICADORES` marcados — a tela avisa o limite.
 	 */

@@ -81,6 +81,26 @@ describe('CascataEegd', () => {
 		expect(cascata.estado.carregandoIndicadores).toBe(false);
 	});
 
+	it('restaurar volta à seleção gravada com as listas carregadas e os marcados', async () => {
+		const fonte = new FonteFalsaDoCatalogo();
+		fonte.cacheDeResultados.set('5', [resultado(8)]);
+		const cascata = new CascataEegd(fonte, estadoInicialDaCascata());
+		await cascata.restaurar('5', '8', [2, 3]);
+		expect(cascata.estado.objetivoId).toBe('5');
+		expect(cascata.estado.resultados).toEqual([resultado(8)]);
+		expect(cascata.estado.resultadoId).toBe('8');
+		expect(cascata.estado.indicadores.map((i) => i.id)).toEqual([1, 2, 3, 4, 5]);
+		expect(cascata.estado.indicadoresMarcados).toEqual([2, 3]);
+	});
+
+	it('restaurar sem objetivo zera tudo (nem marcados soltos)', async () => {
+		const cascata = new CascataEegd(new FonteFalsaDoCatalogo(), estadoInicialDaCascata());
+		await cascata.restaurar('', '8', [1]);
+		expect(cascata.estado.objetivoId).toBe('');
+		expect(cascata.estado.resultadoId).toBe('');
+		expect(cascata.estado.indicadoresMarcados).toEqual([]);
+	});
+
 	it('limpar invalida o que está em voo', async () => {
 		const fonte = new FonteFalsaDoCatalogo();
 		const cascata = new CascataEegd(fonte, estadoInicialDaCascata());
