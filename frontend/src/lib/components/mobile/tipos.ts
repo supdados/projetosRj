@@ -21,6 +21,15 @@ export interface AcaoDaFolha {
 	desativada?: boolean;
 }
 
+/** Ação de texto à direita do título de grupo (`TituloDoGrupo`, ex.: "Arquivar concluídas"). */
+export interface AcaoNoTitulo {
+	rotulo: string;
+	aoTocar: () => void;
+	desativada?: boolean;
+	/** A ação abre um diálogo (`aria-haspopup="dialog"`). */
+	abreDialogo?: boolean;
+}
+
 /** Ícones prontos do `BotaoIconeMobile`. */
 export type IconeDoBotaoMobile = 'voltar' | 'estrela' | 'mais' | 'fechar';
 

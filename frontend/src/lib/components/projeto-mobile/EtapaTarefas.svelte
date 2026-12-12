@@ -5,10 +5,22 @@
 	 * arquivadas) e a linha "Adicionar tarefa à etapa +", que abre a Nova tarefa
 	 * já com a etapa. Tocar numa tarefa abre o detalhe dela.
 	 *
-	 * Recarrega quando `versao` muda (tarefa criada ou alterada).
+	 * Com finalizadas na lista, o título leva "Arquivar concluídas" à direita:
+	 * o fluxo do botão do drawer "Tarefas da etapa" do desktop
+	 * (`ArquivarConcluidasMobile`, escopo = projeto + as finalizadas da etapa),
+	 * para quem vê a etapa; o servidor só arquiva as do autor ou de um admin.
+	 *
+	 * Recarrega quando `versao` muda (tarefa criada ou alterada) e depois do lote.
 	 */
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
+	import AcaoDoTitulo from '$lib/components/mobile/AcaoDoTitulo.svelte';
+	import ArquivarConcluidasMobile from '$lib/components/tarefas-mobile/ArquivarConcluidasMobile.svelte';
+	import {
+		acaoDeArquivar,
+		escopoDoProjeto,
+		idsParaArquivar
+	} from '$lib/utils/arquivarConcluidasMobile';
 	import { fetchEtapaTasks } from '$lib/api/projectDetail';
 	import { STATUS_LABELS, normalizeStatus } from '$lib/utils/taskStatus';
 	import { prioridadeLabel } from '$lib/utils/taskLabels';
@@ -31,10 +43,14 @@
 
 	let tarefas = $state<EtapaTask[] | null>(null);
 	let erro = $state<string | null>(null);
+	let recarga = $state(0);
+	let arquivamento = $state<ReturnType<typeof ArquivarConcluidasMobile>>();
+	let consultandoArquivamento = $state(false);
 	const tituloId = $props.id();
 
 	$effect(() => {
 		void versao;
+		void recarga;
 		const controle = new AbortController();
 		erro = null;
 		fetchEtapaTasks(projetoId, etapaId, controle.signal)
@@ -47,6 +63,14 @@
 	});
 
 	const total = $derived(tarefas?.length ?? totalConhecido);
+	const arquivaveis = $derived(idsParaArquivar(tarefas ?? []));
+	const acaoArquivar = $derived(
+		acaoDeArquivar({ consultando: consultandoArquivamento, onAcionar: arquivarConcluidas })
+	);
+
+	function arquivarConcluidas(): void {
+		void arquivamento?.abrir(escopoDoProjeto(projetoId, arquivaveis));
+	}
 
 	function prioridadeEmVermelho(prioridade: string | null): boolean {
 		return prioridade === 'alta' || prioridade === 'urgente';
@@ -54,7 +78,17 @@
 </script>
 
 <section class="secao" aria-labelledby={tituloId}>
-	<h2 class="titulo" id={tituloId}>Tarefas <span class="numero">{total}</span></h2>
+	<div class="cabecalho">
+		<h2 class="titulo" id={tituloId}>Tarefas <span class="numero">{total}</span></h2>
+		{#if arquivaveis.length > 0}
+			<AcaoDoTitulo
+				rotulo={acaoArquivar.rotulo}
+				desativada={acaoArquivar.desativada}
+				abreDialogo
+				onAcionar={acaoArquivar.aoTocar}
+			/>
+		{/if}
+	</div>
 	{#if erro}<p class="erro" role="alert">{erro}</p>{/if}
 	{#if (tarefas && tarefas.length > 0) || podeAdicionar}
 		<div class="cartao">
@@ -81,12 +115,27 @@
 	{/if}
 </section>
 
+<ArquivarConcluidasMobile
+	bind:this={arquivamento}
+	bind:consultando={consultandoArquivamento}
+	origem="etapa"
+	onArquivadas={() => (recarga += 1)}
+/>
+
 <style>
 	.secao {
 		margin-top: 24px;
 	}
+	/* Título + "Arquivar concluídas" na mesma linha (a margem de baixo é da linha). */
+	.cabecalho {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 8px;
+	}
 	.titulo {
-		margin: 0 0 8px;
+		margin: 0;
 		font-size: 20px;
 		line-height: 24px;
 		font-weight: 700;

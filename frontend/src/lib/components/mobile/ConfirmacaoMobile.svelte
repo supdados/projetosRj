@@ -5,13 +5,18 @@
 	 * e a ação; abaixo, num cartão separado, o "ficar" em destaque. Quem só
 	 * tocou no véu ou apertou Esc não confirma nada.
 	 *
+	 * `conteudo` entra entre a pergunta e a ação, no mesmo cartão (a revisão do
+	 * "Arquivar concluídas"); `confirmarDesativado` apaga a ação e `ocupado`
+	 * trava os dois botões enquanto o pedido anda (véu e Esc seguem chamando
+	 * `onCancelar`: quem usa ignora enquanto ocupado).
+	 *
 	 * Exemplo:
 	 *   <ConfirmacaoMobile open={pergunta} titulo="Descartar o cadastro?"
 	 *     mensagem="As informações preenchidas serão perdidas e o projeto não será criado."
 	 *     rotuloConfirmar="Descartar cadastro" rotuloCancelar="Continuar editando" perigo
 	 *     onConfirmar={descartar} onCancelar={() => (pergunta = false)} />
 	 */
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -26,6 +31,11 @@
 		rotuloCancelar: string;
 		/** A ação apaga ou descarta algo: texto em vermelho. */
 		perigo?: boolean;
+		/** Entre a pergunta e a ação, no mesmo cartão. */
+		conteudo?: Snippet;
+		confirmarDesativado?: boolean;
+		/** Pedido em andamento: os dois botões travam. */
+		ocupado?: boolean;
 		onConfirmar: () => void;
 		onCancelar: () => void;
 	}
@@ -37,6 +47,9 @@
 		rotuloConfirmar,
 		rotuloCancelar,
 		perigo = false,
+		conteudo,
+		confirmarDesativado = false,
+		ocupado = false,
 		onConfirmar,
 		onCancelar
 	}: Props = $props();
@@ -73,10 +86,18 @@
 					<h2 id={tituloId} class="titulo">{titulo}</h2>
 					{#if mensagem}<p class="mensagem">{mensagem}</p>{/if}
 				</div>
-				<button type="button" class="botao" class:perigo onclick={onConfirmar}>{rotuloConfirmar}</button>
+				{#if conteudo}{@render conteudo()}{/if}
+				<button
+					type="button"
+					class="botao"
+					class:perigo
+					disabled={confirmarDesativado || ocupado}
+					aria-busy={ocupado}
+					onclick={onConfirmar}>{rotuloConfirmar}</button
+				>
 			</div>
 			<div class="cartao">
-				<button type="button" class="botao ficar" bind:this={cancelarEl} onclick={onCancelar}>
+				<button type="button" class="botao ficar" bind:this={cancelarEl} disabled={ocupado} onclick={onCancelar}>
 					{rotuloCancelar}
 				</button>
 			</div>
@@ -144,8 +165,11 @@
 	.botao.ficar {
 		font-weight: 600;
 	}
-	.botao:active {
+	.botao:not(:disabled):active {
 		background: var(--ds-color-neutral-50);
+	}
+	.botao:disabled {
+		color: var(--ds-color-neutral-400);
 	}
 	.botao:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);

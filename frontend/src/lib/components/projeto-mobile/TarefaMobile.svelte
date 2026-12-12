@@ -22,8 +22,9 @@
 	 * recusas do servidor aparecem perto de onde a pessoa tocou.
 	 *
 	 * O "⋯" da barra (só com alguma ação permitida, `acoesDaTarefa`) abre
-	 * Editar descrição e Excluir tarefa (`TarefaAcoesMobile`); excluída, a
-	 * tela volta para a de origem (`onVoltar`). Tocar num comentário ou anexo
+	 * Editar descrição e Excluir tarefa (`TarefaAcoesMobile`) e, na tarefa
+	 * arquivada, Desarquivar tarefa; excluída, a tela volta para a de origem
+	 * (`onVoltar`). Tocar num comentário ou anexo
 	 * com ação permitida abre a folha dele (`TarefaItensAcoes`).
 	 *
 	 * "Adicionar anexo" só para quem edita a tarefa (`podeAdicionarAnexo`, a
@@ -104,7 +105,7 @@
 	let acoesDosItens = $state<ReturnType<typeof TarefaItensAcoes>>();
 
 	const detalhe = $derived($store.detail);
-	const acoes = $derived(detalhe ? acoesDaTarefa(detalhe.permissions) : []);
+	const acoes = $derived(detalhe ? acoesDaTarefa(detalhe.permissions, detalhe.is_archived) : []);
 	const anexoTemAcoes = $derived(detalhe ? acoesDoAnexo(detalhe.permissions).length > 0 : false);
 	const podeAnexar = $derived(detalhe ? podeAdicionarAnexo(detalhe.permissions) : false);
 	const passo = $derived(

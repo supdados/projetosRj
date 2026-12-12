@@ -10,7 +10,10 @@
 	 * `can_delete` (`POST /api/tarefas/<id>/excluir`), ver `acoesDaTarefa`.
 	 * Excluída, a tela volta para a de origem (`onExcluida`) e a lista é
 	 * avisada (`onMudou`); a falha sai no aviso do app, como no quadro do
-	 * desktop. A exclusão vai direto à API (não pela store): a store fecharia
+	 * desktop. Na tarefa arquivada, "Desarquivar tarefa" (`POST
+	 * /api/tarefas/<id>/desarquivar`, pela store: o detalhe volta como "Não
+	 * iniciada") sem pergunta, como o botão da gaveta de arquivadas do desktop:
+	 * "Tarefa desarquivada." no aviso do celular; a recusa, no `flash`. A exclusão vai direto à API (não pela store): a store fecharia
 	 * o detalhe e a tela piscaria "Carregando tarefa…" antes de sair.
 	 *
 	 * Exemplo:
@@ -21,12 +24,17 @@
 	import AcoesDoDetalheFolha from '$lib/components/projeto-mobile/AcoesDoDetalheFolha.svelte';
 	import TarefaDescricaoFolha from './TarefaDescricaoFolha.svelte';
 	import { gravarCampos } from './tarefaAcoes';
+	import { get } from 'svelte/store';
 	import { deleteTarefa } from '$lib/api/tasks';
 	import { flash } from '$lib/stores/flash';
+	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import {
+		AVISO_DE_DESARQUIVADA,
 		CONFIRMACAO_DE_EXCLUIR_TAREFA,
+		ERRO_AO_DESARQUIVAR,
 		ROTULOS_DAS_ACOES_DA_TAREFA,
 		itensDaFolha,
+		type AcaoDaTarefa,
 		type AcaoDoDetalhe
 	} from '$lib/utils/acoesDoDetalheMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
@@ -39,7 +47,7 @@
 		store: TaskDrawerStore;
 		detalhe: TaskDetail;
 		projetoTitulo: string;
-		acoes: readonly AcaoDoDetalhe[];
+		acoes: readonly AcaoDaTarefa[];
 		onMudou: () => void;
 		onExcluida: () => void;
 	}
@@ -55,13 +63,13 @@
 	}: Props = $props();
 
 	/** Ação escolhida na folha; abre quando a folha terminar de sair. */
-	let pedida: AcaoDoDetalhe | null = null;
+	let pedida: AcaoDaTarefa | null = null;
 	let vista = $state<AcaoDoDetalhe | null>(null);
 	let salvando = $state(false);
 	let erro = $state<string | null>(null);
 	let excluindo = false;
 
-	function escolher(acao: AcaoDoDetalhe): void {
+	function escolher(acao: AcaoDaTarefa): void {
 		pedida = acao;
 		aberta = false;
 	}
@@ -70,8 +78,21 @@
 		const acao = pedida;
 		pedida = null;
 		if (acao === null || excluindo) return;
+		if (acao === 'desarquivar') {
+			void desarquivar();
+			return;
+		}
 		erro = null;
 		vista = acao;
+	}
+
+	async function desarquivar(): Promise<void> {
+		if (!(await store.desarquivar())) {
+			flash.danger(get(store).error ?? ERRO_AO_DESARQUIVAR);
+			return;
+		}
+		avisoMobile.mostrar({ texto: AVISO_DE_DESARQUIVADA });
+		onMudou();
 	}
 
 	function fecharDescricao(): void {

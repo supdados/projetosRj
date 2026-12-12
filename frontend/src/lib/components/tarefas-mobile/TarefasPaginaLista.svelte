@@ -20,9 +20,12 @@
 	 * prioridade fica sempre à vista (vermelha quando Alta ou Urgente).
 	 * Arquivada ganha "· Arquivada".
 	 *
+	 * Com `arquivar` (há finalizadas ainda não arquivadas), o título
+	 * "Concluídas N" leva "Arquivar concluídas" à direita (`acaoDeArquivar`).
+	 *
 	 * Exemplo:
 	 *   <TarefasPaginaLista lista={agruparTarefasDaPagina(filtradas, 'projeto')}
-	 *     onAbrirTarefa={(t) => abrir(t)} />
+	 *     onAbrirTarefa={(t) => abrir(t)} arquivar={{ consultando, onAcionar: arquivarConcluidas }} />
 	 */
 	import { base } from '$app/paths';
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
@@ -33,15 +36,18 @@
 	import { prioridadeLabel } from '$lib/utils/taskLabels';
 	import { normalizeStatus, STATUS_LABELS } from '$lib/utils/taskStatus';
 	import { prioridadeEmDestaque } from '$lib/utils/tarefaMobile';
+	import { acaoDeArquivar, type EntradaDoArquivamento } from '$lib/utils/arquivarConcluidasMobile';
 	import type { ListaAgrupada } from '$lib/utils/agrupamentoTarefasPagina';
 	import type { TarefaDaPagina } from '$lib/utils/tarefasPaginaMobile';
 
 	interface Props {
 		lista: ListaAgrupada<TarefaDaPagina>;
 		onAbrirTarefa: (tarefa: TarefaDaPagina) => void;
+		/** "Arquivar concluídas" no título das Concluídas; ausente = sem a ação. */
+		arquivar?: EntradaDoArquivamento;
 	}
 
-	let { lista, onAbrirTarefa }: Props = $props();
+	let { lista, onAbrirTarefa, arquivar }: Props = $props();
 
 	let concluidasAbertas = $state(false);
 	const uid = $props.id();
@@ -126,6 +132,7 @@
 						controla: `${uid}-concluidas-lista`,
 						onAlternar: () => (concluidasAbertas = !concluidasAbertas)
 					}}
+			acao={arquivar ? acaoDeArquivar(arquivar) : undefined}
 		/>
 		{#if mostrarConcluidas}
 			<div class="cartao" id={`${uid}-concluidas-lista`}>

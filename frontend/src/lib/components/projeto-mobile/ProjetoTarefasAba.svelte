@@ -8,7 +8,10 @@
 	 *   As pílulas e a folha "Filtros" são o MESMO estado (`FiltrosDeTarefas`),
 	 *   guardado em memória por projeto (recarregar a página zera).
 	 * - Lista: cartão das abertas terminando em "Nova tarefa +" e o grupo
-	 *   recolhido "Concluídas N ›" (`TarefasDoProjetoLista`).
+	 *   recolhido "Concluídas N ›" (`TarefasDoProjetoLista`), cujo título leva
+	 *   "Arquivar concluídas" quando há finalizadas não arquivadas: arquiva em
+	 *   lote as que a tela mostra (`ArquivarConcluidasMobile`, o fluxo do ícone
+	 *   do cabeçalho do projeto na lista de Tarefas do desktop).
 	 * - Vazios: projeto sem nenhuma tarefa = sem a fileira de filtros e o
 	 *   `CartaoVazio` cheio ("Nenhuma tarefa neste projeto." + "Nova tarefa +");
 	 *   filtro sem resultado = `CartaoVazio` leve com "Limpar filtros".
@@ -31,6 +34,7 @@
 	import TarefasDoProjetoLista from './TarefasDoProjetoLista.svelte';
 	import TarefasFiltrosLinha from './TarefasFiltrosLinha.svelte';
 	import TarefasFolhaFiltros from './TarefasFolhaFiltros.svelte';
+	import ArquivarConcluidasMobile from '$lib/components/tarefas-mobile/ArquivarConcluidasMobile.svelte';
 	import { fetchTarefas, peekTarefas } from '$lib/api/tasks';
 	import { auth } from '$lib/stores/auth';
 	import { accessErrorMessage, MSG_PROJETO_INACESSIVEL } from '$lib/utils/accessErrorMessages';
@@ -45,6 +49,7 @@
 		vazioDoFiltro,
 		type FiltrosDeTarefas
 	} from '$lib/utils/filtrosTarefasMobile';
+	import { escopoDoProjeto, idsParaArquivar } from '$lib/utils/arquivarConcluidasMobile';
 	import type { TaskCard } from '$lib/types/tasks';
 
 	interface Props {
@@ -76,6 +81,8 @@
 	let filtros = $state<FiltrosDeTarefas>(filtrosVazios());
 	let folhaAberta = $state(false);
 	let pedidoDeArquivadas: AbortController | null = null;
+	let arquivamento = $state<ReturnType<typeof ArquivarConcluidasMobile>>();
+	let consultandoArquivamento = $state(false);
 
 	const meuId = $derived($auth.user?.id ?? null);
 	const universo = $derived(
@@ -85,6 +92,8 @@
 	const grupos = $derived(separarPorConclusao(filtradas));
 	const semNenhuma = $derived(tarefas !== null && tarefas.length === 0 && !temFiltro(filtros));
 	const vazio = $derived(vazioDoFiltro(filtros, meuId));
+	/** Finalizadas não arquivadas que as Concluídas mostram (filtros valendo). */
+	const arquivaveis = $derived(idsParaArquivar(grupos.concluidas));
 
 	$effect(() => {
 		const id = projetoId;
@@ -159,6 +168,16 @@
 		mudarFiltros(filtrosVazios());
 	}
 
+	function arquivarConcluidas(): void {
+		void arquivamento?.abrir(escopoDoProjeto(projetoId, arquivaveis));
+	}
+
+	/** Lote feito: a lista e as arquivadas (se o filtro as mostra) vêm de novo. */
+	function recarregarDepoisDeArquivar(): void {
+		reiniciarArquivadas();
+		void carregar(projetoId, new AbortController().signal);
+	}
+
 	function tentarDeNovo(): void {
 		erro = null;
 		void carregar(projetoId, new AbortController().signal);
@@ -202,11 +221,21 @@
 					{podeCriar}
 					{onAbrirTarefa}
 					{onNovaTarefa}
+					arquivar={arquivaveis.length > 0
+						? { consultando: consultandoArquivamento, onAcionar: arquivarConcluidas }
+						: undefined}
 				/>
 			{/if}
 		</div>
 	{/if}
 </section>
+
+<ArquivarConcluidasMobile
+	bind:this={arquivamento}
+	bind:consultando={consultandoArquivamento}
+	origem="projeto"
+	onArquivadas={recarregarDepoisDeArquivar}
+/>
 
 <TarefasFolhaFiltros
 	open={folhaAberta}

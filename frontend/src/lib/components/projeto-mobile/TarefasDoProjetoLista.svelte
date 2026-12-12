@@ -9,10 +9,13 @@
 	 * Sem abertas (ex.: filtro só Finalizada), "Nova tarefa +" vai num cartão
 	 * próprio e as concluídas aparecem já abertas (não há o que esconder).
 	 * Tarefa arquivada (com "Mostrar arquivadas") leva "· Arquivada" na legenda.
+	 * Com `arquivar` (há finalizadas ainda não arquivadas), o título
+	 * "Concluídas N" leva "Arquivar concluídas" à direita (`acaoDeArquivar`).
 	 *
 	 * Exemplo:
 	 *   <TarefasDoProjetoLista abertas={grupos.abertas} concluidas={grupos.concluidas}
-	 *     podeCriar onAbrirTarefa={abrir} onNovaTarefa={nova} />
+	 *     podeCriar onAbrirTarefa={abrir} onNovaTarefa={nova}
+	 *     arquivar={{ consultando, onAcionar: arquivarConcluidas }} />
 	 */
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
@@ -20,6 +23,7 @@
 	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
 	import TarefaResponsaveisResumo from '$lib/components/tarefa-mobile/TarefaResponsaveisResumo.svelte';
 	import { linhaDeSituacao } from '$lib/utils/tarefaMobile';
+	import { acaoDeArquivar, type EntradaDoArquivamento } from '$lib/utils/arquivarConcluidasMobile';
 	import type { TaskCard } from '$lib/types/tasks';
 
 	interface Props {
@@ -28,9 +32,11 @@
 		podeCriar: boolean;
 		onAbrirTarefa: (id: number) => void;
 		onNovaTarefa: () => void;
+		/** "Arquivar concluídas" no título das Concluídas; ausente = sem a ação. */
+		arquivar?: EntradaDoArquivamento;
 	}
 
-	let { abertas, concluidas, podeCriar, onAbrirTarefa, onNovaTarefa }: Props = $props();
+	let { abertas, concluidas, podeCriar, onAbrirTarefa, onNovaTarefa, arquivar }: Props = $props();
 
 	let concluidasAbertas = $state(false);
 	const uid = $props.id();
@@ -78,6 +84,7 @@
 						controla: `${uid}-concluidas-lista`,
 						onAlternar: () => (concluidasAbertas = !concluidasAbertas)
 					}}
+			acao={arquivar ? acaoDeArquivar(arquivar) : undefined}
 		/>
 		{#if mostrarConcluidas}
 			<div class="cartao" id={`${uid}-concluidas-lista`}>

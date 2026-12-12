@@ -10,16 +10,23 @@
  * áreas (`assert_etapa_editavel`).
  *
  * Tarefa (drawer do desktop): Editar descrição com `can_edit` e Excluir com
- * `can_delete` (os dois = autor ou admin, decididos pelo backend).
+ * `can_delete` (os dois = autor ou admin, decididos pelo backend). Tarefa
+ * ARQUIVADA ganha "Desarquivar tarefa" para todos, como o botão "Desarquivar"
+ * da gaveta "Tarefas arquivadas" do desktop (`ArchivedTasksDrawer`): quem não
+ * é o autor nem admin recebe a recusa do servidor.
  *
  * Exemplo:
  *   acoesDaEtapa({ done: false, is_google_meeting: false }, true) // → ['editar', 'excluir']
  *   acoesDaTarefa({ can_edit: false, can_delete: false })        // → []
+ *   acoesDaTarefa({ can_edit: false, can_delete: false }, true)  // → ['desarquivar']
  */
 
 import { buscaDaVista, lerVista } from './projetoMobileVista';
 
 export type AcaoDoDetalhe = 'editar' | 'excluir';
+
+/** Ações do "⋯" da tarefa: as do detalhe + desarquivar (só na arquivada). */
+export type AcaoDaTarefa = AcaoDoDetalhe | 'desarquivar';
 
 /** Uma linha da folha de ações; `perigo` = texto vermelho (excluir). */
 export interface ItemDaFolhaDeAcoes<A extends string> {
@@ -42,11 +49,19 @@ export const ROTULOS_DAS_ACOES_DA_ETAPA: Readonly<Record<AcaoDoDetalhe, string>>
 	excluir: 'Excluir etapa'
 };
 
-/** Os mesmos da linha da lista de tarefas do desktop (`TaskHubTaskRow`). */
-export const ROTULOS_DAS_ACOES_DA_TAREFA: Readonly<Record<AcaoDoDetalhe, string>> = {
+/**
+ * Os mesmos da linha da lista de tarefas do desktop (`TaskHubTaskRow`);
+ * "Desarquivar tarefa" é o `title` do botão da gaveta de arquivadas.
+ */
+export const ROTULOS_DAS_ACOES_DA_TAREFA: Readonly<Record<AcaoDaTarefa, string>> = {
 	editar: 'Editar descrição',
+	desarquivar: 'Desarquivar tarefa',
 	excluir: 'Excluir tarefa'
 };
+
+/** Avisos do desarquivar da gaveta do desktop (sucesso e falha sem mensagem do servidor). */
+export const AVISO_DE_DESARQUIVADA = 'Tarefa desarquivada.';
+export const ERRO_AO_DESARQUIVAR = 'Não foi possível desarquivar a tarefa.';
 
 /** Pergunta do drawer do desktop, partida em título e explicação. */
 export const CONFIRMACAO_DE_EXCLUIR_TAREFA: Readonly<TextoDaConfirmacao> = {
@@ -75,8 +90,13 @@ export function acoesPelasPermissoes(permissoes: {
 	return acoes;
 }
 
-export function acoesDaTarefa(permissoes: { can_edit: boolean; can_delete: boolean }): AcaoDoDetalhe[] {
-	return acoesPelasPermissoes(permissoes);
+/** Desarquivar vem primeiro (é o que a arquivada pede); Excluir segue por último. */
+export function acoesDaTarefa(
+	permissoes: { can_edit: boolean; can_delete: boolean },
+	arquivada = false
+): AcaoDaTarefa[] {
+	const acoes = acoesPelasPermissoes(permissoes);
+	return arquivada ? ['desarquivar', ...acoes] : acoes;
 }
 
 /**

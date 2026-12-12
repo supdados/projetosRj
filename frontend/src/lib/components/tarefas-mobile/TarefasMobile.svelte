@@ -24,6 +24,10 @@
 	 * aplica os dois juntos no "Mostrar N tarefas". `?responsavel=`/`?status=` de um link
 	 * (o "Minhas tarefas N ›" do Início) valem na chegada e saem da URL.
 	 *
+	 * "Arquivar concluídas", no título das Concluídas, arquiva em lote as
+	 * finalizadas que a tela mostra (`ArquivarConcluidasMobile`, o fluxo do
+	 * "Arquivar finalizados" do desktop) e busca a lista de novo.
+	 *
 	 * Tocar numa tarefa abre o detalhe mobile dela dentro do projeto
 	 * (`/projetos/<id>?aba=tarefas&tarefa=<id>`); o "voltar" de lá volta aqui.
 	 * O "+" abre a Nova tarefa com escolha de projeto (`NovaTarefaDaPagina`).
@@ -42,6 +46,7 @@
 	import TarefasPaginaFiltros from './TarefasPaginaFiltros.svelte';
 	import TarefasPaginaFolhaFiltros from './TarefasPaginaFolhaFiltros.svelte';
 	import TarefasPaginaLista from './TarefasPaginaLista.svelte';
+	import ArquivarConcluidasMobile from './ArquivarConcluidasMobile.svelte';
 	import { fetchTarefas, peekTarefas } from '$lib/api/tasks';
 	import { getTaskDetail } from '$lib/api/taskDrawer';
 	import { auth } from '$lib/stores/auth';
@@ -63,6 +68,7 @@
 		vazioDaPagina,
 		type TarefaDaPagina
 	} from '$lib/utils/tarefasPaginaMobile';
+	import { escopoDaPagina, idsParaArquivar } from '$lib/utils/arquivarConcluidasMobile';
 	import type { TaskHubData, TaskHubQuery } from '$lib/types/tasks';
 
 	type Folha = 'filtros' | 'nova' | null;
@@ -83,6 +89,8 @@
 	let pedidoDeArquivadas: AbortController | null = null;
 	/** `?focus_task=` da chegada: abre o detalhe assim que der. */
 	let emFoco = $state<number | null>(null);
+	let arquivamento = $state<ReturnType<typeof ArquivarConcluidasMobile>>();
+	let consultandoArquivamento = $state(false);
 
 	const meuId = $derived($auth.user?.id ?? null);
 	const authPronto = $derived($auth.status === 'authenticated' || $auth.status === 'unauthenticated');
@@ -102,6 +110,8 @@
 	// A folha conta sobre o que a busca deixou (o número bate com a lista).
 	const ativasDaBusca = $derived(buscarTarefas(ativas, busca));
 	const arquivadasDaBusca = $derived(arquivadas === null ? null : buscarTarefas(arquivadas, busca));
+	/** Finalizadas não arquivadas que as Concluídas mostram (filtros e busca valendo). */
+	const arquivaveis = $derived(idsParaArquivar(agrupadas.concluidas));
 
 	// Filtros: só depois de saber quem é o usuário ("Minhas" precisa do id) —
 	// já no 1º render quando a sessão está carregada.
@@ -247,6 +257,10 @@
 		}
 	}
 
+	function arquivarConcluidas(): void {
+		void arquivamento?.abrir(escopoDaPagina(area, arquivaveis));
+	}
+
 	function tentarDeNovo(): void {
 		erro = null;
 		recarga += 1;
@@ -293,7 +307,13 @@
 		{:else if filtradas.length === 0}
 			<CartaoVazio leve icone={vazio.icone} texto={vazio.texto} acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }} />
 		{:else}
-			<TarefasPaginaLista lista={agrupadas} onAbrirTarefa={abrirTarefa} />
+			<TarefasPaginaLista
+				lista={agrupadas}
+				onAbrirTarefa={abrirTarefa}
+				arquivar={arquivaveis.length > 0
+					? { consultando: consultandoArquivamento, onAcionar: arquivarConcluidas }
+					: undefined}
+			/>
 		{/if}
 	</main>
 
@@ -319,6 +339,13 @@
 	onPedirArquivadas={carregarArquivadas}
 	onAplicar={aplicarDaFolha}
 	onFechar={() => (folha = null)}
+/>
+
+<ArquivarConcluidasMobile
+	bind:this={arquivamento}
+	bind:consultando={consultandoArquivamento}
+	origem="pagina"
+	onArquivadas={() => (recarga += 1)}
 />
 
 <NovaTarefaDaPagina

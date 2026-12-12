@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	AVISO_DE_DESARQUIVADA,
 	CONFIRMACAO_DE_EXCLUIR_TAREFA,
+	ERRO_AO_DESARQUIVAR,
 	ROTULOS_DAS_ACOES_DA_ETAPA,
 	ROTULOS_DAS_ACOES_DA_TAREFA,
 	acoesDaEtapa,
@@ -45,6 +48,15 @@ describe('acoesDaTarefa', () => {
 	it('sem permissão, nenhuma ação (o "⋯" some)', () => {
 		expect(acoesDaTarefa({ can_edit: false, can_delete: false })).toEqual([]);
 	});
+
+	it('arquivada: "Desarquivar tarefa" para todos, primeiro; Excluir segue por último', () => {
+		expect(acoesDaTarefa({ can_edit: false, can_delete: false }, true)).toEqual(['desarquivar']);
+		expect(acoesDaTarefa({ can_edit: true, can_delete: true }, true)).toEqual([
+			'desarquivar',
+			'editar',
+			'excluir'
+		]);
+	});
 });
 
 describe('rótulos e textos do desktop', () => {
@@ -52,6 +64,7 @@ describe('rótulos e textos do desktop', () => {
 		expect(ROTULOS_DAS_ACOES_DA_ETAPA.excluir).toBe('Excluir etapa');
 		expect(ROTULOS_DAS_ACOES_DA_TAREFA).toEqual({
 			editar: 'Editar descrição',
+			desarquivar: 'Desarquivar tarefa',
 			excluir: 'Excluir tarefa'
 		});
 	});
@@ -128,5 +141,14 @@ describe('itensDaFolha', () => {
 			{ acao: 'editar', rotulo: 'Editar descrição', perigo: false },
 			{ acao: 'excluir', rotulo: 'Excluir tarefa', perigo: true }
 		]);
+	});
+});
+
+describe('desarquivar: textos da gaveta de arquivadas do desktop', () => {
+	it('rótulo, aviso e erro existem, iguais, no `ArchivedTasksDrawer`', () => {
+		const gaveta = readFileSync(new URL('../components/ArchivedTasksDrawer.svelte', import.meta.url), 'utf8');
+		expect(gaveta).toContain(`title="${ROTULOS_DAS_ACOES_DA_TAREFA.desarquivar}"`);
+		expect(gaveta).toContain(`'${AVISO_DE_DESARQUIVADA}'`);
+		expect(gaveta).toContain(`'${ERRO_AO_DESARQUIVAR}'`);
 	});
 });
