@@ -4,7 +4,6 @@ import {
 	NOME_MAX_COLECAO,
 	acoesDaColecao,
 	alternarNaSelecao,
-	atrasoDaLinha,
 	avisoDeAdicionados,
 	confirmacaoDeApagar,
 	detalheDaColecao,
@@ -159,23 +158,20 @@ describe('legendaDoAndamento', () => {
 	});
 });
 
-describe('projetoDoCartao e atrasoDaLinha', () => {
+describe('projetoDoCartao', () => {
 	it('leva a linha da coleção ao formato do cartão de Projetos', () => {
-		expect(projetoDoCartao(linhaDeTeste())).toEqual({
+		expect(projetoDoCartao(linhaDeTeste({ etapas_vencidas: 3 }))).toEqual({
 			id: 7,
 			titulo: 'Padronização de Formulários',
+			status: 'Vigente',
 			etapas_concluidas: 2,
+			etapas_vencidas: 3,
 			total_workflow_etapas: 20,
 			orgao: null,
 			orgao_sigla: 'SUPIM'
 		});
 	});
 
-	it('só projeto vigente tem prazo', () => {
-		expect(atrasoDaLinha(linhaDeTeste({ atrasado: true }))).toBe(true);
-		expect(atrasoDaLinha(linhaDeTeste({ atrasado: false }))).toBe(false);
-		expect(atrasoDaLinha(linhaDeTeste({ status: 'Finalizado', atrasado: false }))).toBeNull();
-	});
 });
 
 describe('acoesDaColecao e permissões', () => {

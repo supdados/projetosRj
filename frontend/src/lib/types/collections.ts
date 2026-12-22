@@ -171,6 +171,8 @@ export interface ProjetoColecaoRow {
 	orgao_sigla: string | null;
 	etapas_concluidas: number;
 	etapas_total: number;
+	/** Opcional: backend do release anterior não emite. */
+	etapas_vencidas?: number;
 	tarefas_concluidas: number;
 	tarefas_total: number;
 	progresso_pct: number;

@@ -51,7 +51,6 @@
 	import { textoDeSaida } from '$lib/utils/colecaoShares';
 	import {
 		acoesDaColecao,
-		atrasoDaLinha,
 		avisoDeAdicionados,
 		confirmacaoDeApagar,
 		podeAdicionarProjetos,
@@ -304,7 +303,7 @@
 					{#if aba === 'projetos'}
 						<ul class="lista">
 							{#each linhas as linha (linha.id)}
-								<li><ProjetoCartaoMobile projeto={projetoDoCartao(linha)} atrasado={atrasoDaLinha(linha)} /></li>
+								<li><ProjetoCartaoMobile projeto={projetoDoCartao(linha)} /></li>
 							{/each}
 						</ul>
 						{#if podeAdicionar}

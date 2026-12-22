@@ -28,8 +28,21 @@ def test_project_statistics_match_properties_without_loading_stages(
                 iniciada=True,
             )
         )
+        # Vencida conta; concluída com prazo passado e reunião (acima) não contam.
+        for done in (False, True):
+            db.session.add(
+                Etapa(
+                    project_id=project.id,
+                    descricao="Prazo passado",
+                    data_inicio=date(2020, 1, 1),
+                    data_fim=date(2020, 1, 2),
+                    done=done,
+                    iniciada=True,
+                )
+            )
         db.session.commit()
         expected = serialize_project_card(project)
+        assert expected["etapas_vencidas"] >= 1
         project_id = project.id
         db.session.expunge_all()
         loaded = (

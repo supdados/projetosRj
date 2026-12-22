@@ -223,8 +223,52 @@ export function textoDoBotaoMostrar(total: number | null): string {
  */
 export type ProjetoDoCartao = Pick<
 	Project,
-	'id' | 'titulo' | 'etapas_concluidas' | 'total_workflow_etapas' | 'orgao' | 'orgao_sigla'
->;
+	| 'id'
+	| 'titulo'
+	| 'etapas_concluidas'
+	| 'etapas_vencidas'
+	| 'total_workflow_etapas'
+	| 'orgao'
+	| 'orgao_sigla'
+> & { status: string };
+
+/** Um pedaço da barra do cartão e a sua legenda ("4 com atraso"). */
+export interface ParteDoCartao {
+	faixa: 'atraso' | 'concluidas' | 'a_fazer';
+	valor: number;
+	rotulo: string;
+}
+
+/** Só projeto vigente tem prazo (a regra de `services/atraso.py`). */
+const STATUS_COM_ATRASO = 'Vigente';
+
+/**
+ * As etapas do projeto na ordem da barra: com atraso, concluídas e a fazer
+ * (faixa zerada não aparece; sem etapas, lista vazia).
+ *
+ * Exemplo:
+ *   partesDoCartao({ status: 'Vigente', total_workflow_etapas: 22, etapas_concluidas: 18, etapas_vencidas: 4 })
+ *   // → [{ faixa: 'atraso', valor: 4, … }, { faixa: 'concluidas', valor: 18, … }]
+ */
+export function partesDoCartao(
+	projeto: Pick<ProjetoDoCartao, 'status' | 'total_workflow_etapas' | 'etapas_concluidas' | 'etapas_vencidas'>
+): ParteDoCartao[] {
+	const total = Math.max(0, projeto.total_workflow_etapas);
+	const concluidas = Math.min(Math.max(0, projeto.etapas_concluidas), total);
+	// `?? 0`: lista guardada antes de a API trazer o campo.
+	const vencidas = projeto.status === STATUS_COM_ATRASO ? (projeto.etapas_vencidas ?? 0) : 0;
+	const atraso = Math.min(Math.max(0, vencidas), total - concluidas);
+	const partes: ParteDoCartao[] = [
+		{ faixa: 'atraso', valor: atraso, rotulo: `${atraso} com atraso` },
+		{
+			faixa: 'concluidas',
+			valor: concluidas,
+			rotulo: `${concluidas} ${concluidas === 1 ? 'concluída' : 'concluídas'}`
+		},
+		{ faixa: 'a_fazer', valor: total - concluidas - atraso, rotulo: `${total - concluidas - atraso} a fazer` }
+	];
+	return partes.filter((parte) => parte.valor > 0);
+}
 
 /**
  * Linha cinza do cartão: a sigla da área responsável, como a coluna "Área

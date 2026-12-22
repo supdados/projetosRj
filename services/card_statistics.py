@@ -8,6 +8,7 @@ from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Load, joinedload, selectinload
 
 from models import Etapa, Task, TaskAnexo, TaskAssignee, TaskComment, db
+from services.atraso import etapa_vencida_criterion
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class ProjectCardStatistics:
     data_fim: date | None = None
     total: int = 0
     concluidas: int = 0
+    vencidas: int = 0
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ def project_card_statistics(
     """Agrega todas as etapas dos IDs autorizados; ex.: ``project_card_statistics([7])``.
 
     Datas incluem reuniões; progresso considera apenas workflow, como as
-    properties de Project. Nenhum objeto Etapa precisa ser criado no ORM.
+    properties de Project; vencidas segue ``services.atraso``. Nenhum objeto Etapa precisa ser criado no ORM.
     """
     result: dict[int, ProjectCardStatistics] = {}
     workflow = Etapa.entry_type != "google_meeting"
@@ -50,14 +52,15 @@ def project_card_statistics(
                 func.max(Etapa.data_fim),
                 func.sum(case((workflow, 1), else_=0)),
                 func.sum(case((completed, 1), else_=0)),
+                func.sum(case((etapa_vencida_criterion(), 1), else_=0)),
             )
             .filter(Etapa.project_id.in_(batch))
             .group_by(Etapa.project_id)
             .all()
         )
-        for project_id, start, end, total, done in rows:
+        for project_id, start, end, total, done, late in rows:
             result[project_id] = ProjectCardStatistics(
-                start, end, int(total or 0), int(done or 0)
+                start, end, int(total or 0), int(done or 0), int(late or 0)
             )
     return result
 

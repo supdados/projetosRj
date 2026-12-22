@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from flask import g, has_request_context
 
+from services.atraso import etapa_esta_vencida
 from services.authorization import PAPEL_GESTOR
 from services.calendar_core import format_human_datetime, format_input_datetime
 from services.etapa_responsaveis import responsavel_display, responsavel_label
@@ -360,6 +361,11 @@ def serialize_project_card(
             statistics.concluidas
             if statistics is not None
             else project.etapas_concluidas
+        ),
+        "etapas_vencidas": (
+            statistics.vencidas
+            if statistics is not None
+            else sum(1 for etapa in project.etapas if etapa_esta_vencida(etapa))
         ),
         "todas_etapas_concluidas": (
             (statistics.total > 0 and statistics.concluidas == statistics.total)
@@ -1118,6 +1124,7 @@ def serialize_project_collection_row(row: dict[str, Any]) -> dict[str, Any]:
         "orgao_sigla": row["orgao_sigla"],
         "etapas_concluidas": etapas_concluidas,
         "etapas_total": etapas_total,
+        "etapas_vencidas": int(row["etapas_vencidas"]),
         "tarefas_concluidas": int(row["tarefas_concluidas"]),
         "tarefas_total": int(row["tarefas_total"]),
         "progresso_pct": _percentual_inteiro(etapas_concluidas, etapas_total),

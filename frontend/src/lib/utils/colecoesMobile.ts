@@ -25,9 +25,6 @@ import type { ProjetoDoCartao } from '$lib/utils/projetosMobile';
 /** Espelha `NOME_MAX_COLECAO` do backend (o mesmo teto do modal do desktop). */
 export const NOME_MAX_COLECAO = 100;
 
-/** Status em que o projeto pode estar atrasado (os outros não mostram prazo). */
-const STATUS_COM_PRAZO = 'Vigente';
-
 /** As duas seções da lista: as minhas (Favoritos primeiro) e as que recebi. */
 export interface ColecoesSeparadas {
 	minhas: ColecaoResumo[];
@@ -150,20 +147,13 @@ export function projetoDoCartao(linha: ProjetoColecaoRow): ProjetoDoCartao {
 	return {
 		id: linha.id,
 		titulo: linha.nome,
+		status: linha.status,
 		etapas_concluidas: linha.etapas_concluidas,
+		etapas_vencidas: linha.etapas_vencidas,
 		total_workflow_etapas: linha.etapas_total,
 		orgao: null,
 		orgao_sigla: linha.orgao_sigla
 	};
-}
-
-/**
- * Direita da legenda do cartão: como na lista de Projetos, só projeto vigente
- * tem prazo ("Com atraso"/"No prazo"); os outros ficam sem legenda (`null`).
- */
-export function atrasoDaLinha(linha: Pick<ProjetoColecaoRow, 'status' | 'atrasado'>): boolean | null {
-	if (linha.status !== STATUS_COM_PRAZO) return null;
-	return linha.atrasado;
 }
 
 /** Dono e editor incluem projetos; leitor só lê. */

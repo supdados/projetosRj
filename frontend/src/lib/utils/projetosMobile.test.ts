@@ -19,7 +19,8 @@ import {
 	textoDoBotaoMostrar,
 	trocarPrimeiraPagina,
 	type ConsultaDosProjetos,
-	type FiltrosDaFolha
+	type FiltrosDaFolha,
+	partesDoCartao
 } from './projetosMobile';
 
 const SEM_FILTRO: FiltrosDaFolha = { situacao: '', prioridade: '', area: null };
@@ -256,5 +257,24 @@ describe('siglaDaAreaEscolhida', () => {
 		expect(siglaDaAreaEscolhida(61, 'GER', opcoes)).toBe('GER');
 		expect(siglaDaAreaEscolhida(61, null, opcoes)).toBe('GERII');
 		expect(siglaDaAreaEscolhida(99, null, opcoes)).toBeNull();
+	});
+});
+
+describe('partesDoCartao', () => {
+	const projeto = { status: 'Vigente', total_workflow_etapas: 22, etapas_concluidas: 18, etapas_vencidas: 4 };
+	const rotulos = (p: Parameters<typeof partesDoCartao>[0]) => partesDoCartao(p).map((parte) => parte.rotulo);
+
+	it('atraso, concluídas e a fazer, nesta ordem e somando o total; faixa zerada some', () => {
+		expect(rotulos(projeto)).toEqual(['4 com atraso', '18 concluídas']);
+		expect(rotulos({ ...projeto, etapas_concluidas: 1 })).toEqual(['4 com atraso', '1 concluída', '17 a fazer']);
+	});
+
+	it('projeto que não está vigente não tem atraso: a etapa vencida fica em "a fazer"', () => {
+		expect(rotulos({ ...projeto, status: 'Finalizado' })).toEqual(['18 concluídas', '4 a fazer']);
+	});
+
+	it('sem etapas não há partes; lista antiga sem o campo não quebra', () => {
+		expect(partesDoCartao({ ...projeto, total_workflow_etapas: 0, etapas_concluidas: 0, etapas_vencidas: 0 })).toEqual([]);
+		expect(rotulos({ ...projeto, etapas_vencidas: undefined })).toEqual(['18 concluídas', '4 a fazer']);
 	});
 });

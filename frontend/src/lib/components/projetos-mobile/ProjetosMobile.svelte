@@ -1,14 +1,12 @@
 <script module lang="ts">
 	import type { Project } from '$lib/types/entities';
 	import type { ProjectsListPagination } from '$lib/types/projects';
-	import type { MapaDeAtraso } from '$lib/utils/atrasoDosCartoes';
 
 	/** Última lista vista: o "voltar" do detalhe reabre nela (e na mesma rolagem). */
 	interface MemoriaDaLista {
 		chave: string;
 		projetos: Project[];
 		paginacao: ProjectsListPagination;
-		mapa: MapaDeAtraso;
 	}
 
 	let memoria: MemoriaDaLista | null = null;
@@ -26,9 +24,6 @@
 	 * escopo de área do app, o mesmo do Início), situação (`?atraso`) e
 	 * prioridade (`?prioridade`, uma só). A URL guarda os filtros com os nomes do
 	 * desktop (o Início abre `/projetos?atraso=atrasado`).
-	 *
-	 * O atraso de cada cartão sai da lista de atrasados com os mesmos filtros
-	 * (`utils/atrasoDosCartoes.ts`): a API da lista não traz etapas vencidas.
 	 */
 	import { onDestroy, untrack } from 'svelte';
 	import { base } from '$app/paths';
@@ -44,12 +39,6 @@
 	import type { ProjectsListOptions } from '$lib/types/projects';
 	import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
 	import { folhaDeAreaTemBusca, opcoesDaArvore } from '$lib/utils/orgaoEscopo';
-	import {
-		MAPA_VAZIO,
-		atrasoDoProjeto,
-		faltaLerAtrasados,
-		somarPaginaDeAtrasados
-	} from '$lib/utils/atrasoDosCartoes';
 	import {
 		buscaDaUrl,
 		chaveDaConsulta,
@@ -92,8 +81,6 @@
 	type Folha = 'filtros' | 'area' | 'mais' | null;
 
 	const ATRASO_DA_BUSCA_MS = 300;
-	/** O máximo da API: poucas chamadas cobrem os atrasados de muitas páginas. */
-	const ATRASADOS_POR_PAGINA = 100;
 
 	// --- Filtros: lidos da URL uma vez; depois a tela manda neles. ---
 	const daUrl = lerFiltrosDaUrl(page.url.searchParams);
@@ -114,7 +101,6 @@
 	const restaurada = untrack(() => (memoria?.chave === chave ? memoria : null));
 	let projetos = $state.raw<Project[]>(restaurada?.projetos ?? []);
 	let paginacao = $state.raw<ProjectsListPagination | null>(restaurada?.paginacao ?? null);
-	let mapa = $state.raw<MapaDeAtraso>(restaurada?.mapa ?? MAPA_VAZIO);
 	let estado = $state<Estado>(restaurada ? 'pronto' : 'carregando');
 	let carregandoMais = $state(false);
 	let erroAoCarregarMais = $state(false);
@@ -123,8 +109,6 @@
 
 	let controleLista: AbortController | null = null;
 	let controleMais: AbortController | null = null;
-	let controleAtraso: AbortController | null = null;
-	let lendoAtrasados = false;
 	let temporizadorDaBusca: ReturnType<typeof setTimeout> | null = null;
 
 	// --- Áreas (a árvore do escopo, a mesma do Início) e folhas ---
@@ -155,61 +139,19 @@
 		return erro instanceof ApiClientError && erro.code === 'unauthenticated';
 	}
 
-	function maiorIdNaTela(): number {
-		return projetos.reduce((maior, projeto) => Math.max(maior, projeto.id), 0);
-	}
-
-	/** Só há o que descobrir com a Situação em "Todos" e algum vigente na tela. */
-	function precisaDoMapa(): boolean {
-		return situacao === '' && projetos.some((projeto) => projeto.status === 'Vigente');
-	}
-
 	function guardarNaMemoria(): void {
 		if (estado !== 'pronto' || paginacao === null) return;
-		memoria = { chave: chaveCarregada, projetos, paginacao, mapa };
-	}
-
-	/**
-	 * Lê a próxima página de atrasados até cobrir os cartões carregados.
-	 * `doZero` relê desde a 1ª (volta do detalhe) sem apagar o que está na tela.
-	 */
-	async function completarAtraso(doZero = false): Promise<void> {
-		if (!precisaDoMapa()) return;
-		const ponto = doZero ? MAPA_VAZIO : mapa;
-		if (!doZero && (lendoAtrasados || !faltaLerAtrasados(ponto, maiorIdNaTela()))) return;
-		controleAtraso?.abort();
-		const controle = new AbortController();
-		controleAtraso = controle;
-		lendoAtrasados = true;
-		const atrasados = { ...consulta, folha: { ...folha, situacao: 'atrasado' as const } };
-		try {
-			const dados = await fetchProjects(
-				consultaDaLista(atrasados, ponto.pagina + 1, ATRASADOS_POR_PAGINA),
-				controle.signal
-			);
-			if (controle.signal.aborted) return;
-			mapa = somarPaginaDeAtrasados(ponto, dados.projetos, dados.pagination);
-			guardarNaMemoria();
-		} catch {
-			// Sem a lista de atrasados os cartões só ficam sem a legenda da direita.
-			return;
-		} finally {
-			if (controleAtraso === controle) lendoAtrasados = false;
-		}
-		void completarAtraso();
+		memoria = { chave: chaveCarregada, projetos, paginacao };
 	}
 
 	function zerarLista(): void {
 		controleMais?.abort();
-		controleAtraso?.abort();
 		carregandoMais = false;
-		lendoAtrasados = false;
 		erroAoCarregarMais = false;
 		const query = consultaDaLista(consulta, 1);
 		const doCache = peekProjects(query);
 		projetos = doCache?.projetos ?? [];
 		paginacao = doCache?.pagination ?? null;
-		mapa = MAPA_VAZIO;
 		estado = doCache ? 'pronto' : 'carregando';
 	}
 
@@ -239,11 +181,9 @@
 			if (!revalidando || !aplicarRevalidacao(dados.projetos, dados.pagination)) {
 				projetos = dados.projetos;
 				paginacao = dados.pagination;
-				mapa = MAPA_VAZIO;
 			}
 			estado = 'pronto';
 			guardarNaMemoria();
-			void completarAtraso(revalidando);
 		} catch (erro) {
 			if (controle.signal.aborted || naoAutenticado(erro)) return;
 			// Com lista na tela (revalidação), fica a lista; sem ela, o erro.
@@ -266,7 +206,6 @@
 			projetos = juntarProjetos(projetos, dados.projetos);
 			paginacao = dados.pagination;
 			guardarNaMemoria();
-			void completarAtraso();
 		} catch (erro) {
 			if (controle.signal.aborted || naoAutenticado(erro)) return;
 			erroAoCarregarMais = true;
@@ -343,7 +282,6 @@
 		if (temporizadorDaBusca) clearTimeout(temporizadorDaBusca);
 		controleLista?.abort();
 		controleMais?.abort();
-		controleAtraso?.abort();
 	});
 
 	// --- Busca ---
@@ -478,7 +416,7 @@
 			<ul class="lista">
 				{#each projetos as projeto (projeto.id)}
 					<li>
-						<ProjetoCartaoMobile {projeto} atrasado={atrasoDoProjeto(projeto, situacao, mapa)} />
+						<ProjetoCartaoMobile {projeto} />
 					</li>
 				{/each}
 			</ul>

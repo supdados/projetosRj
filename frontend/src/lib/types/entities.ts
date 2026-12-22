@@ -91,6 +91,8 @@ export interface Project {
 	data_fim_projeto: string | null; // ISO 8601
 	total_workflow_etapas: number;
 	etapas_concluidas: number;
+	/** Só a regra de datas (`services/atraso.py`); atraso é de projeto vigente. Opcional: rolling deploy. */
+	etapas_vencidas?: number;
 	todas_etapas_concluidas: boolean;
 	// Autorizacao (S4). Opcionais: backend do release anterior nao emite as
 	// chaves (rolling deploy), como em `sei_processes` no detalhe.
