@@ -113,6 +113,7 @@
 		<div class="relative overflow-hidden px-5 pb-6 pt-6 sm:px-7 {tom.wash}">
 			<ColecaoIconeSvg
 				icone={colecao.icone}
+				cor={colecao.cor}
 				size={130}
 				class="pointer-events-none absolute -bottom-9 right-6 opacity-[.13] sm:right-[100px] {tom.tinta}"
 			/>
@@ -135,7 +136,7 @@
 				</button>
 			</div>
 			<div class="relative flex max-w-[480px] items-center gap-3">
-				<ColecaoIconeSvg icone={colecao.icone} size={30} class="shrink-0 {tom.tinta}" />
+				<ColecaoIconeSvg icone={colecao.icone} cor={colecao.cor} size={30} class="shrink-0 {tom.tinta}" />
 				<div class="flex min-w-0 flex-col gap-0.5">
 					<h2 id={TITULO_ID} class="m-0 font-heading text-xl font-bold leading-tight text-text-primary">
 						Adicionar projetos

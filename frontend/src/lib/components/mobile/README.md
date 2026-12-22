@@ -290,6 +290,7 @@ Props: `rotulo`, `valor?`, `tomValor?: 'padrao' | 'perigo' | 'apagado'`, `href?`
 `role="checkbox"`, contêiner `role="group"`), `chevron?`, `desativada?`,
 `semFio?`, snippets `icone?` (22), `detalhe?` (2ª linha 15 neutral-600), `fim?` (avatar,
 cadeado…). Recuo lateral: `--linha-x` (16 padrão; 20 dentro da `FolhaInferior`).
+Lado do ícone: `--linha-icone` (22 padrão; 40 na lista de Coleções).
 
 ```svelte
 <div class="rounded-2xl bg-white overflow-hidden">
@@ -730,3 +731,6 @@ placeholder curto, ação, dado, erro e a pergunta de confirmação. Ação que 
   desktop continua igual.
 - **`NumeroVivo`**: conta do último valor mostrado até o novo. **`toqueVivo`** (action): o ícone do atalho e o da coleção
   respondem uma vez ao toque, sem segurar a navegação.
+- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 144 px, até 48 na tela).
+  É a única peça que leva a cor da coleção no celular. Tema novo: a imagem nas seis cores, o id em
+  `catalogs/collection_identity.py`, em `CollectionIconId` e em `COLECAO_ICONE_3D_OPTIONS`; o teste confere os três.

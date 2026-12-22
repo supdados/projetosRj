@@ -6,7 +6,7 @@
 	 * a barra das etapas e os três números — as MESMAS contas e cores da capa do
 	 * desktop (`utils/colecaoCapa.ts`, como em `ColecaoAndamento.svelte`).
 	 *
-	 * A capa leva o tile (ícone e cor) que a coleção tem no desktop; a
+	 * A capa leva o ícone 3D da coleção na cor dela; a
 	 * barra cresce da esquerda na primeira vez que aparece na sessão, e o ícone
 	 * responde ao toque.
 	 */
@@ -14,7 +14,7 @@
 	import type { ColecaoResumo } from '$lib/types/collections';
 	import { numerosDoAndamento, segmentosDaBarra } from '$lib/utils/colecaoCapa';
 	import { dadoDaCapa } from '$lib/utils/inicioMobile';
-	import ColecaoIconTile from '$lib/components/ColecaoIconTile.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import { crescerNaPrimeiraVez, toqueVivo } from '$lib/actions/toqueVivo';
 
 	interface Props {
@@ -60,7 +60,7 @@
 					>
 						<div class="identidade">
 							<span class="tile" class:resposta={viva === colecao.id}>
-								<ColecaoIconTile icone={colecao.icone} cor={colecao.cor} size={40} />
+								<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={44} />
 							</span>
 							<div class="titulo">
 								<h3>{colecao.nome}</h3>
@@ -170,7 +170,7 @@
 		flex: 0 0 300px;
 		height: 142px;
 	}
-	/* 40px: o tile tem a altura do nome (20) + dado (2 + 18), e a capa não cresce. */
+	/* 40px: nome (20) + dado (2 + 18); o ícone de 44 passa 2px de cada lado e a capa não cresce. */
 	.identidade {
 		display: flex;
 		align-items: center;
@@ -180,12 +180,16 @@
 	.tile {
 		flex: none;
 		display: block;
+		margin: -2px;
+	}
+	.tile :global(img) {
+		display: block;
 	}
 	.titulo {
 		flex: 1;
 		min-width: 0;
 	}
-	.resposta :global(svg) {
+	.resposta :global(img) {
 		animation: resposta 0.32s ease-out;
 	}
 	@keyframes resposta {
@@ -273,7 +277,7 @@
 		.capa {
 			transition: none;
 		}
-		.resposta :global(svg) {
+		.resposta :global(img) {
 			animation: none;
 		}
 	}

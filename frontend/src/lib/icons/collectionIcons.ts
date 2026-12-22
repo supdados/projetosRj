@@ -9,7 +9,8 @@ export interface CollectionIconPath {
 	fillRule?: 'evenodd';
 }
 
-export type CollectionIconId =
+/** Ícones com traço plano (desktop); os demais só têm a imagem 3D. */
+export type CollectionIconPlanoId =
 	| 'camadas'
 	| 'servidores'
 	| 'pessoas'
@@ -23,7 +24,7 @@ export type CollectionIconId =
 	| 'seguranca'
 	| 'orgao';
 
-export const COLLECTION_ICONS: Record<CollectionIconId, CollectionIconPath[]> = {
+export const COLLECTION_ICONS: Record<CollectionIconPlanoId, CollectionIconPath[]> = {
 	// Losango (topo, 3D) + degrau inferior — pilha de camadas.
 	camadas: [
 		{ d: 'M12 3 21 7.5 12 12 3 7.5Z', opacity: '.48' },

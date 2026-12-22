@@ -30,5 +30,5 @@
 	style:height="{size}px"
 	aria-hidden="true"
 >
-	<ColecaoIconeSvg {icone} size={iconSize} />
+	<ColecaoIconeSvg {icone} {cor} size={iconSize} />
 </span>

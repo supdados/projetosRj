@@ -44,13 +44,14 @@
 	<div class="pointer-events-none absolute inset-0 overflow-hidden {classe}">
 		<ColecaoIconeSvg
 			{icone}
+			{cor}
 			size={md ? 130 : 100}
 			class="absolute opacity-[.13] {tom.tinta} {md
 				? '-bottom-[26px] -right-[14px]'
 				: '-bottom-[22px] -right-[12px]'}"
 		/>
 	</div>
-	<ColecaoIconeSvg {icone} size={md ? 26 : 22} class="relative {tom.tinta}" />
+	<ColecaoIconeSvg {icone} {cor} size={md ? 26 : 22} class="relative {tom.tinta}" />
 	<div class="relative flex max-w-[85%] flex-col gap-0.5">
 		<span
 			class="line-clamp-2 font-bold leading-tight text-text-primary [text-wrap:balance] {md

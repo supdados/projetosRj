@@ -4,6 +4,8 @@
  * string, o que apagava a escala de `colors` — `border-success-600` (swatch
  * ativo Verde/Âmbar/Vermelho) não compilava e a borda sumia sem erro de build.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +14,9 @@ import {
 	COLECAO_CAPA_TOM,
 	COLECAO_COR_OPTIONS,
 	COLECAO_ICONE_ATIVO_CLASS,
+	COLECAO_ICONE_3D_OPTIONS,
 	COLECAO_ICONE_OPTIONS,
+	imagemDoIcone,
 	tomDaCapa
 } from './collectionIdentity';
 import { COLLECTION_ICONS } from './collectionIcons';
@@ -70,6 +74,17 @@ describe('opções de ícone e tom da capa', () => {
 		expect(COLECAO_ICONE_OPTIONS).toHaveLength(12);
 		const semDesenho = COLECAO_ICONE_OPTIONS.filter((o) => !COLLECTION_ICONS[o.id]?.length);
 		expect(semDesenho).toEqual([]);
+	});
+
+	it('todo ícone do celular tem a imagem 3D nas seis cores e está na whitelist do backend', () => {
+		const raiz = resolve(process.cwd(), '..');
+		const catalogo = readFileSync(resolve(raiz, 'catalogs/collection_identity.py'), 'utf8');
+		const faltando = COLECAO_ICONE_3D_OPTIONS.flatMap(({ id }) =>
+			COLECAO_COR_OPTIONS.map((cor) => imagemDoIcone(id, cor.id))
+		).filter((caminho) => !existsSync(resolve(raiz, `.${caminho}`)));
+		expect(faltando).toEqual([]);
+		expect(COLECAO_ICONE_3D_OPTIONS.filter(({ id }) => !catalogo.includes(`"${id}"`))).toEqual([]);
+		expect(new Set(COLECAO_ICONE_3D_OPTIONS.map(({ id }) => id)).size).toBe(25);
 	});
 
 	it('cor desconhecida cai no tom azul padrão', () => {

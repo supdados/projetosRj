@@ -10,7 +10,7 @@
 	 * contêiner deve ter `role="radiogroup"`) e mostra o check quando marcada.
 	 * Com `multipla`, a mesma linha é uma opção de escolha MÚLTIPLA
 	 * (`role="checkbox"`, contêiner `role="group"`), com o mesmo check.
-	 * Recuo lateral: `--linha-x` (16 nos cartões; a `FolhaInferior` já usa 20).
+	 * Lado do ícone: `--linha-icone` (22). Recuo lateral: `--linha-x` (16 nos cartões; a `FolhaInferior` já usa 20).
 	 * Com `rotuloInteiro`, o rótulo curto nunca corta e quem encolhe é o
 	 * conteúdo da direita ("Responsáveis" + "Gustavo Pereir… +1").
 	 *
@@ -183,8 +183,8 @@
 	}
 	.icone {
 		flex: none;
-		width: 22px;
-		height: 22px;
+		width: var(--linha-icone, 22px);
+		height: var(--linha-icone, 22px);
 		display: flex;
 		align-items: center;
 		justify-content: center;

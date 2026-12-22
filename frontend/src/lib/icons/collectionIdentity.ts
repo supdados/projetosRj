@@ -13,11 +13,12 @@
  *     <button class="{opcao.wash} {ativo ? opcao.ativo : 'border-transparent'}">
  */
 
+import type { CollectionIconPlanoId } from '$lib/icons/collectionIcons';
 import type { CollectionColorId, CollectionIconId } from '$lib/types/collections';
 
 /** Ícone escolhível, com o rótulo acessível do botão. */
-export interface OpcaoIconeColecao {
-	id: CollectionIconId;
+export interface OpcaoIconeColecao<Id extends CollectionIconId = CollectionIconId> {
+	id: Id;
 	label: string;
 }
 
@@ -30,7 +31,8 @@ export interface OpcaoCorColecao {
 	ativo: string;
 }
 
-export const COLECAO_ICONE_OPTIONS: readonly OpcaoIconeColecao[] = [
+/** Os 12 de traço plano: a grade 6×2 do desktop. */
+export const COLECAO_ICONE_OPTIONS: readonly OpcaoIconeColecao<CollectionIconPlanoId>[] = [
 	{ id: 'camadas', label: 'Camadas' },
 	{ id: 'servidores', label: 'Servidores' },
 	{ id: 'pessoas', label: 'Pessoas' },
@@ -44,6 +46,29 @@ export const COLECAO_ICONE_OPTIONS: readonly OpcaoIconeColecao[] = [
 	{ id: 'seguranca', label: 'Segurança' },
 	{ id: 'orgao', label: 'Órgão' }
 ];
+
+/** Todos os ícones com imagem 3D: a grade 5×5 do celular. */
+export const COLECAO_ICONE_3D_OPTIONS: readonly OpcaoIconeColecao[] = [
+	...COLECAO_ICONE_OPTIONS,
+	{ id: 'atendimento', label: 'Atendimento' },
+	{ id: 'processos', label: 'Processos' },
+	{ id: 'inovacao', label: 'Inovação' },
+	{ id: 'servico_digital', label: 'Serviço digital' },
+	{ id: 'metas', label: 'Metas' },
+	{ id: 'orcamento', label: 'Orçamento' },
+	{ id: 'entrega', label: 'Entrega' },
+	{ id: 'territorio', label: 'Território' },
+	{ id: 'comunicacao', label: 'Comunicação' },
+	{ id: 'integracao', label: 'Integração' },
+	{ id: 'internet', label: 'Internet' },
+	{ id: 'automacao', label: 'Automação' },
+	{ id: 'tramitacao', label: 'Tramitação' }
+];
+
+/** Imagem 3D do ícone na família de cor (`static/img/colecoes`, 144 px). */
+export function imagemDoIcone(icone: CollectionIconId, cor: CollectionColorId): string {
+	return `/static/img/colecoes/${icone}-${cor}.webp`;
+}
 
 export const COLECAO_COR_OPTIONS: readonly OpcaoCorColecao[] = [
 	{ id: 'primary', label: 'Azul', wash: 'bg-wash-brand', dot: 'bg-primary-600', ativo: 'border-primary-600' },

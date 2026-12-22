@@ -14,7 +14,7 @@
  * (`docs/guia-de-estilo-visual.md` §2), com dark mode grátis.
  */
 
-/** Ids do registry `collectionIcons.ts` — únicos ícones aceitos pelo backend. */
+/** Ícones aceitos pelo backend (`catalogs/collection_identity.py`); os 12 primeiros têm também o traço do desktop. */
 export type CollectionIconId =
 	| 'camadas'
 	| 'servidores'
@@ -27,7 +27,20 @@ export type CollectionIconId =
 	| 'dados'
 	| 'indicadores'
 	| 'seguranca'
-	| 'orgao';
+	| 'orgao'
+	| 'atendimento'
+	| 'processos'
+	| 'inovacao'
+	| 'servico_digital'
+	| 'metas'
+	| 'orcamento'
+	| 'entrega'
+	| 'territorio'
+	| 'comunicacao'
+	| 'integracao'
+	| 'internet'
+	| 'automacao'
+	| 'tramitacao';
 
 /** Famílias de cor da régua aceitas para coleção (nunca hex; dark desloca sozinho). */
 export type CollectionColorId = 'primary' | 'success' | 'warning' | 'attention' | 'danger' | 'neutral';

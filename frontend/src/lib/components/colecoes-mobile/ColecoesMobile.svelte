@@ -5,8 +5,7 @@
 	 * coleções N" em linhas num cartão terminando em "Nova coleção +" e
 	 * "Compartilhadas comigo N" com quem compartilhou e o papel.
 	 *
-	 * Cada linha: ícone da coleção em primary (a cor da coleção não pinta nada
-	 * no celular), nome, "N projetos · N etapas atrasadas" (a parte atrasada em
+	 * Cada linha: ícone 3D na cor da coleção, nome, "N projetos · N etapas atrasadas" (a parte atrasada em
 	 * vermelho) e o chevron que abre o detalhe.
 	 *
 	 * Dados: `GET /api/colecoes` e `GET /api/colecoes/convites` (SWR: reabre
@@ -26,7 +25,7 @@
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import ConviteColecaoCartao from './ConviteColecaoCartao.svelte';
 	import ColecaoFormFolha from './ColecaoFormFolha.svelte';
 	import {
@@ -119,7 +118,7 @@
 	{@const procedencia = procedenciaDaColecao(colecao)}
 	<LinhaLista rotulo={colecao.nome} href={`${base}/colecoes/${colecao.id}`}>
 		{#snippet icone()}
-			<ColecaoIconeSvg icone={colecao.icone} size={24} class="icone-colecao" />
+			<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={40} />
 		{/snippet}
 		{#snippet detalhe()}
 			<span class="dado">
@@ -218,12 +217,10 @@
 		margin-top: 24px;
 	}
 	.cartao {
+		--linha-icone: 40px;
 		border-radius: 16px;
 		background: var(--ds-color-neutral-0);
 		overflow: hidden;
-	}
-	.cartao :global(.icone-colecao) {
-		color: var(--ds-color-primary-600);
 	}
 	.dado {
 		display: block;

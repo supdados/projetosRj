@@ -506,6 +506,7 @@
 				<div class="pointer-events-none absolute inset-0" aria-hidden="true">
 					<ColecaoIconeSvg
 						icone={colecao.icone}
+						cor={colecao.cor}
 						size={132}
 						class="absolute -top-[38px] right-[22rem] opacity-[.12] {tom?.tinta ?? ''}"
 					/>
@@ -524,11 +525,11 @@
 									class="grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors duration-fast hover:bg-capa-veu focus:outline-none focus-visible:ring-2 focus-visible:ring-brand {tom?.tinta ??
 										''}"
 								>
-									<ColecaoIconeSvg icone={colecao.icone} size={22} />
+									<ColecaoIconeSvg icone={colecao.icone} cor={colecao.cor} size={22} />
 								</button>
 							{:else}
 								<span class="grid h-8 w-8 shrink-0 place-items-center {tom?.tinta ?? ''}" aria-hidden="true">
-									<ColecaoIconeSvg icone={colecao.icone} size={22} />
+									<ColecaoIconeSvg icone={colecao.icone} cor={colecao.cor} size={22} />
 								</span>
 							{/if}
 							{#if tituloEditando}

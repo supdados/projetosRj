@@ -2,7 +2,7 @@
 	/**
 	 * Topo SÓBRIO do detalhe da coleção no celular (como o detalhe do projeto,
 	 * sem faixa colorida nem ícone gigante): voltar | "⋯"; na linha seguinte o
-	 * ícone pequeno da coleção em primary ANTES do título 28 bold, na mesma
+	 * ícone 3D da coleção ANTES do título 28 bold, na mesma
 	 * linha. Nome longo quebra: o ícone fica preso à PRIMEIRA linha do título,
 	 * sem encolher. Abaixo, "9 projetos · 3 áreas" em 15 cinza (e, em coleção
 	 * alheia, quem compartilhou e o papel).
@@ -14,7 +14,7 @@
 	 */
 	import { base } from '$app/paths';
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import { dadoDaCapa } from '$lib/utils/inicioMobile';
 	import { procedenciaDaColecao } from '$lib/utils/colecoesMobile';
 	import type { ColecaoResumo } from '$lib/types/collections';
@@ -38,7 +38,7 @@
 		{/if}
 	</div>
 	<div class="linha-titulo">
-		<ColecaoIconeSvg icone={colecao.icone} size={28} class="icone-colecao" />
+		<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={40} class="icone-colecao" />
 		<h1 class="titulo" id="colecao-mobile-titulo">{colecao.nome}</h1>
 	</div>
 	<p class="dado">{dadoDaCapa(colecao)}</p>
@@ -58,12 +58,11 @@
 		gap: 10px;
 		margin-top: 16px;
 	}
-	/* 3px = (34 de line-height − 28 do ícone) / 2: centra na 1ª linha do título. */
+	/* −3px = (34 de line-height − 40 do ícone) / 2: centra na 1ª linha do título. */
 	.cabecalho :global(.icone-colecao) {
 		display: block;
 		flex: none;
-		margin-top: 3px;
-		color: var(--ds-color-primary-600);
+		margin: -3px 0;
 	}
 	.titulo {
 		min-width: 0;

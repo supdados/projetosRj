@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Folha de página "Nova coleção" / "Editar coleção" no celular
-	 * ("Cancelar | título | Criar/Salvar"): nome e ícone (os 12 do registro,
-	 * em primary — no celular a cor da coleção não pinta nada).
+	 * ("Cancelar | título | Criar/Salvar"): nome e ícone (os 25 em 3D,
+	 * na cor da coleção; a cor não se escolhe no celular).
 	 *
 	 * Criar grava `POST /api/colecoes` com a cor padrão do desktop (`primary`)
 	 * e coleção vazia, "Só eu"; editar grava `PUT /api/colecoes/<id>` só com
@@ -16,9 +16,9 @@
 	 */
 	import { untrack } from 'svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import { criarColecao, editarColecao } from '$lib/api/collections';
-	import { COLECAO_ICONE_OPTIONS } from '$lib/icons/collectionIdentity';
+	import { COLECAO_ICONE_3D_OPTIONS } from '$lib/icons/collectionIdentity';
 	import { NOME_MAX_COLECAO, nomeDeColecaoValido } from '$lib/utils/colecoesMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { ColecaoResumo, CollectionIconId } from '$lib/types/collections';
@@ -26,7 +26,7 @@
 	interface Props {
 		open: boolean;
 		/** Ausente = criar; presente = editar esta coleção. */
-		colecao?: Pick<ColecaoResumo, 'id' | 'nome' | 'icone'> | null;
+		colecao?: Pick<ColecaoResumo, 'id' | 'nome' | 'icone' | 'cor'> | null;
 		onFechar: () => void;
 		onGravada: (colecao: ColecaoResumo) => void;
 	}
@@ -41,6 +41,7 @@
 	let erro = $state<string | null>(null);
 
 	const editando = $derived(colecao !== null);
+	const cor = $derived(colecao?.cor ?? 'primary');
 	const podeConfirmar = $derived(nomeDeColecaoValido(nome));
 
 	// Cada abertura começa do zero (criar) ou do que a coleção tem (editar).
@@ -99,7 +100,7 @@
 	</div>
 	<p class="rotulo" id="colecao-form-icones">Ícone</p>
 	<div class="cartao grade" role="radiogroup" aria-labelledby="colecao-form-icones">
-		{#each COLECAO_ICONE_OPTIONS as opcao (opcao.id)}
+		{#each COLECAO_ICONE_3D_OPTIONS as opcao (opcao.id)}
 			<button
 				type="button"
 				role="radio"
@@ -109,7 +110,7 @@
 				aria-label={opcao.label}
 				onclick={() => (icone = opcao.id)}
 			>
-				<ColecaoIconeSvg icone={opcao.id} size={24} />
+				<ColecaoIcone3d icone={opcao.id} {cor} size={44} />
 			</button>
 		{/each}
 	</div>
@@ -163,22 +164,21 @@
 	.grade {
 		margin-top: 0;
 		display: grid;
-		grid-template-columns: repeat(6, minmax(0, 1fr));
+		grid-template-columns: repeat(5, minmax(0, 1fr));
 		gap: 4px;
 		padding: 8px;
 	}
 	.opcao {
-		height: 48px;
+		height: 58px;
 		display: grid;
 		place-items: center;
 		border: 0;
 		border-radius: 12px;
 		background: transparent;
-		color: var(--ds-color-neutral-600);
 	}
 	.opcao.marcada {
 		background: var(--ds-color-primary-50);
-		color: var(--ds-color-primary-600);
+		box-shadow: inset 0 0 0 2px var(--ds-color-primary-600);
 	}
 	.opcao:active {
 		background: var(--ds-color-neutral-100);

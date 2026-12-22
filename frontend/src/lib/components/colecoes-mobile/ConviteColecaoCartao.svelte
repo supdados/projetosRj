@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Convite pendente de coleção no celular (desenho 11-B): cartão branco com
-	 * o ícone da coleção em primary, o nome, "Fulano convidou você para editar"
+	 * o ícone 3D da coleção, o nome, "Fulano convidou você para editar"
 	 * e o par Recusar | Aceitar de largura igual.
 	 *
 	 * Roda o MESMO fluxo do desktop (`utils/conviteColecao.ts`: a recusa pede
@@ -13,7 +13,7 @@
 	 * Exemplo:
 	 *   <ConviteColecaoCartao {convite} onRespondido={(d) => aoResponder(convite, d)} />
 	 */
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
 	import { notificationSummary } from '$lib/stores/notificationSummary';
@@ -64,7 +64,7 @@
 
 <div class="convite">
 	<div class="topo">
-		<ColecaoIconeSvg icone={convite.icone} size={24} class="icone" />
+		<ColecaoIcone3d icone={convite.icone} cor={convite.cor} size={40} class="icone" />
 		<div class="textos">
 			<p class="nome">{convite.nome}</p>
 			<p class="frase">{fraseDoConvite(convite)}</p>
@@ -105,7 +105,6 @@
 	}
 	.topo :global(.icone) {
 		flex: none;
-		color: var(--ds-color-primary-600);
 	}
 	.textos {
 		flex: 1;

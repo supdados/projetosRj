@@ -53,6 +53,7 @@
 	<h2 id={titleId} class="sr-only">{titulo}</h2>
 	<ColecaoIconeSvg
 		{icone}
+		{cor}
 		size={150}
 		class="pointer-events-none absolute -bottom-11 right-6 opacity-[.13] transition-colors duration-slow sm:right-[100px] {tom.tinta}"
 	/>

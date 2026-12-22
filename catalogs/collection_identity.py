@@ -2,7 +2,8 @@
 
 Whitelist única compartilhada entre o ``@validates`` do modelo
 (``models/project_collection.py``), o service (``services/project_collections.py``)
-e o registry do frontend (``lib/icons/collectionIcons.ts`` espelha os ids).
+e os tipos do frontend (``lib/types/collections.ts`` espelha os ids). Cada par
+ícone × cor tem a imagem ``static/img/colecoes/<icone>-<cor>.webp``.
 ``cor`` é sempre NOME de família da régua — nunca hex (o Tailwind do projeto
 substitui a paleta; hex cru não compila).
 """
@@ -21,6 +22,19 @@ COLLECTION_ICONS: frozenset[str] = frozenset(
         "indicadores",
         "seguranca",
         "orgao",
+        "atendimento",
+        "processos",
+        "inovacao",
+        "servico_digital",
+        "metas",
+        "orcamento",
+        "entrega",
+        "territorio",
+        "comunicacao",
+        "integracao",
+        "internet",
+        "automacao",
+        "tramitacao",
     }
 )
 
