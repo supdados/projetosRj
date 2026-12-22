@@ -90,7 +90,7 @@
 	onMount(() => {
 		// UM unico alvo: escutar root E .group faria a borda interna disparar
 		// enter/leave extras (pingue-pongue).
-		const target: Element = root.closest('.group') ?? root;
+		const target: Element = root.closest('.group, .objeto-vivo') ?? root;
 		const hoverOn = (): void => {
 			hovered = true;
 			syncActive();
@@ -111,11 +111,16 @@
 		};
 		target.addEventListener('mouseenter', hoverOn);
 		target.addEventListener('mouseleave', hoverOff);
+		// No celular não há hover: quem abre é a tela (`utils/objetoVivo.ts`).
+		target.addEventListener('micro:entrar', hoverOn);
+		target.addEventListener('micro:sair', hoverOff);
 		target.addEventListener('focusin', focusOn);
 		target.addEventListener('focusout', focusOff);
 		return () => {
 			target.removeEventListener('mouseenter', hoverOn);
 			target.removeEventListener('mouseleave', hoverOff);
+			target.removeEventListener('micro:entrar', hoverOn);
+			target.removeEventListener('micro:sair', hoverOff);
 			target.removeEventListener('focusin', focusOn);
 			target.removeEventListener('focusout', focusOff);
 			clearTimers();

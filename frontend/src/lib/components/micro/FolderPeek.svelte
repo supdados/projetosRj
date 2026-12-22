@@ -222,13 +222,15 @@
 	   atua na abertura; o fechamento usa a base (rapida, sem delay). */
 	.fp-root:is(:hover, :focus-within) .fp-cover,
 	:global(.group:hover) .fp-cover,
-	:global(.group:focus-within) .fp-cover {
+	:global(.group:focus-within) .fp-cover,
+	:global(.toque-ativo) .fp-cover {
 		transform: rotateY(-26deg);
 		transition: transform 0.45s cubic-bezier(0.34, 1.2, 0.64, 1);
 	}
 	.fp-root:is(:hover, :focus-within) .fp-paper,
 	:global(.group:hover) .fp-paper,
-	:global(.group:focus-within) .fp-paper {
+	:global(.group:focus-within) .fp-paper,
+	:global(.toque-ativo) .fp-paper {
 		transform: var(--fp-hover);
 		box-shadow: 0 7px 16px rgba(15, 42, 71, 0.2);
 		transition:
@@ -248,7 +250,9 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.fp-cover,
-		.fp-paper {
+		.fp-paper,
+		:global(.toque-ativo) .fp-cover,
+		:global(.toque-ativo) .fp-paper {
 			transition: none;
 		}
 	}

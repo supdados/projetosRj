@@ -4,10 +4,18 @@
 	 * separadas por fio): Pendentes N ›, Minhas tarefas N › e Favoritos N ›. Os
 	 * números só aparecem quando chegam (nunca um 0 provisório). Projetos não
 	 * entra: já está no menu inferior.
+	 *
+	 * Ícones do desktop, que respondem ao toque uma vez — o triângulo
+	 * dá um tranco, a prancheta marca o visto e a estrela assenta com um pulso.
+	 * A navegação não espera por eles.
 	 */
 	import { base } from '$app/paths';
 	import type { ColecaoResumo } from '$lib/types/collections';
 	import { formatarContagem } from '$lib/utils/inicioMobile';
+	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import TopnavIcon from '$lib/components/TopnavIcon.svelte';
+	import NumeroVivo from './NumeroVivo.svelte';
+	import { toqueVivo } from '$lib/actions/toqueVivo';
 
 	interface Props {
 		/** Quantos projetos a tela Pendentes lista (`contagemDePendentes`); `null` enquanto carrega (ou se falhou). */
@@ -19,6 +27,10 @@
 	}
 
 	let { pendentes, minhasTarefas, hrefTarefas, favoritos }: Props = $props();
+
+	let pendentesVivo = $state(false);
+	let tarefasVivo = $state(false);
+	let favoritosVivo = $state(false);
 
 	const hrefFavoritos = $derived(favoritos ? `${base}/colecoes/${favoritos.id}` : `${base}/colecoes`);
 
@@ -33,29 +45,31 @@
 			class="linha"
 			href={`${base}/projetos/pendentes`}
 			aria-label={rotuloComNumero('Pendentes', pendentes)}
+			use:toqueVivo={(ativo) => (pendentesVivo = ativo)}
 		>
-			<svg class="ico alerta" viewBox="0 0 24 24" aria-hidden="true">
-				<path
-					d="M10.4 4.2a1.8 1.8 0 0 1 3.2 0l7.3 13a1.8 1.8 0 0 1-1.6 2.7H4.7a1.8 1.8 0 0 1-1.6-2.7zM12 9.5v4.2M12 16.6v.1"
-				/>
-			</svg>
+			<span class="ico alerta" class:tranco={pendentesVivo} aria-hidden="true">
+				<TopnavIcon kind="pendentes" active={false} />
+			</span>
 			<span class="corpo">
 				<span class="nome">Pendentes</span>
-				{#if pendentes !== null}<span class="qtd">{formatarContagem(pendentes)}</span>{/if}
+				{#if pendentes !== null}<span class="qtd"><NumeroVivo chave="pendentes" valor={pendentes} /></span>{/if}
 				{@render seta()}
 			</span>
 		</a>
 	</li>
 	<li>
-		<a class="linha" href={hrefTarefas} aria-label={rotuloComNumero('Minhas tarefas', minhasTarefas)}>
-			<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-				<path
-					d="M6.5 3h7.2L18.5 8v11a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM13.5 3v5h5M8.5 13h7M8.5 16.5h4.5"
-				/>
-			</svg>
+		<a
+			class="linha"
+			href={hrefTarefas}
+			aria-label={rotuloComNumero('Minhas tarefas', minhasTarefas)}
+			use:toqueVivo={(ativo) => (tarefasVivo = ativo)}
+		>
+			<span class="ico" aria-hidden="true">
+				<TopnavIcon kind="tarefas" active={tarefasVivo} />
+			</span>
 			<span class="corpo">
 				<span class="nome">Minhas tarefas</span>
-				{#if minhasTarefas !== null}<span class="qtd">{formatarContagem(minhasTarefas)}</span>{/if}
+				{#if minhasTarefas !== null}<span class="qtd"><NumeroVivo chave="minhas-tarefas" valor={minhasTarefas} /></span>{/if}
 				{@render seta()}
 			</span>
 		</a>
@@ -65,13 +79,14 @@
 			class="linha"
 			href={hrefFavoritos}
 			aria-label={rotuloComNumero('Favoritos', favoritos?.projetos ?? null)}
+			use:toqueVivo={(ativo) => (favoritosVivo = ativo)}
 		>
-			<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
-				<path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" />
-			</svg>
+			<span class="ico" class:pulso={favoritosVivo} aria-hidden="true">
+				<ColecaoIconeSvg icone="estrela" size={22} />
+			</span>
 			<span class="corpo">
 				<span class="nome">Favoritos</span>
-				{#if favoritos}<span class="qtd">{formatarContagem(favoritos.projetos)}</span>{/if}
+				{#if favoritos}<span class="qtd"><NumeroVivo chave="favoritos" valor={favoritos.projetos} /></span>{/if}
 				{@render seta()}
 			</span>
 		</a>
@@ -92,10 +107,11 @@
 {/snippet}
 
 <style>
-	/* Medidas do desenho aprovado; a distância até o cartão de cima cresce com a
-	   sobra da tela (`--e`). */
+	/* Medidas do desenho aprovado; a distância até o cartão de cima cresce com o
+	   que o palco não usou da sobra da tela (a conta está em `InicioVigentes`). */
 	.lista {
-		margin: calc(12px + var(--e) * 0.15) 0 0;
+		--resto: max(0px, var(--e) * 0.6 - 47px);
+		margin: calc(12px + var(--resto) * 0.3) 0 0;
 		padding: 0 16px;
 		list-style: none;
 		border-radius: 16px;
@@ -130,15 +146,49 @@
 		flex: none;
 		width: 22px;
 		height: 22px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 		color: var(--ds-color-primary-600);
 	}
 	.ico.alerta {
 		color: var(--ds-color-danger-600);
+	}
+	/* O TopnavIcon nasce com 20; aqui todos têm 22. */
+	.ico :global(svg) {
+		display: block;
+		width: 22px;
+		height: 22px;
+	}
+	/* O tranco gira pela base, como uma placa fincada. */
+	.tranco {
+		transform-origin: 50% 82%;
+		animation: tranco 0.38s ease-out;
+	}
+	.pulso {
+		animation: pulso 0.42s ease-out;
+	}
+	@keyframes tranco {
+		20% {
+			transform: rotate(-11deg);
+		}
+		45% {
+			transform: rotate(8deg);
+		}
+		70% {
+			transform: rotate(-4deg);
+		}
+	}
+	@keyframes pulso {
+		25% {
+			transform: scale(0.8);
+		}
+		60% {
+			transform: scale(1.16);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.tranco,
+		.pulso {
+			animation: none;
+		}
 	}
 	/* O fio entre as linhas começa no texto (não sob o ícone), como no iOS. */
 	.corpo {

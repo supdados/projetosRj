@@ -22,9 +22,11 @@
 		/** Largura da AMPULHETA em px. */
 		size?: number;
 		image?: string;
+		/** Racha e vaza a areia no hover longo. O celular desliga: lá é só o tremor. */
+		jorro?: boolean;
 	}
 
-	let { size = 36, image = '/static/img/dashboard/hourglass-normal.webp' }: Props = $props();
+	let { size = 36, image = '/static/img/dashboard/hourglass-normal.webp', jorro = true }: Props = $props();
 
 	const RATIO = 320 / 209;
 	const HW = $derived(size);
@@ -339,6 +341,9 @@
 			const cr = card.getBoundingClientRect();
 			CH = Math.max(HH * 1.4, cr.bottom - rr.top - 8);
 			CW = Math.max(HW * 2.4, Math.min(size * 5, cr.right - rr.left - 8));
+		} else if (!jorro) {
+			CH = HH;
+			CW = HW;
 		} else {
 			CH = HH * 2.2;
 			CW = HW * 4;
@@ -399,6 +404,7 @@
 			}
 		};
 		const enter = () => {
+			if (!jorro) return;
 			clearLeaveTimer(); // reentrou: cancela qualquer drenagem/saida pendente
 			// Animacao JA tocou e esta drenando (leaving): voltar rapido RETOMA na hora
 			// (sem exigir novos 15s) — start() reaproveita a pose e a pilha volta a subir.
@@ -504,7 +510,8 @@
 	   (nao pelo proprio root que se move) p/ nao causar hover-loop. O jorro (15s)
 	   e tratado no JS, independente disto. */
 	:global(.group:hover) .ah-root,
-	:global(.group:focus-within) .ah-root {
+	:global(.group:focus-within) .ah-root,
+	:global(.toque-ativo) .ah-root {
 		animation: ah-shake 0.5s ease-out 1;
 	}
 	@keyframes ah-shake {
@@ -551,7 +558,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.ah-root {
+		.ah-root,
+		:global(.toque-ativo) .ah-root {
 			animation: none;
 		}
 		.ah-sand {

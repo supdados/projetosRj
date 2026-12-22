@@ -5,11 +5,17 @@
 	 * lista de atalhos). Cada capa (cartão branco): nome, "N projetos · N áreas",
 	 * a barra das etapas e os três números — as MESMAS contas e cores da capa do
 	 * desktop (`utils/colecaoCapa.ts`, como em `ColecaoAndamento.svelte`).
+	 *
+	 * A capa leva o tile (ícone e cor) que a coleção tem no desktop; a
+	 * barra cresce da esquerda na primeira vez que aparece na sessão, e o ícone
+	 * responde ao toque.
 	 */
 	import { base } from '$app/paths';
 	import type { ColecaoResumo } from '$lib/types/collections';
 	import { numerosDoAndamento, segmentosDaBarra } from '$lib/utils/colecaoCapa';
 	import { dadoDaCapa } from '$lib/utils/inicioMobile';
+	import ColecaoIconTile from '$lib/components/ColecaoIconTile.svelte';
+	import { crescerNaPrimeiraVez, toqueVivo } from '$lib/actions/toqueVivo';
 
 	interface Props {
 		/** `null` enquanto carrega (mostra capas-esqueleto da mesma altura). */
@@ -19,6 +25,14 @@
 	let { colecoes }: Props = $props();
 
 	const CAPAS_ESQUELETO = 2;
+
+	/** Coleção cujo ícone está respondendo ao toque. */
+	let viva = $state<number | null>(null);
+
+	function avivar(id: number, ativo: boolean): void {
+		if (ativo) viva = id;
+		else if (viva === id) viva = null;
+	}
 </script>
 
 <section class="secao" aria-labelledby="inicio-colecoes-titulo">
@@ -39,17 +53,30 @@
 		<ul class="trilho" aria-label="Coleções">
 			{#each colecoes as colecao (colecao.id)}
 				<li class="item">
-					<a class="capa" href={`${base}/colecoes/${colecao.id}`}>
-						<h3>{colecao.nome}</h3>
-						<p class="dado">{dadoDaCapa(colecao)}</p>
-						<div class="etapas" aria-hidden="true">
-							{#each segmentosDaBarra(colecao) as segmento (segmento.faixa)}
-								<span
-									class={segmento.classe}
-									class:nao-iniciada={segmento.faixa === 'nao_iniciadas'}
-									style:flex-grow={segmento.valor}
-								></span>
-							{/each}
+					<a
+						class="capa"
+						href={`${base}/colecoes/${colecao.id}`}
+						use:toqueVivo={(ativo) => avivar(colecao.id, ativo)}
+					>
+						<div class="identidade">
+							<span class="tile" class:resposta={viva === colecao.id}>
+								<ColecaoIconTile icone={colecao.icone} cor={colecao.cor} size={40} />
+							</span>
+							<div class="titulo">
+								<h3>{colecao.nome}</h3>
+								<p class="dado">{dadoDaCapa(colecao)}</p>
+							</div>
+						</div>
+						<div class="etapas" aria-hidden="true" use:crescerNaPrimeiraVez={colecao.id}>
+							<div class="barra">
+								{#each segmentosDaBarra(colecao) as segmento (segmento.faixa)}
+									<span
+										class={segmento.classe}
+										class:nao-iniciada={segmento.faixa === 'nao_iniciadas'}
+										style:flex-grow={segmento.valor}
+									></span>
+								{/each}
+							</div>
 						</div>
 						<dl class="nums">
 							{#each numerosDoAndamento(colecao) as numero (numero.faixa)}
@@ -67,10 +94,11 @@
 </section>
 
 <style>
-	/* Medidas do desenho aprovado; a distância até a lista cresce com a sobra
-	   da tela (`--e`). */
+	/* Medidas do desenho aprovado; a distância até a lista cresce com o que o palco
+	   não usou da sobra da tela (a conta está em `InicioVigentes`). */
 	.secao {
-		margin-top: calc(28px + var(--e) * 0.25);
+		--resto: max(0px, var(--e) * 0.6 - 47px);
+		margin-top: calc(18px + var(--resto) * 0.45);
 	}
 	.cab {
 		display: flex;
@@ -142,6 +170,32 @@
 		flex: 0 0 300px;
 		height: 142px;
 	}
+	/* 40px: o tile tem a altura do nome (20) + dado (2 + 18), e a capa não cresce. */
+	.identidade {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		height: 40px;
+	}
+	.tile {
+		flex: none;
+		display: block;
+	}
+	.titulo {
+		flex: 1;
+		min-width: 0;
+	}
+	.resposta :global(svg) {
+		animation: resposta 0.32s ease-out;
+	}
+	@keyframes resposta {
+		35% {
+			transform: scale(0.86);
+		}
+		70% {
+			transform: scale(1.08);
+		}
+	}
 	.capa h3 {
 		margin: 0;
 		font-family: inherit;
@@ -165,9 +219,13 @@
 	/* Barra segmentada sem trilho; a altura fica mesmo sem etapas. */
 	.etapas {
 		margin-top: 14px;
+		height: 6px;
+	}
+	.barra {
 		display: flex;
 		gap: 2px;
-		height: 6px;
+		height: 100%;
+		transform-origin: left;
 	}
 	.etapas span {
 		border-radius: 3px;
@@ -214,6 +272,9 @@
 	@media (prefers-reduced-motion: reduce) {
 		.capa {
 			transition: none;
+		}
+		.resposta :global(svg) {
+			animation: none;
 		}
 	}
 </style>

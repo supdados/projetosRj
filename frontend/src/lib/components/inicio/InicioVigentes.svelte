@@ -1,21 +1,23 @@
 <script lang="ts">
 	/**
-	 * Cartão "Projetos vigentes" do Início mobile: o total e os com atraso, em
-	 * duas caixas que abrem a lista de Projetos (Total = vigentes; Com atraso =
-	 * já filtrada por atraso). A pílula da área abre a folha que troca o escopo
-	 * e, com ele, todos os números.
+	 * Cartão "Projetos" do Início mobile: vigentes, em atraso, concluídos e todos,
+	 * um por vez no palco que desliza (`InicioPalco`); o toque abre a lista já
+	 * filtrada. A pílula da área abre a folha que troca o escopo e, com ele, todos
+	 * os números.
 	 *
-	 * Números de `GET /api/dashboard` (`counts.projects.vigente` e `em_atraso`,
-	 * já no escopo); o atraso nunca passa do total (`situacaoDosVigentes`).
+	 * Números de `GET /api/dashboard`, já no escopo; o atraso nunca passa do total
+	 * de vigentes (`situacaoDosVigentes`).
+	 *
+	 * ALTURA: o respiro do palco sai dos vãos entre os blocos, nunca da página. Este
+	 * cartão, os atalhos e as coleções dividem 60% da sobra da tela (`--e`): os
+	 * primeiros 47px vão para a cena e só o resto (`--resto`, a mesma conta nos três
+	 * arquivos) abre os vãos. As margens fixas cederam 14px (4 aqui, 10 nas coleções),
+	 * que a cena também ganhou. A soma é a de sempre: o fim da página fica no MESMO
+	 * lugar e nada passa por baixo da barra de abas. Não dê altura própria à cena.
 	 */
-	import { base } from '$app/paths';
 	import type { DashboardData } from '$lib/types/dashboard';
-	import {
-		formatarContagem,
-		hrefProjetosComAtraso,
-		hrefProjetosVigentes,
-		situacaoDosVigentes
-	} from '$lib/utils/inicioMobile';
+	import { situacaoDosVigentes } from '$lib/utils/inicioMobile';
+	import InicioPalco from './InicioPalco.svelte';
 
 	interface Props {
 		dados: DashboardData | null;
@@ -29,18 +31,20 @@
 
 	let { dados, estado, rotuloArea, mostrarArea, onArea, onRecarregar }: Props = $props();
 
-	const situacao = $derived(
-		dados ? situacaoDosVigentes(dados.count_vigente, dados.projetos_em_atraso) : null
-	);
+	const valores = $derived.by((): [number, number, number, number] | null => {
+		if (!dados) return null;
+		const { total, comAtraso } = situacaoDosVigentes(dados.count_vigente, dados.projetos_em_atraso);
+		return [total, comAtraso, dados.count_finalizado, dados.num_projects];
+	});
 </script>
 
 <section
 	class="cartao"
 	aria-labelledby="inicio-vigentes-titulo"
-	aria-busy={!situacao && estado === 'loading'}
+	aria-busy={!valores && estado === 'loading'}
 >
 	<div class="cab">
-		<h2 id="inicio-vigentes-titulo">Projetos vigentes</h2>
+		<h2 id="inicio-vigentes-titulo">Projetos</h2>
 		{#if mostrarArea}
 			<button
 				type="button"
@@ -64,52 +68,32 @@
 		{/if}
 	</div>
 
-	{#if situacao}
-		<div class="blocos">
-			<a
-				class="bloco"
-				href={hrefProjetosVigentes(base)}
-				aria-label={`Total: ${formatarContagem(situacao.total)} projetos vigentes. Ver lista`}
-			>
-				<span class="rotulo">Total</span>
-				<span class="numero">{formatarContagem(situacao.total)}</span>
-			</a>
-			<a
-				class="bloco"
-				href={hrefProjetosComAtraso(base)}
-				aria-label={`Com atraso: ${formatarContagem(situacao.comAtraso)} projetos. Ver lista`}
-			>
-				<span class="rotulo">Com atraso</span>
-				<span class="numero atraso">{formatarContagem(situacao.comAtraso)}</span>
-			</a>
-		</div>
+	{#if valores}
+		<div class="cena"><InicioPalco {valores} /></div>
 	{:else if estado === 'error'}
-		<div class="erro" role="alert">
+		<div class="cena erro" role="alert">
 			<span>Não foi possível carregar.</span>
 			<button type="button" class="recarregar" onclick={onRecarregar}>Tentar de novo</button>
 		</div>
 	{:else}
 		<!-- Esqueleto com a MESMA altura: o encaixe na tela não pula quando o dado chega. -->
-		<div class="blocos" aria-hidden="true">
-			<div class="bloco">
-				<span class="rotulo">Total</span>
-				<span class="numero"><span class="esqueleto"></span></span>
-			</div>
-			<div class="bloco">
-				<span class="rotulo">Com atraso</span>
-				<span class="numero"><span class="esqueleto"></span></span>
-			</div>
+		<div class="cena espera" aria-hidden="true">
+			<span class="esqueleto objeto"></span>
+			<span class="esqueleto numero"></span>
 		</div>
 		<span class="sr-only" role="status">Carregando…</span>
 	{/if}
 </section>
 
 <style>
-	/* Medidas do desenho aprovado; a distância até o topo cresce com a sobra
-	   da tela (`--e`, medida em JS). */
+	/* `--e` é a sobra da tela, medida em JS; a conta está no topo do arquivo. */
 	.cartao {
-		margin-top: calc(12px + var(--e) * 0.2);
-		padding: 16px;
+		--cresce: calc(14px + min(47px, var(--e) * 0.6));
+		--resto: max(0px, var(--e) * 0.6 - 47px);
+		position: relative;
+		isolation: isolate;
+		margin-top: calc(8px + var(--resto) * 0.25);
+		padding: 16px 0 0;
 		border-radius: 16px;
 		background: var(--ds-color-neutral-0);
 	}
@@ -118,7 +102,8 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		min-height: 34px;
+		height: 34px;
+		padding: 0 16px;
 	}
 	/* O título nunca encolhe; nome de área longo encolhe a pílula (reticências). */
 	.cab h2 {
@@ -130,8 +115,10 @@
 		font-weight: 700;
 		letter-spacing: 0;
 	}
+	/* Acima da faixa do palco, que sobe por trás do cabeçalho. */
 	.area {
 		position: relative;
+		z-index: 2;
 		flex: 0 1 auto;
 		min-width: 0;
 		height: 34px;
@@ -169,62 +156,36 @@
 		height: 7px;
 		color: var(--ds-color-neutral-600);
 	}
-	.blocos {
-		margin: 14px 0 0;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+	/* 110,8 = o que ficava abaixo do cabeçalho com as duas caixas (14 + 80,8 + 16). */
+	.cena {
+		--sobe: 50px;
+		height: calc(110.8px + var(--cresce));
 	}
-	.bloco {
-		display: block;
-		min-width: 0;
-		padding: 12px 0 14px;
-		border-radius: 12px;
-		background: var(--bloco-mobile);
-		color: inherit;
-		text-align: center;
-		text-decoration: none;
-		transition: background-color 0.15s ease;
-	}
-	a.bloco:active {
-		background: var(--ds-color-neutral-100);
-	}
-	.rotulo {
-		display: block;
-		font-size: 13px;
-		line-height: 16px;
-		color: var(--ds-color-neutral-600);
-	}
-	.numero {
-		display: block;
-		margin-top: 2px;
-		font-size: 32px;
-		line-height: 1.15;
-		font-weight: 600;
-		letter-spacing: -0.4px;
-	}
-	.numero.atraso {
-		color: var(--ds-color-danger-600);
+	.espera {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 40px;
 	}
 	.esqueleto {
-		display: inline-block;
-		width: 72px;
-		height: 28px;
-		vertical-align: middle;
-		border-radius: 8px;
+		display: block;
+		border-radius: 12px;
 		background: var(--ds-color-neutral-100);
 	}
-	/* Erro: mesma altura dos blocos, com a ação de tentar de novo. */
+	.esqueleto.objeto {
+		width: 68px;
+		height: 78px;
+	}
+	.esqueleto.numero {
+		width: 92px;
+		height: 38px;
+	}
 	.erro {
-		margin-top: 14px;
-		min-height: 80.8px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 0 12px 0 16px;
-		border-radius: 12px;
-		background: var(--bloco-mobile);
+		padding: 0 16px;
 		font-size: 15px;
 		line-height: 18px;
 		color: var(--ds-color-neutral-600);
@@ -244,14 +205,8 @@
 		background: var(--ds-color-neutral-100);
 	}
 	.area:focus-visible,
-	a.bloco:focus-visible,
 	.recarregar:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);
 		outline-offset: 2px;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.bloco {
-			transition: none;
-		}
 	}
 </style>

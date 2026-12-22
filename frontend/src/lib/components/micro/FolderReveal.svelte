@@ -200,7 +200,8 @@
 	   (rapida, sem delay) e nunca reproduz a cascata ao contrario (anti-flicker). */
 	.fr-root:is(:hover, :focus-within) .fr-front,
 	:global(.group:hover) .fr-front,
-	:global(.group:focus-within) .fr-front {
+	:global(.group:focus-within) .fr-front,
+	:global(.toque-ativo) .fr-front {
 		transform: rotateX(-42deg);
 		transition: transform 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
 	}
@@ -208,7 +209,8 @@
 	/* Papeis sobem para a FRENTE da pasta e abrem em leque (esq / centro / dir). */
 	.fr-root:is(:hover, :focus-within) .fr-paper,
 	:global(.group:hover) .fr-paper,
-	:global(.group:focus-within) .fr-paper {
+	:global(.group:focus-within) .fr-paper,
+	:global(.toque-ativo) .fr-paper {
 		opacity: 1;
 		z-index: 5;
 		transition:
@@ -219,18 +221,21 @@
 	   delay no base => o fechamento e imediato e simultaneo (sem cascata reversa). */
 	.fr-root:is(:hover, :focus-within) .fr-paper--0,
 	:global(.group:hover) .fr-paper--0,
-	:global(.group:focus-within) .fr-paper--0 {
+	:global(.group:focus-within) .fr-paper--0,
+	:global(.toque-ativo) .fr-paper--0 {
 		transform: translate(-92%, -58%) rotate(-22deg) scale(1);
 		transition-delay: 0.04s;
 	}
 	.fr-root:is(:hover, :focus-within) .fr-paper--1,
 	:global(.group:hover) .fr-paper--1,
-	:global(.group:focus-within) .fr-paper--1 {
+	:global(.group:focus-within) .fr-paper--1,
+	:global(.toque-ativo) .fr-paper--1 {
 		transform: translate(-50%, -74%) rotate(-3deg) scale(1.05);
 	}
 	.fr-root:is(:hover, :focus-within) .fr-paper--2,
 	:global(.group:hover) .fr-paper--2,
-	:global(.group:focus-within) .fr-paper--2 {
+	:global(.group:focus-within) .fr-paper--2,
+	:global(.toque-ativo) .fr-paper--2 {
 		transform: translate(-8%, -58%) rotate(17deg) scale(1);
 		transition-delay: 0.08s;
 	}
@@ -241,7 +246,9 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.fr-front,
-		.fr-paper {
+		.fr-paper,
+		:global(.toque-ativo) .fr-front,
+		:global(.toque-ativo) .fr-paper {
 			transition: none;
 		}
 	}
