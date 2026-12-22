@@ -211,8 +211,7 @@
 
 	/**
 	 * Fecha a pergunta antes da folha: sem animação (movimento reduzido) as duas
-	 * sairiam juntas, a folha primeiro, e a rolagem da página ficaria travada
-	 * (`dialogoMobile` devolve o valor que cada uma encontrou).
+	 * sairiam juntas, a folha primeiro.
 	 */
 	function fecharPergunta(): void {
 		flushSync(() => (pergunta = null));

@@ -5,7 +5,8 @@
  * - Esc fecha, mas só a folha de CIMA (um confirm ou outra folha pode abrir
  *   por cima, e o Esc é dela);
  * - trava a rolagem do documento por trás (as telas mobile rolam o documento,
- *   não um `<main>`), devolvendo o valor anterior ao sair.
+ *   não um `<main>`) enquanto houver QUALQUER folha aberta, em qualquer ordem
+ *   de abrir e fechar (`folhasAbertas`).
  *
  * O foco preso fica com `use:focusTrap` (mesmo nó).
  *
@@ -22,6 +23,26 @@ interface DialogoMobileReturn {
 	destroy(): void;
 }
 
+/**
+ * Folhas montadas agora. A rolagem só trava com alguma aqui: guardar e devolver
+ * o valor anterior falhava quando uma folha abria com a outra ainda saindo
+ * ("⋯" → Editar): a segunda devolvia "travado" e a página ficava presa até
+ * reabrir o app (22/12/2026).
+ */
+const folhasAbertas = new Set<HTMLElement>();
+
+/**
+ * Deixa a trava igual ao que está na tela: presa com folha aberta, solta sem
+ * nenhuma. Folha que saiu do documento sem avisar não conta. O `ShellMobile`
+ * chama a cada toque, como proteção.
+ */
+export function conferirTravaDaRolagem(): void {
+	for (const folha of folhasAbertas) if (!folha.isConnected) folhasAbertas.delete(folha);
+	const valor = folhasAbertas.size > 0 ? 'hidden' : '';
+	const estilo = document.documentElement.style;
+	if (estilo.overflow !== valor) estilo.overflow = valor;
+}
+
 /** O nó é o último diálogo do documento (o que está por cima)? */
 function ehODialogoDeCima(node: HTMLElement): boolean {
 	const dialogos = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
@@ -30,9 +51,8 @@ function ehODialogoDeCima(node: HTMLElement): boolean {
 
 export function dialogoMobile(node: HTMLElement, params: DialogoMobileParams): DialogoMobileReturn {
 	let atual = params;
-	const raiz = document.documentElement;
-	const overflowAnterior = raiz.style.overflow;
-	raiz.style.overflow = 'hidden';
+	folhasAbertas.add(node);
+	conferirTravaDaRolagem();
 
 	function aoTeclar(evento: KeyboardEvent): void {
 		if (evento.key !== 'Escape' || evento.defaultPrevented || !ehODialogoDeCima(node)) return;
@@ -48,9 +68,8 @@ export function dialogoMobile(node: HTMLElement, params: DialogoMobileParams): D
 		},
 		destroy(): void {
 			window.removeEventListener('keydown', aoTeclar);
-			// Folhas empilhadas fecham na ordem inversa: cada uma devolve o valor
-			// que encontrou, e a trava só sai com a última.
-			raiz.style.overflow = overflowAnterior;
+			folhasAbertas.delete(node);
+			conferirTravaDaRolagem();
 		}
 	};
 }

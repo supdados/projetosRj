@@ -8,12 +8,14 @@
 	 *   `<html>` fica SEM fundo, de propósito: é o que deixa o Safari mostrar a
 	 *   página por trás da barra de endereço), fonte do sistema, números
 	 *   tabulares, sem "puxar" a página (`overscroll-behavior-y: none`);
-	 * - topo das telas que começam por título grande (`--topo-titulo-mobile`);
+	 * - topo das telas com `TopoMobile` (`--topo-titulo-mobile`);
 	 * - variáveis do menu solto (`--menu-base`, `--borda`) e do tema claro do
 	 *   celular (fundo, bloco, campo, fio, seleção e a sombra do que flutua),
 	 *   herdadas por todas as peças mobile — ver o bloco de estilo abaixo;
 	 * - barra de status (`theme-color`) na cor do fundo enquanto montado; ao
 	 *   sair volta a de antes (login e desktop seguem com o azul);
+	 * - a proteção da rolagem: cada toque solta a página que ficou travada sem
+	 *   folha aberta (`conferirTravaDaRolagem`);
 	 * - o aviso (`AvisoMobile`), um só para todas as telas.
 	 *
 	 * A página rola o DOCUMENTO. Alturas de tela: `alturaVisivelDaTela()`
@@ -21,6 +23,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import AvisoMobile from './AvisoMobile.svelte';
+	import { conferirTravaDaRolagem } from '$lib/actions/dialogoMobile';
 	import { corEmHexadecimal } from '$lib/utils/corResolvida';
 
 	let { children }: { children: Snippet } = $props();
@@ -29,6 +32,12 @@
 		const raiz = document.documentElement;
 		raiz.classList.add('shell-mobile');
 		return () => raiz.classList.remove('shell-mobile');
+	});
+
+	$effect(() => {
+		const opcoes = { capture: true, passive: true };
+		document.addEventListener('touchstart', conferirTravaDaRolagem, opcoes);
+		return () => document.removeEventListener('touchstart', conferirTravaDaRolagem, opcoes);
 	});
 
 	$effect(() => {
@@ -76,13 +85,11 @@
 		   um fixo largo colado embaixo como barra do site). */
 		--menu-base: calc(env(safe-area-inset-bottom) + 12px);
 		--borda: max(20px, calc(50vw - 220px));
-		/* Topo das telas que COMEÇAM por um título grande (Projetos, Tarefas,
-		   Notificações). O Safari do iOS 26 desenha sob a barra de status uma borda
+		/* Topo das telas com `TopoMobile` (todas fora do Início e da Busca). O Safari do iOS 26 desenha sob a barra de status uma borda
 		   suave (desfoque progressivo) que avança uns 20px página adentro, por cima
 		   do conteúdo, mesmo parada. Com a linha do título a 10–12px, o alto das
 		   letras ficava embaçado (pedido de 07/12); a 24px a letra começa abaixo
-		   dele. Telas que começam pelos botões redondos (detalhe, Pendentes,
-		   Coleções) seguem a 10px: o círculo não mostra o desfoque. */
+		   dele. */
 		--topo-titulo-mobile: calc(env(safe-area-inset-top) + 24px);
 		/* Tema claro do celular (estudo de cores de 2026-12-06, proposta A,
 		   "agrupado nítido"). A ELEVAÇÃO É DEGRAU DE CLARIDADE: fundo < bloco <
