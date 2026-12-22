@@ -21,9 +21,18 @@
 		fioAcima?: boolean;
 		/** A ação abre uma folha (`aria-haspopup="dialog"`). */
 		abreDialogo?: boolean;
+		/** A ação não vale agora: texto apagado, sem toque. */
+		desativada?: boolean;
 	}
 
-	let { rotulo, onAcionar, mais = true, fioAcima = false, abreDialogo = false }: Props = $props();
+	let {
+		rotulo,
+		onAcionar,
+		mais = true,
+		fioAcima = false,
+		abreDialogo = false,
+		desativada = false
+	}: Props = $props();
 </script>
 
 <button
@@ -31,6 +40,7 @@
 	class="acao"
 	class:fio={fioAcima}
 	aria-haspopup={abreDialogo ? 'dialog' : undefined}
+	disabled={desativada}
 	onclick={onAcionar}
 >
 	{rotulo}
@@ -68,7 +78,10 @@
 		transform: scaleY(var(--fio-escala));
 		transform-origin: top;
 	}
-	.acao:active {
+	.acao:disabled {
+		color: var(--ds-color-neutral-400);
+	}
+	.acao:not(:disabled):active {
 		background: var(--ds-color-neutral-50);
 	}
 	svg {

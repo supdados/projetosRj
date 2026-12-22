@@ -11,7 +11,8 @@
 	 * tratados explicitamente; 401 já redireciona em `client.ts`. Links
 	 * base-aware (`$app/paths`).
 	 */
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
+	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -26,14 +27,12 @@
 	import { confirmAction } from '$lib/stores/confirm';
 	import { auth, podeConcederAdmin } from '$lib/stores/auth';
 	import { canManageUser, MSG_SO_SUPER_ADMIN_GERE_ADMIN } from '$lib/utils/adminGrant';
-	import type {
-		AdminOrgaoOption,
-		AdminUser,
-		AdminUserOrgaoVinculo,
-		AdminUserUpdatePayload
-	} from '$lib/types/adminUsers';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import type { AdminOrgaoOption, AdminUser } from '$lib/types/adminUsers';
+	import { payloadDeEdicao, valoresDoUsuario, valoresVazios } from '$lib/utils/formularioUsuario';
+	import { guardarRascunho, rebasearRascunho, retomarRascunho } from '$lib/utils/usuariosMobile';
+	import EditarUsuarioMobile from '$lib/components/usuarios-mobile/EditarUsuarioMobile.svelte';
 	import UserForm from '../UserForm.svelte';
-	import { vinculosFromRefs } from '$lib/utils/orgaoPapel';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AdminUsuarioEditSkeleton from '$lib/components/skeletons/AdminUsuarioEditSkeleton.svelte';
@@ -58,30 +57,14 @@
 	let removingCpf = $state<boolean>(false);
 	let formError = $state<string>('');
 
-	/** Monta os valores do form a partir do usuário carregado (função pura). */
-	function valuesFromUser(user: AdminUser, options: AdminOrgaoOption[]) {
-		return {
-			name: user.name ?? '',
-			username: user.username ?? '',
-			orgao: user.orgao ?? '',
-			cpf_govbr: user.cpf_govbr ?? '',
-			password: '',
-			is_admin: user.is_admin,
-			orgaos: vinculosFromRefs(user.orgaos, new Set(options.map((o) => o.id)))
-		};
-	}
+	// Edição começada no desenho de celular (aparelho girado): a 1ª carga não a apaga.
+	let trazido = get(telaMobile) ? null : retomarRascunho(Number($page.params.id));
 
-	const initialValues = initialDetail
-		? valuesFromUser(initialDetail.usuario, initialDetail.orgaos_options)
-		: {
-				name: '',
-				username: '',
-				orgao: '',
-				cpf_govbr: '',
-				password: '',
-				is_admin: false,
-				orgaos: [] as AdminUserOrgaoVinculo[]
-			};
+	const initialValues =
+		trazido?.rascunho ??
+		(initialDetail
+			? valoresDoUsuario(initialDetail.usuario, initialDetail.orgaos_options)
+			: valoresVazios());
 	let values = $state(initialValues);
 
 	let inFlight: AbortController | null = null;
@@ -94,7 +77,9 @@
 	/** Reidrata o form com o estado canônico do backend (vínculos + papéis). */
 	function hydrate(user: AdminUser): void {
 		usuario = user;
-		values = valuesFromUser(user, orgaosOptions);
+		const doServidor = valoresDoUsuario(user, orgaosOptions);
+		values = trazido ? rebasearRascunho(trazido.original, values, doServidor) : doServidor;
+		if (trazido) trazido = { ...trazido, original: doServidor };
 	}
 
 	async function load(): Promise<void> {
@@ -140,6 +125,8 @@
 			}
 			loadError = message;
 			loadState = 'error';
+		} finally {
+			trazido = null;
 		}
 	}
 
@@ -147,18 +134,7 @@
 		if (saving) return;
 		saving = true;
 		formError = '';
-		const payload: AdminUserUpdatePayload = {
-			name: values.name.trim(),
-			orgao: values.orgao.trim() || undefined,
-			is_admin: values.is_admin,
-			orgaos: values.orgaos
-		};
-		// Senha só é enviada quando preenchida (preserva a existente).
-		if (values.password) payload.password = values.password;
-		// CPF só é editável quando o vínculo gov.br NÃO está travado.
-		if (usuario && !usuario.govbr_link_locked) {
-			payload.cpf_govbr = values.cpf_govbr.trim();
-		}
+		const payload = payloadDeEdicao(values, usuario?.govbr_link_locked ?? true);
 		try {
 			const result = await updateAdminUser(userId, payload);
 			// Reidrata com o estado canônico do backend (CPF/órgãos resolvidos).
@@ -197,10 +173,22 @@
 		}
 	}
 
-	onMount(() => {
-		void load();
-		return () => inFlight?.abort();
+	// No celular quem busca é a `EditarUsuarioMobile`; o desktop só ao aparecer.
+	let carregouDesktop = false;
+	$effect(() => {
+		if ($telaMobile || carregouDesktop) return;
+		carregouDesktop = true;
+		untrack(() => void load());
 	});
+
+	// Janela estreitada: o layout remonta a página no desenho de celular.
+	onMount(() =>
+		telaMobile.subscribe((noCelular) => {
+			if (!noCelular || !carregouDesktop || !usuario) return;
+			const original = valoresDoUsuario(usuario, orgaosOptions);
+			guardarRascunho(userId, original, $state.snapshot(values));
+		})
+	);
 
 	onDestroy(() => inFlight?.abort());
 </script>
@@ -209,6 +197,9 @@
 	<title>ProjetosRJ — Editar Usuário</title>
 </svelte:head>
 
+{#if $telaMobile}
+{#key userId}<EditarUsuarioMobile {userId} />{/key}
+{:else}
 <section aria-labelledby="editar-usuario-title" class="mx-auto flex w-full max-w-[1220px] flex-col gap-4">
 	<!-- Header-card padrão das telas (mesmo chrome de Projetos/Tarefas/Usuários). -->
 	<PageHeader compact class="min-h-[3.5rem]" labelId="editar-usuario-title">
@@ -281,3 +272,4 @@
 		/>
 	{/if}
 </section>
+{/if}

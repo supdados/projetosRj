@@ -25,6 +25,8 @@ export interface AcaoDoAviso {
 export interface PedidoDeAviso {
 	texto: string;
 	acao?: AcaoDoAviso;
+	/** Texto que não cabe numa linha: quebra (15) em vez de cortar com reticências. */
+	quebra?: boolean;
 	/** Tempo na tela (ms); padrão `DURACAO_AVISO_MS`. */
 	duracaoMs?: number;
 }
@@ -34,6 +36,7 @@ export interface AvisoAtual {
 	id: number;
 	texto: string;
 	acao: AcaoDoAviso | null;
+	quebra?: boolean;
 }
 
 /** Relógio injetável (os testes trocam por um falso). */
@@ -73,7 +76,12 @@ export function criarAvisoMobile(relogio: RelogioDoAviso = RELOGIO_DO_NAVEGADOR)
 
 	function mostrar(pedido: PedidoDeAviso): void {
 		cancelarSaida();
-		atual.set({ id: proximoId++, texto: pedido.texto, acao: pedido.acao ?? null });
+		atual.set({
+			id: proximoId++,
+			texto: pedido.texto,
+			acao: pedido.acao ?? null,
+			quebra: pedido.quebra
+		});
 		agendamento = relogio.agendar(fechar, pedido.duracaoMs ?? DURACAO_AVISO_MS);
 	}
 

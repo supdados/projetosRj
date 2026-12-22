@@ -23,6 +23,7 @@
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { acimaDoTeclado } from '$lib/actions/acimaDoTeclado';
 	import { dialogoMobile } from '$lib/actions/dialogoMobile';
+	import type { AcaoDaFolha } from './tipos';
 
 	interface Props {
 		open: boolean;
@@ -45,6 +46,12 @@
 		 * branco. A saída continua deslizando.
 		 */
 		focoAoAbrir?: boolean;
+		/**
+		 * Folha com telas (Editar modelo → Etapa 8): "‹ rótulo" no lugar do
+		 * "Cancelar" e sem a ação da direita. Esc também volta uma tela, para não
+		 * descartar a folha inteira.
+		 */
+		voltar?: AcaoDaFolha;
 		children: Snippet;
 	}
 
@@ -58,6 +65,7 @@
 		onCancelar,
 		onConfirmar,
 		focoAoAbrir = false,
+		voltar,
 		children
 	}: Props = $props();
 
@@ -86,7 +94,7 @@
 
 	function confirmar(evento: SubmitEvent): void {
 		evento.preventDefault();
-		if (podeConfirmar && !enviando) onConfirmar();
+		if (!voltar && podeConfirmar && !enviando) onConfirmar();
 	}
 </script>
 
@@ -100,7 +108,7 @@
 			aria-labelledby={tituloId}
 			tabindex="-1"
 			use:focusTrap
-			use:dialogoMobile={{ aoEsc: onCancelar }}
+			use:dialogoMobile={{ aoEsc: voltar?.aoTocar ?? onCancelar }}
 			use:acimaDoTeclado
 			in:entrada
 			out:saida
@@ -108,20 +116,29 @@
 			<!-- Formulário: Enter num campo de uma linha confirma, como o "Adicionar". -->
 			<form class="formulario" novalidate onsubmit={confirmar}>
 				<header class="cabecalho">
-					<button type="button" class="cancelar" onclick={onCancelar}>Cancelar</button>
+					<button type="button" class="cancelar" onclick={voltar?.aoTocar ?? onCancelar}>
+						{#if voltar}
+							<svg class="seta" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.75 1.5 3.25 6l4.5 4.5" /></svg>
+							{voltar.rotulo}
+						{:else}
+							Cancelar
+						{/if}
+					</button>
 					<div class="centro">
 						<h2 id={tituloId} class="titulo">{titulo}</h2>
 						{#if contexto}<p class="contexto">{contexto}</p>{/if}
 					</div>
-					<button
-						type="submit"
-						class="confirmar"
-						class:pronto={podeConfirmar}
-						disabled={!podeConfirmar || enviando}
-						aria-busy={enviando}
-					>
-						{rotuloConfirmar}
-					</button>
+					{#if !voltar}
+						<button
+							type="submit"
+							class="confirmar"
+							class:pronto={podeConfirmar}
+							disabled={!podeConfirmar || enviando}
+							aria-busy={enviando}
+						>
+							{rotuloConfirmar}
+						</button>
+					{/if}
 				</header>
 				<div class="conteudo" onfocusin={aoFocarCampo}>{@render children()}</div>
 			</form>
@@ -194,7 +211,21 @@
 	}
 	.cancelar {
 		justify-self: start;
+		display: inline-flex;
+		align-items: center;
+		white-space: nowrap;
 		color: var(--ds-color-primary-600);
+	}
+	.seta {
+		flex: none;
+		width: 12px;
+		height: 12px;
+		margin-right: 4px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 	.confirmar {
 		justify-self: end;

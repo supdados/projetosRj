@@ -16,6 +16,8 @@
 	 */
 	interface Props {
 		rotulo: string;
+		/** Texto leve antes do rótulo ("Ordenar por:"); a pílula não corta o par. */
+		prefixo?: string;
 		ativa?: boolean;
 		onAbrir: () => void;
 		/** Nome acessível mais completo (ex.: "Situação: No prazo. Trocar"). */
@@ -24,7 +26,7 @@
 		pressionada?: boolean;
 	}
 
-	let { rotulo, ativa = false, onAbrir, rotuloAcessivel, pressionada }: Props = $props();
+	let { rotulo, prefixo, ativa = false, onAbrir, rotuloAcessivel, pressionada }: Props = $props();
 
 	const alterna = $derived(pressionada !== undefined);
 </script>
@@ -34,12 +36,13 @@
 	class="pilula"
 	class:ativa={alterna ? pressionada : ativa}
 	class:alterna
+	class:com-prefixo={prefixo}
 	aria-haspopup={alterna ? undefined : 'dialog'}
 	aria-pressed={pressionada}
 	aria-label={rotuloAcessivel}
 	onclick={onAbrir}
 >
-	<span class="nome">{rotulo}</span>
+	<span class="nome">{#if prefixo}<span class="prefixo">{prefixo}</span>{' '}{/if}{rotulo}</span>
 	{#if !alterna}
 		<svg viewBox="0 0 12 8" aria-hidden="true">
 			<path
@@ -76,6 +79,15 @@
 	/* Sem chevron, o respiro fica igual dos dois lados (desenho 6B). */
 	.pilula.alterna {
 		padding: 0 14px;
+	}
+	.pilula.com-prefixo {
+		max-width: 100%;
+	}
+	.prefixo {
+		font-weight: 400;
+	}
+	.pilula:not(.ativa) .prefixo {
+		color: var(--ds-color-neutral-600);
 	}
 	/* Alvo de toque de 44px sem engordar a pílula. */
 	.pilula::after {

@@ -8,8 +8,12 @@
 	 * Criar novidade não é daqui: o conteúdo é código (`lib/novidades/conteudo.ts`)
 	 * e a linha nasce numa migração. Linha sem conteúdo nesta versão do front
 	 * aparece marcada e sem pré-visualização.
+	 *
+	 * Celular (até 767px): a tela é a `NovidadesAdminMobile`, com a carga e as
+	 * ações desta página.
 	 */
 	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import { ApiClientError } from '$lib/api/client';
 	import {
 		definirNovidadeAtiva,
@@ -19,22 +23,24 @@
 	import Button from '$lib/components/Button.svelte';
 	import CountBadge from '$lib/components/CountBadge.svelte';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
+	import NovidadesAdminMobile from '$lib/components/novidades-admin-mobile/NovidadesAdminMobile.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Skeleton from '$lib/components/Skeleton.svelte';
 	import { temConteudoNovidade } from '$lib/novidades/conteudo';
+	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { confirmAction } from '$lib/stores/confirm';
 	import { flash } from '$lib/stores/flash';
 	import { novidades as novidadesSessao } from '$lib/stores/novidades';
+	import { telaMobile } from '$lib/stores/telaMobile';
 	import type { NovidadeAdmin, NovidadesAdminData } from '$lib/types/novidades';
 	import { accessErrorKind, type AccessErrorKind } from '$lib/utils/accessErrorMessages';
+	import { avisoDeMostradaDeNovo, dataDaPublicacao, percentualDeVistas } from '$lib/utils/novidadesAdmin';
 
 	let dados = $state<NovidadesAdminData | null>(null);
 	let estado = $state<'loading' | 'ready' | 'error'>('loading');
 	let erro = $state('');
 	let erroKind = $state<AccessErrorKind>('generic');
 	let ocupado = $state<string | null>(null);
-
-	const DATA = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' });
 
 	async function carregar(): Promise<void> {
 		estado = dados ? estado : 'loading';
@@ -63,15 +69,17 @@
 		return `${item.vistas} de ${total} ${pessoas} viram · ${item.concluidas} até o fim`;
 	}
 
-	function percentual(item: NovidadeAdmin, total: number): number {
-		return total > 0 ? Math.min(100, Math.round((item.vistas / total) * 100)) : 0;
+	/** No celular o sucesso sai no aviso acima da barra de abas. */
+	function avisarSucesso(texto: string): void {
+		if (get(telaMobile)) avisoMobile.mostrar({ texto, quebra: true });
+		else flash.success(texto);
 	}
 
 	async function alternar(item: NovidadeAdmin): Promise<void> {
 		ocupado = item.slug;
 		try {
 			await definirNovidadeAtiva(item.slug, !item.ativa);
-			flash.success(item.ativa ? `"${item.titulo}" desligada.` : `"${item.titulo}" ligada.`);
+			avisarSucesso(item.ativa ? `"${item.titulo}" desligada.` : `"${item.titulo}" ligada.`);
 			await Promise.all([carregar(), novidadesSessao.carregar()]);
 		} catch (err) {
 			flash.danger(err instanceof Error ? err.message : 'Não foi possível alterar a novidade.');
@@ -87,11 +95,19 @@
 			confirmLabel: 'Mostrar de novo',
 			tone: 'warning'
 		});
-		if (!confirmado) return;
+		if (confirmado) await reiniciar(item);
+	}
+
+	/** Já confirmado: apaga as vistas (o celular pergunta com a própria folha). */
+	async function reiniciar(item: NovidadeAdmin): Promise<void> {
 		ocupado = item.slug;
 		try {
 			const removidas = await mostrarNovidadeDeNovo(item.slug);
-			flash.success(`"${item.titulo}" vai aparecer de novo para ${removidas} pessoas.`);
+			avisarSucesso(
+				get(telaMobile)
+					? avisoDeMostradaDeNovo(item.titulo, removidas)
+					: `"${item.titulo}" vai aparecer de novo para ${removidas} pessoas.`
+			);
 			await Promise.all([carregar(), novidadesSessao.carregar()]);
 		} catch (err) {
 			flash.danger(err instanceof Error ? err.message : 'Não foi possível reiniciar a novidade.');
@@ -105,6 +121,19 @@
 	<title>ProjetosRJ — Novidades</title>
 </svelte:head>
 
+{#if $telaMobile}
+	<NovidadesAdminMobile
+		{dados}
+		{estado}
+		{erro}
+		podeTentar={erroKind === 'generic'}
+		{ocupado}
+		onRecarregar={() => void carregar()}
+		onAlternar={(item) => void alternar(item)}
+		onPreVisualizar={(item) => novidadesSessao.abrir(item.slug, true)}
+		onMostrarDeNovo={(item) => void reiniciar(item)}
+	/>
+{:else}
 <section aria-labelledby="novidades-admin-title" class="flex flex-col gap-4">
 	<div class="rounded-xl border border-border-subtle bg-surface shadow-sm">
 		<PageHeader compact embedded class="min-h-[3.5rem]" labelId="novidades-admin-title">
@@ -154,7 +183,7 @@
 							{/if}
 						</div>
 						<span class="font-mono text-2xs text-text-muted">
-							{item.slug} · publicada em {DATA.format(new Date(item.publicada_em))}
+							{item.slug} · publicada em {dataDaPublicacao(item.publicada_em)}
 						</span>
 					</div>
 
@@ -163,7 +192,7 @@
 						<div class="h-1.5 overflow-hidden rounded-full bg-progress-track" aria-hidden="true">
 							<div
 								class="h-full rounded-full bg-primary-600"
-								style:width="{percentual(item, dados.usuarios_ativos)}%"
+								style:width="{percentualDeVistas(item, dados.usuarios_ativos)}%"
 							></div>
 						</div>
 					</div>
@@ -211,3 +240,4 @@
 		</ul>
 	{/if}
 </section>
+{/if}

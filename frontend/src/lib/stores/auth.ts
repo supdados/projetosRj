@@ -61,6 +61,15 @@ export function loadCurrentUser(): Promise<void> {
 export const auth: Readable<AuthState> = { subscribe: store.subscribe };
 
 /**
+ * Troca o nome do usuario na sessao da pagina depois de o servidor gravar (o
+ * boot de `/api/me` roda uma vez so): sem isto o "Ola" do Inicio e a folha da
+ * conta seguiriam com o nome antigo ate recarregar.
+ */
+export function definirNomeDoUsuario(name: string): void {
+	store.update((estado) => (estado.user ? { ...estado, user: { ...estado.user, name } } : estado));
+}
+
+/**
  * True somente para o administrador principal (unico que altera `is_admin`).
  * Fail-closed enquanto a sessao nao carrega; o backend segue sendo a fonte da
  * verdade — isto so controla a renderizacao dos controles.

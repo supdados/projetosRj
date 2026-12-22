@@ -39,6 +39,8 @@
 		semFio?: boolean;
 		/** Rótulo sempre inteiro: o `valor`/`fim` encolhe no lugar dele. */
 		rotuloInteiro?: boolean;
+		/** Rótulo em neutral-400: o item ainda não tem nome ("Nome da etapa"). */
+		rotuloApagado?: boolean;
 		/**
 		 * Código à esquerda (etapa "114.3", como na tabela do desktop), em
 		 * neutral-400; a lista alinha os nomes com `--numero-largura` (ex.: `6ch`).
@@ -64,6 +66,7 @@
 		desativada = false,
 		semFio = false,
 		rotuloInteiro = false,
+		rotuloApagado = false,
 		numero = null,
 		icone,
 		detalhe,
@@ -79,7 +82,7 @@
 	{#if numero}<span class="numero">{numero}</span>{/if}
 	{#if icone}<span class="icone">{@render icone()}</span>{/if}
 	<span class="textos" class:inteiro={rotuloInteiro}>
-		<span class="rotulo">{rotulo}</span>
+		<span class="rotulo" class:apagado={rotuloApagado}>{rotulo}</span>
 		{#if detalhe}<span class="detalhe">{@render detalhe()}</span>{/if}
 	</span>
 	{#if valor !== null && valor !== ''}
@@ -202,6 +205,9 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+	.rotulo.apagado {
+		color: var(--ds-color-neutral-400);
 	}
 	.detalhe {
 		font-size: 15px;

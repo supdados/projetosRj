@@ -17,7 +17,15 @@ describe('usaShellMobile', () => {
 		'/tarefas/',
 		'/busca',
 		'/notificacoes',
-		'/notificacoes/'
+		'/notificacoes/',
+		'/conta/ajustes',
+		'/administracao',
+		'/admin/usuarios',
+		'/admin/usuarios/novo',
+		'/admin/usuarios/12',
+		'/admin/orgaos',
+		'/admin/templates',
+		'/admin/novidades'
 	])(
 		'%s usa o shell mobile',
 		(caminho) => {
@@ -25,7 +33,7 @@ describe('usaShellMobile', () => {
 		}
 	);
 
-	it.each(['/tarefas/arquivadas', '/projetos/pendentesx', '/projetos/abc', '/projetos/abc/historico', '/projetos/114/historicos', '/colecoes/abc', '/', '/dashboardx', '/buscas', '/notificacoes/1', '/api/notificacoes'])(
+	it.each(['/tarefas/arquivadas', '/projetos/pendentesx', '/projetos/abc', '/projetos/abc/historico', '/projetos/114/historicos', '/colecoes/abc', '/', '/dashboardx', '/buscas', '/notificacoes/1', '/conta', '/admin', '/admin/usuarios/abc', '/admin/outra', '/api/notificacoes'])(
 		'%s continua no shell do desktop',
 		(caminho) => {
 			expect(usaShellMobile(caminho, '')).toBe(false);

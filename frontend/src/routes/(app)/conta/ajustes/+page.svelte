@@ -14,6 +14,8 @@
 	 * `{ nova_senha, confirmacao }`. Consome `$lib/api/account` (o `client.ts`
 	 * injeta o X-CSRFToken). Réguas de validação são do backend: a mensagem do
 	 * envelope `fail` é exibida como está.
+	 *
+	 * Celular (até 767px): `AjustesMobile`, com a própria carga.
 	 */
 	import Button from '$lib/components/Button.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
@@ -27,6 +29,8 @@
 	} from '$lib/api/account';
 	import { ApiClientError } from '$lib/api/client';
 	import { flash } from '$lib/stores/flash';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import AjustesMobile from '$lib/components/conta-mobile/AjustesMobile.svelte';
 
 	let carregando = $state(true);
 	let erroCarga = $state('');
@@ -74,6 +78,14 @@
 	const iniciais = $derived(iniciaisDoNome(nomeSalvo || username));
 
 	$effect(() => {
+		if ($telaMobile) {
+			// Girou para o celular: a senha digitada aqui não fica guardada.
+			novaSenha = '';
+			confirmacao = '';
+			erroSenha = '';
+			return;
+		}
+		erroCarga = '';
 		const controller = new AbortController();
 		fetchConta(controller.signal)
 			.then((conta) => {
@@ -184,6 +196,9 @@
 	<title>ProjetosRJ — Ajustes</title>
 </svelte:head>
 
+{#if $telaMobile}
+<AjustesMobile />
+{:else}
 <section
 	aria-label="Ajustes da conta"
 	class="mx-auto grid w-full max-w-[1160px] grid-cols-[300px_minmax(0,1fr)] items-stretch gap-4"
@@ -346,3 +361,4 @@
 		</div>
 	{/if}
 </section>
+{/if}

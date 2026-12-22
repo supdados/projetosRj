@@ -25,7 +25,7 @@
 <div class="regiao" role="status" aria-live="polite">
 	{#if $avisoMobile}
 		{#key $avisoMobile.id}
-			<div class="aviso" transition:fly={{ y: 16, duration: duracao(220), easing: cubicOut }}>
+			<div class="aviso" class:alto={$avisoMobile.quebra} transition:fly={{ y: 16, duration: duracao(220), easing: cubicOut }}>
 				<span class="check" aria-hidden="true">
 					<svg viewBox="0 0 12 12" width="12" height="12">
 						<path
@@ -38,7 +38,7 @@
 						/>
 					</svg>
 				</span>
-				<span class="texto">{$avisoMobile.texto}</span>
+				<span class="texto" class:quebra={$avisoMobile.quebra}>{$avisoMobile.texto}</span>
 				{#if $avisoMobile.acao}
 					{@const acao = $avisoMobile.acao}
 					{#if acao.href}
@@ -76,6 +76,11 @@
 		box-shadow: var(--sombra-flutuante-mobile);
 		pointer-events: auto;
 	}
+	.aviso.alto {
+		height: auto;
+		min-height: 52px;
+		padding: 10px 16px;
+	}
 	.check {
 		flex: none;
 		width: 22px;
@@ -96,6 +101,12 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.texto.quebra {
+		font-size: 15px;
+		line-height: 20px;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.acao {
 		flex: none;

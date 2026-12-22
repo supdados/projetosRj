@@ -6,7 +6,7 @@
 	 * O botão excluir fica desabilitado para o próprio usuário (não pode
 	 * excluir a si mesmo); a exclusão pede confirmação antes de executar.
 	 */
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { base } from '$app/paths';
 	import {
 		fetchAdminUsers,
@@ -27,6 +27,8 @@
 	import { papelLabel } from '$lib/utils/orgaoPapel';
 	import { confirmAction } from '$lib/stores/confirm';
 	import { flash } from '$lib/stores/flash';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import UsuariosMobile from '$lib/components/usuarios-mobile/UsuariosMobile.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
@@ -184,8 +186,13 @@
 		}
 	}
 
-	onMount(() => {
-		void load();
+	// No celular a tela é a `UsuariosMobile`, que busca os próprios dados: o
+	// desktop só carrega quando aparece (e uma vez, se a janela muda de largura).
+	let carregouDesktop = false;
+	$effect(() => {
+		if ($telaMobile || carregouDesktop) return;
+		carregouDesktop = true;
+		untrack(() => void load());
 		void fetchOrgaoOptionsForUser()
 			.then((opts) => {
 				areaOptions = opts;
@@ -193,7 +200,6 @@
 			.catch(() => {
 				// Sem opções de área o seletor apenas oferece "Todas"; não bloqueia a tela.
 			});
-		return () => inFlight?.abort();
 	});
 
 	onDestroy(() => {
@@ -211,6 +217,9 @@
 	<title>ProjetosRJ — Gerenciar Usuários</title>
 </svelte:head>
 
+{#if $telaMobile}
+<UsuariosMobile />
+{:else}
 <section aria-labelledby="admin-usuarios-title" class="mx-auto flex w-full max-w-[1400px] flex-col gap-4">
 	<!--
 		Card superior unificado (header + filtros) no mesmo padrão da tela /tarefas:
@@ -526,3 +535,4 @@
 		{/if}
 	{/if}
 </section>
+{/if}

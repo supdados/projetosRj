@@ -22,12 +22,16 @@
 	 *     acao={{ rotulo: 'Limpar filtros', aoTocar: limpar }} />
 	 *   <CartaoVazio icone="busca" titulo="Nenhuma referência encontrada" texto="Nada corresponde a …" />
 	 */
+	import type { Snippet } from 'svelte';
 	import LinhaAcaoMobile from './LinhaAcaoMobile.svelte';
 	import type { AcaoDoVazio, IconeDoVazio } from './tipos';
 
 	interface Props {
 		texto: string;
-		icone: IconeDoVazio;
+		/** Ícone do kit; dispensado quando a tela traz o seu em `iconeProprio`. */
+		icone?: IconeDoVazio;
+		/** Ícone da própria tela no lugar dos do kit (ex.: o de Órgãos do menu), 40 no cheio. */
+		iconeProprio?: Snippet;
 		leve?: boolean;
 		acao?: AcaoDoVazio;
 		/** Frase de destaque acima do texto (só no cheio). */
@@ -36,7 +40,15 @@
 		outraAcao?: AcaoDoVazio;
 	}
 
-	let { texto, icone, leve = false, acao, titulo, outraAcao }: Props = $props();
+	let {
+		texto,
+		icone = 'documento',
+		iconeProprio,
+		leve = false,
+		acao,
+		titulo,
+		outraAcao
+	}: Props = $props();
 
 	const tamanho = $derived(leve ? 22 : 40);
 </script>
@@ -73,7 +85,7 @@
 		<div class="linha-leve">{@render desenho()}<p>{texto}</p></div>
 	{:else}
 		<div class="corpo">
-			{@render desenho()}
+			{#if iconeProprio}{@render iconeProprio()}{:else}{@render desenho()}{/if}
 			{#if titulo}<p class="titulo">{titulo}</p>{/if}
 			<p>{texto}</p>
 		</div>

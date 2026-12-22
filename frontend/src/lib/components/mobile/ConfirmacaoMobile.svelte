@@ -10,6 +10,9 @@
 	 * trava os dois botões enquanto o pedido anda (véu e Esc seguem chamando
 	 * `onCancelar`: quem usa ignora enquanto ocupado).
 	 *
+	 * `comCampo`: o `conteudo` tem um campo de texto ("Digite apagar modelo"): a
+	 * folha sobe com o teclado e o fio fica só acima da ação.
+	 *
 	 * Exemplo:
 	 *   <ConfirmacaoMobile open={pergunta} titulo="Descartar o cadastro?"
 	 *     mensagem="As informações preenchidas serão perdidas e o projeto não será criado."
@@ -21,6 +24,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { focusTrap } from '$lib/actions/focusTrap';
+	import { acimaDoTeclado } from '$lib/actions/acimaDoTeclado';
 	import { dialogoMobile } from '$lib/actions/dialogoMobile';
 
 	interface Props {
@@ -33,6 +37,8 @@
 		perigo?: boolean;
 		/** Entre a pergunta e a ação, no mesmo cartão. */
 		conteudo?: Snippet;
+		/** O `conteudo` tem campo de texto: a folha fica acima do teclado. */
+		comCampo?: boolean;
 		confirmarDesativado?: boolean;
 		/** Pedido em andamento: os dois botões travam. */
 		ocupado?: boolean;
@@ -48,6 +54,7 @@
 		rotuloCancelar,
 		perigo = false,
 		conteudo,
+		comCampo = false,
 		confirmarDesativado = false,
 		ocupado = false,
 		onConfirmar,
@@ -73,11 +80,13 @@
 	<div class="veu" role="presentation" onclick={aoTocarNoVeu} transition:fade={{ duration: duracao(180) }}>
 		<div
 			class="pilha"
+			class:com-campo={comCampo}
 			role="alertdialog"
 			aria-modal="true"
 			aria-labelledby={tituloId}
 			tabindex="-1"
 			use:focusTrap
+			use:acimaDoTeclado
 			use:dialogoMobile={{ aoEsc: onCancelar }}
 			transition:fly={{ y: 40, duration: duracao(240), easing: cubicOut }}
 		>
@@ -122,6 +131,12 @@
 		flex-direction: column;
 		gap: 8px;
 		padding: 0 8px calc(env(safe-area-inset-bottom) + 8px);
+	}
+	.pilha.com-campo {
+		margin-bottom: var(--teclado, 0px);
+	}
+	.pilha.com-campo .cabeca {
+		box-shadow: none;
 	}
 	.pilha:focus {
 		outline: none;

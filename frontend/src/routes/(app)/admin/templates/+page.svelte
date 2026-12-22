@@ -18,8 +18,11 @@
 	 * compartilhados Card/Badge (NÃO editados), dark via vars semânticas. As
 	 * mutações usam `client.post` (X-CSRFToken automático). 401 já redireciona
 	 * em `client.ts`.
+	 *
+	 * Celular (até 767px): `ModelosMobile`, em componente próprio; daqui só a
+	 * validação e as ordens são comuns (`$lib/utils/modelosMobile`).
 	 */
-	import { onMount, onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import {
 		fetchTemplateList,
 		peekTemplateList,
@@ -32,6 +35,16 @@
 	import { ApiClientError } from '$lib/api/client';
 	import { flash } from '$lib/stores/flash';
 	import { confirmAction } from '$lib/stores/confirm';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import {
+		ESPERA_DA_BUSCA_DE_MODELOS_MS as DEBOUNCE_MS,
+		ORDEM_PADRAO_DOS_MODELOS as DEFAULT_ORDER,
+		ORDENS_DOS_MODELOS,
+		ROTULOS_DAS_ORDENS as ORDER_LABELS,
+		corpoDoModelo,
+		erroDoModelo,
+		totalDeDiasDoModelo
+	} from '$lib/utils/modelosMobile';
 	import type {
 		TemplateListResult,
 		TemplateListQuery,
@@ -48,6 +61,7 @@
 	import CountBadge from '$lib/components/CountBadge.svelte';
 	import AdminTemplatesSkeleton from '$lib/components/skeletons/AdminTemplatesSkeleton.svelte';
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
+	import ModelosMobile from '$lib/components/modelos-mobile/ModelosMobile.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
 
 	type LoadState = 'loading' | 'ready' | 'error';
@@ -76,19 +90,6 @@
 		stageKeySeq += 1;
 		return stageKeySeq;
 	}
-
-	/** Janela de debounce da busca textual (ms). Espelha o list.html (350ms). */
-	const DEBOUNCE_MS = 350;
-	const DEFAULT_ORDER: TemplateOrder = 'mais_usados';
-
-	/** Rótulos em pt-BR das chaves de ordenação (espelham `order_labels`). */
-	const ORDER_LABELS: Record<TemplateOrder, string> = {
-		mais_usados: 'mais usados',
-		nome: 'nome (A-Z)',
-		mais_etapas: 'mais etapas',
-		maior_duracao: 'maior duração',
-		edicao_recente: 'edição recente'
-	};
 
 	// SWR: reabre com a ultima listagem boa dos filtros correntes (cache de
 	// modulo em $lib/api/adminTemplates) e revalida em silencio — sem flash de
@@ -122,13 +123,7 @@
 	let busyRowId = $state<number | null>(null);
 
 	const orderOptions = $derived<TemplateOrder[]>(
-		data?.order_options ?? [
-			'mais_usados',
-			'nome',
-			'mais_etapas',
-			'maior_duracao',
-			'edicao_recente'
-		]
+		data?.order_options ?? [...ORDENS_DOS_MODELOS]
 	);
 	const orderSelectOptions = $derived<SelectMenuOption[]>(
 		orderOptions.map((opt) => ({ value: opt, label: ORDER_LABELS[opt] }))
@@ -137,12 +132,8 @@
 	const totalTemplates = $derived(data?.meta.total ?? 0);
 	const hasActiveFilters = $derived(search.trim() !== '' || order !== DEFAULT_ORDER);
 
-	const stageTotalDuration = $derived(
-		formStages.reduce((sum, s) => sum + (Number(s.duration_days) || 0), 0)
-	);
-	const formValid = $derived(
-		formName.trim() !== '' && formStages.some((s) => s.name.trim() !== '')
-	);
+	const stageTotalDuration = $derived(totalDeDiasDoModelo(formStages));
+	const formValid = $derived(erroDoModelo(formName, formStages) === null);
 
 	async function load(): Promise<void> {
 		inFlight?.abort();
@@ -450,29 +441,11 @@
 
 	async function saveForm(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
-		formError = '';
-		const cleanedStages = formStages
-			.map((s) => ({
-				name: s.name.trim(),
-				duration_days: Math.max(1, Number(s.duration_days) || 1)
-			}))
-			.filter((s) => s.name !== '');
-
-		if (formName.trim() === '') {
-			formError = 'O nome do modelo é obrigatório.';
-			return;
-		}
-		if (cleanedStages.length === 0) {
-			formError = 'Informe pelo menos uma etapa.';
-			return;
-		}
+		formError = erroDoModelo(formName, formStages) ?? '';
+		if (formError) return;
 
 		formSaving = true;
-		const payload = {
-			name: formName.trim(),
-			description: formDescription.trim() || null,
-			stages: cleanedStages
-		};
+		const payload = corpoDoModelo(formName, formDescription, formStages);
 		try {
 			if (formMode === 'edit' && editingId !== null) {
 				await updateTemplate(editingId, payload);
@@ -564,8 +537,10 @@
 		});
 	}
 
-	onMount(() => {
-		void load();
+	// O celular carrega a própria lista; girar para a tela larga carrega esta.
+	$effect(() => {
+		if ($telaMobile) return;
+		untrack(() => void load());
 		return () => inFlight?.abort();
 	});
 
@@ -579,6 +554,9 @@
 	<title>ProjetosRJ — Modelos de Etapas</title>
 </svelte:head>
 
+{#if $telaMobile}
+<ModelosMobile />
+{:else}
 <section aria-labelledby="tpl-title" class="flex flex-col gap-4">
 	<!-- CARD ÚNICO header + filtros (padrão de Projetos/Tarefas/Pendentes): chrome
 		 de card no wrapper, PageHeader compacto `embedded` e a linha de filtros
@@ -1194,6 +1172,7 @@
 		{/if}
 	{/if}
 </section>
+{/if}
 
 <style>
 	:global(.drop-indicator) {

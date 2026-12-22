@@ -11,18 +11,32 @@
 	 * Só admins acessam: o backend devolve 403 (`forbidden`) para não-admin e
 	 * 401 já redireciona para `/login`. Estados loading/erro/vazio anunciados
 	 * via aria-live/role=alert.
+	 *
+	 * Celular (até 767px): a tela é a `OrgaosMobile`, só apresentação; a carga, a
+	 * sincronização e os nós abertos continuam sendo os desta página.
 	 */
 	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import {
 		fetchOrgaoTree,
 		peekOrgaoTree,
 		siorgStatus,
-		siorgSync,
-		SiorgApiError
+		siorgSync
 	} from '$lib/api/adminOrgaos';
 	import { ApiClientError } from '$lib/api/client';
+	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
-	import type { OrgaoNode, OrgaoTreeData, SiorgStatusData } from '$lib/types/adminOrgaos';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import type { OrgaoTreeData, SiorgStatusData } from '$lib/types/adminOrgaos';
+	import {
+		abertosAindaNaArvore,
+		contagensDaSync,
+		dataHoraDaSync,
+		idsAbertosAoCarregar,
+		idsDaArvore,
+		mensagemDoErroDeSync
+	} from '$lib/utils/orgaosAdmin';
+	import OrgaosMobile from '$lib/components/orgaos-mobile/OrgaosMobile.svelte';
 	import OrgaoTreeNode from '$lib/components/OrgaoTreeNode.svelte';
 	import AdminOrgaosSkeleton from '$lib/components/skeletons/AdminOrgaosSkeleton.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -50,7 +64,7 @@
 
 	/** Ids de nós expandidos; abre níveis 0 e 1 ao carregar. */
 	let expandedIds = $state<Set<number>>(
-		initialData ? collectInitialExpanded(initialData.arvore) : new Set()
+		initialData ? idsAbertosAoCarregar(initialData.arvore) : new Set()
 	);
 	/** Termo de busca por sigla/nome (debounced). */
 	let searchQuery = $state<string>('');
@@ -83,9 +97,9 @@
 			if (controller.signal.aborted) return;
 			data = next;
 			if (expandedIds.size === 0) {
-				expandedIds = collectInitialExpanded(next.arvore);
+				expandedIds = idsAbertosAoCarregar(next.arvore);
 			} else {
-				expandedIds = pruneExpanded(next.arvore, expandedIds);
+				expandedIds = abertosAindaNaArvore(next.arvore, expandedIds);
 			}
 			loadState = 'ready';
 		} catch (err) {
@@ -122,6 +136,18 @@
 		}
 	}
 
+	/** Celular: volta a "Consultando status…" antes de tentar, senão o toque parece não fazer nada. */
+	function consultarStatusDeNovo(): void {
+		siorgStatusFailed = false;
+		void loadSiorgStatus();
+	}
+
+	/** Mesmo texto nos dois; no celular ele sai no aviso acima da barra de abas. */
+	function avisarSucesso(texto: string): void {
+		if (get(telaMobile)) avisoMobile.mostrar({ texto, quebra: true });
+		else flash.success(texto);
+	}
+
 	async function handleSync(): Promise<void> {
 		if (syncDisabled) return;
 		syncing = true;
@@ -129,75 +155,16 @@
 		try {
 			const result = await siorgSync();
 			await Promise.all([load(), loadSiorgStatus()]);
-			flash.success(
-				`Estrutura atualizada: ${result.criadas} criada${result.criadas === 1 ? '' : 's'}, ${result.atualizadas} atualizada${result.atualizadas === 1 ? '' : 's'}, ${result.desativadas} desativada${result.desativadas === 1 ? '' : 's'}.`
-			);
+			avisarSucesso(`Estrutura atualizada: ${contagensDaSync(result)}.`);
 		} catch (err) {
-			syncError = syncErrorMessage(err);
+			syncError = mensagemDoErroDeSync(err);
 			await loadSiorgStatus();
 		} finally {
 			syncing = false;
 		}
 	}
 
-	function syncErrorMessage(err: unknown): string {
-		if (err instanceof SiorgApiError && err.status === 409) {
-			return `Já existe uma sincronização em andamento: ${err.message}`;
-		}
-		if (err instanceof SiorgApiError && err.status === 502) {
-			return `SIORG indisponível no momento: ${err.message}`;
-		}
-		if (err instanceof SiorgApiError && err.status === 503) {
-			return `Integração SIORG não configurada: ${err.message}`;
-		}
-		if (err instanceof Error) return err.message;
-		return 'Não foi possível sincronizar com o SIORG.';
-	}
-
-	/** Formata ISO em data/hora pt-BR curta; null vira em-dash. */
-	function formatDateTime(iso: string | null): string {
-		if (!iso) return '—';
-		const parsed = new Date(iso);
-		if (Number.isNaN(parsed.getTime())) return iso;
-		return parsed.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-	}
-
 	// === Expand / collapse ===
-
-	/** Ids dos nós nos níveis 0 e 1 (estado inicial de expansão). */
-	function collectInitialExpanded(nodes: OrgaoNode[], depth = 0): Set<number> {
-		const ids = new Set<number>();
-		for (const n of nodes) {
-			if (depth <= 1) ids.add(n.id);
-			for (const id of collectInitialExpanded(n.filhos, depth + 1)) ids.add(id);
-		}
-		return ids;
-	}
-
-	/** Remove do set ids que não existem mais (pós-recarga). */
-	function pruneExpanded(nodes: OrgaoNode[], current: Set<number>): Set<number> {
-		const alive = new Set<number>();
-		const walk = (list: OrgaoNode[]): void => {
-			for (const n of list) {
-				if (current.has(n.id)) alive.add(n.id);
-				walk(n.filhos);
-			}
-		};
-		walk(nodes);
-		return alive;
-	}
-
-	function collectAllIds(nodes: OrgaoNode[]): Set<number> {
-		const ids = new Set<number>();
-		const walk = (list: OrgaoNode[]): void => {
-			for (const n of list) {
-				ids.add(n.id);
-				walk(n.filhos);
-			}
-		};
-		walk(nodes);
-		return ids;
-	}
 
 	function toggleExpanded(orgaoId: number): void {
 		const next = new Set(expandedIds);
@@ -208,7 +175,7 @@
 
 	function expandAll(): void {
 		if (!data) return;
-		expandedIds = collectAllIds(data.arvore);
+		expandedIds = idsDaArvore(data.arvore);
 	}
 
 	function collapseAll(): void {
@@ -250,6 +217,24 @@
 	<title>ProjetosRJ — Órgãos</title>
 </svelte:head>
 
+{#if $telaMobile}
+	<OrgaosMobile
+		dados={data}
+		erro={loadState === 'error' ? errorMessage : ''}
+		podeTentar={errorKind !== 'forbidden'}
+		{siorg}
+		statusIndisponivel={siorgStatusFailed}
+		sincronizando={syncing}
+		erroDaSync={syncError}
+		abertos={expandedIds}
+		onRecarregar={() => void load()}
+		onConsultarStatus={consultarStatusDeNovo}
+		onSincronizar={() => void handleSync()}
+		onAlternar={toggleExpanded}
+		onExpandirTudo={expandAll}
+		onRecolherTudo={collapseAll}
+	/>
+{:else}
 <section aria-labelledby="orgaos-title" class="flex flex-col gap-4">
 	<PageHeader compact class="min-h-[3.5rem]" labelId="orgaos-title">
 		{#snippet titleContent()}
@@ -298,7 +283,7 @@
 					{:else if ultimaSync}
 						<span class="siorg-card-line">
 							<span class="siorg-status" data-status={ultimaSync.status}>{ultimaSync.status}</span>
-							em {formatDateTime(ultimaSync.finalizado_em ?? ultimaSync.iniciado_em)}
+							em {dataHoraDaSync(ultimaSync.finalizado_em ?? ultimaSync.iniciado_em)}
 							{#if ultimaSync.disparado_por_nome}
 								por {ultimaSync.disparado_por_nome}
 							{/if}
@@ -416,6 +401,7 @@
 		{/if}
 	{/if}
 </section>
+{/if}
 
 <style>
 	/* Tokens semânticos p/ dark. */

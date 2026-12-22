@@ -9,7 +9,8 @@
 	 * Em sucesso navega para a lista (`/admin/usuarios`). Erros de validação
 	 * (422) do backend são exibidos no form (role=alert). Links base-aware.
 	 */
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
+	import { get } from 'svelte/store';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import {
@@ -20,11 +21,11 @@
 	import { ApiClientError } from '$lib/api/client';
 	import { flash } from '$lib/stores/flash';
 	import { podeConcederAdmin } from '$lib/stores/auth';
-	import type {
-		AdminOrgaoOption,
-		AdminUserCreatePayload,
-		AdminUserOrgaoVinculo
-	} from '$lib/types/adminUsers';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import type { AdminOrgaoOption } from '$lib/types/adminUsers';
+	import { payloadDeCriacao, valoresVazios } from '$lib/utils/formularioUsuario';
+	import { guardarRascunho, retomarRascunho } from '$lib/utils/usuariosMobile';
+	import NovoUsuarioMobile from '$lib/components/usuarios-mobile/NovoUsuarioMobile.svelte';
 	import UserForm from '../UserForm.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -45,15 +46,9 @@
 	let saving = $state<boolean>(false);
 	let formError = $state<string>('');
 
-	let values = $state({
-		name: '',
-		username: '',
-		orgao: '',
-		cpf_govbr: '',
-		password: '',
-		is_admin: false,
-		orgaos: [] as AdminUserOrgaoVinculo[]
-	});
+	// Cadastro começado no desenho de celular (aparelho girado) continua aqui.
+	const trazido = get(telaMobile) ? null : retomarRascunho('novo');
+	let values = $state(trazido?.rascunho ?? valoresVazios());
 
 	let inFlight: AbortController | null = null;
 
@@ -99,17 +94,8 @@
 		if (saving) return;
 		saving = true;
 		formError = '';
-		const payload: AdminUserCreatePayload = {
-			username: values.username.trim(),
-			name: values.name.trim(),
-			password: values.password,
-			orgao: values.orgao.trim() || undefined,
-			is_admin: values.is_admin,
-			cpf_govbr: values.cpf_govbr.trim() || undefined,
-			orgaos: values.orgaos
-		};
 		try {
-			await createAdminUser(payload);
+			await createAdminUser(payloadDeCriacao(values));
 			await goto(listHref);
 		} catch (err) {
 			saving = false;
@@ -118,10 +104,21 @@
 		}
 	}
 
-	onMount(() => {
-		void loadOptions();
-		return () => inFlight?.abort();
+	// No celular quem busca é a `NovoUsuarioMobile`; o desktop só ao aparecer.
+	let carregouDesktop = false;
+	$effect(() => {
+		if ($telaMobile || carregouDesktop) return;
+		carregouDesktop = true;
+		untrack(() => void loadOptions());
 	});
+
+	// Janela estreitada: o layout remonta a página no desenho de celular.
+	onMount(() =>
+		telaMobile.subscribe((noCelular) => {
+			if (!noCelular || !carregouDesktop) return;
+			guardarRascunho('novo', valoresVazios(), $state.snapshot(values));
+		})
+	);
 
 	onDestroy(() => inFlight?.abort());
 </script>
@@ -130,6 +127,9 @@
 	<title>ProjetosRJ — Novo Usuário</title>
 </svelte:head>
 
+{#if $telaMobile}
+<NovoUsuarioMobile />
+{:else}
 <section aria-labelledby="novo-usuario-title" class="mx-auto flex w-full max-w-[1220px] flex-col gap-4">
 	<!-- Header-card padrão das telas (mesmo chrome de Projetos/Tarefas/Usuários). -->
 	<PageHeader compact class="min-h-[3.5rem]" labelId="novo-usuario-title" title="Novo Usuário">
@@ -173,3 +173,4 @@
 		/>
 	{/if}
 </section>
+{/if}

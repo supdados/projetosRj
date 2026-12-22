@@ -3,7 +3,7 @@
 	 * Linha com interruptor do app mobile (51×31, estilo iOS): rótulo 17 à
 	 * esquerda, trilho à direita; a linha inteira é o alvo de toque
 	 * (`role="switch"`). Usada nas folhas de filtro ("Criadas por mim",
-	 * "Mostrar arquivadas").
+	 * "Mostrar arquivadas"). O recuo lateral segue `--linha-x` (20 sem ela).
 	 *
 	 * Exemplo:
 	 *   <InterruptorMobile rotulo="Mostrar arquivadas" ligado={rascunho.arquivadas}
@@ -12,15 +12,35 @@
 	interface Props {
 		rotulo: string;
 		ligado: boolean;
+		/** Nome acessível mais completo, quando o rótulo só diz o estado ("Coleções: ligada"). */
+		rotuloAcessivel?: string;
 		onAlternar: () => void;
 		/** Fio embaixo (recuado 20 dos dois lados), quando vem outra linha depois. */
 		fio?: boolean;
+		/** Trava o toque (ex.: gravando). */
+		desativado?: boolean;
 	}
 
-	let { rotulo, ligado, onAlternar, fio = false }: Props = $props();
+	let {
+		rotulo,
+		ligado,
+		rotuloAcessivel,
+		onAlternar,
+		fio = false,
+		desativado = false
+	}: Props = $props();
 </script>
 
-<button type="button" class="interruptor" class:fio role="switch" aria-checked={ligado} onclick={onAlternar}>
+<button
+	type="button"
+	class="interruptor"
+	class:fio
+	role="switch"
+	aria-checked={ligado}
+	aria-label={rotuloAcessivel}
+	disabled={desativado}
+	onclick={onAlternar}
+>
 	<span>{rotulo}</span>
 	<span class="trilho" aria-hidden="true"></span>
 </button>
@@ -34,7 +54,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 10px 20px;
+		padding: 10px var(--linha-x, 20px);
 		border: 0;
 		background: transparent;
 		color: var(--ds-color-neutral-900);
@@ -82,6 +102,9 @@
 	}
 	.interruptor[aria-checked='true'] .trilho::after {
 		transform: translateX(20px);
+	}
+	.interruptor:disabled {
+		opacity: 0.6;
 	}
 	.interruptor:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);

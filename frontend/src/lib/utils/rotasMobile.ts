@@ -12,7 +12,7 @@
  *          `usaShellMobile('/tarefas/arquivadas', '')` → `false`.
  */
 
-/** Caminhos (sem o `base`) das telas mobile: Início, Projetos, Detalhe do projeto, Histórico do projeto, Pendentes, Coleções, Tarefas, Busca e Notificações. */
+/** Caminhos (sem o `base`) das telas mobile: Início, Projetos, Detalhe do projeto, Histórico do projeto, Pendentes, Coleções, Tarefas, Busca, Notificações, Ajustes e Administração. */
 const ROTAS_DO_SHELL_MOBILE: readonly RegExp[] = [
 	/^\/dashboard$/,
 	/^\/projetos$/,
@@ -23,7 +23,11 @@ const ROTAS_DO_SHELL_MOBILE: readonly RegExp[] = [
 	/^\/colecoes\/\d+$/,
 	/^\/tarefas$/,
 	/^\/busca$/,
-	/^\/notificacoes$/
+	/^\/notificacoes$/,
+	/^\/conta\/ajustes$/,
+	/^\/administracao$/,
+	/^\/admin\/(usuarios|orgaos|templates|novidades)$/,
+	/^\/admin\/usuarios\/(novo|\d+)$/
 ];
 
 /** Tira o `base` do começo e a barra final (`/projetos/` → `/projetos`). */
