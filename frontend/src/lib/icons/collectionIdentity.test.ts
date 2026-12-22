@@ -76,11 +76,11 @@ describe('opções de ícone e tom da capa', () => {
 		expect(semDesenho).toEqual([]);
 	});
 
-	it('todo ícone do celular tem a imagem 3D nas seis cores e está na whitelist do backend', () => {
+	it('todo ícone do celular tem as duas imagens 3D nas seis cores e está na whitelist do backend', () => {
 		const raiz = resolve(process.cwd(), '..');
 		const catalogo = readFileSync(resolve(raiz, 'catalogs/collection_identity.py'), 'utf8');
 		const faltando = COLECAO_ICONE_3D_OPTIONS.flatMap(({ id }) =>
-			COLECAO_COR_OPTIONS.map((cor) => imagemDoIcone(id, cor.id))
+			COLECAO_COR_OPTIONS.flatMap((cor) => [imagemDoIcone(id, cor.id), imagemDoIcone(id, cor.id, true)])
 		).filter((caminho) => !existsSync(resolve(raiz, `.${caminho}`)));
 		expect(faltando).toEqual([]);
 		expect(COLECAO_ICONE_3D_OPTIONS.filter(({ id }) => !catalogo.includes(`"${id}"`))).toEqual([]);

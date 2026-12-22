@@ -65,9 +65,9 @@ export const COLECAO_ICONE_3D_OPTIONS: readonly OpcaoIconeColecao[] = [
 	{ id: 'tramitacao', label: 'Tramitação' }
 ];
 
-/** Imagem 3D do ícone na família de cor (`static/img/colecoes`, 144 px). */
-export function imagemDoIcone(icone: CollectionIconId, cor: CollectionColorId): string {
-	return `/static/img/colecoes/${icone}-${cor}.webp`;
+/** Imagem 3D do ícone na família de cor: 192 px, ou 384 px (`grande/`) para o ícone em destaque. */
+export function imagemDoIcone(icone: CollectionIconId, cor: CollectionColorId, grande = false): string {
+	return `/static/img/colecoes/${grande ? 'grande/' : ''}${icone}-${cor}.webp`;
 }
 
 export const COLECAO_COR_OPTIONS: readonly OpcaoCorColecao[] = [

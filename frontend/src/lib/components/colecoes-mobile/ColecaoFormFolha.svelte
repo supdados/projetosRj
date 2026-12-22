@@ -1,12 +1,12 @@
 <script lang="ts">
 	/**
 	 * Folha de página "Nova coleção" / "Editar coleção" no celular
-	 * ("Cancelar | título | Criar/Salvar"): nome e ícone (os 25 em 3D,
-	 * na cor da coleção; a cor não se escolhe no celular).
+	 * ("Cancelar | título | Criar/Salvar"): a cor no alto
+	 * (`ColecaoCorPalco`), nome e ícone (os 25 em 3D, na cor escolhida; ao trocar
+	 * a cor a grade pinta em onda a partir do ícone marcado, `ColecaoIconeDaGrade`).
 	 *
-	 * Criar grava `POST /api/colecoes` com a cor padrão do desktop (`primary`)
-	 * e coleção vazia, "Só eu"; editar grava `PUT /api/colecoes/<id>` só com
-	 * nome e ícone (a cor escolhida no desktop fica). O erro do backend (nome
+	 * Criar grava `POST /api/colecoes` com coleção vazia, "Só eu"; editar grava `PUT /api/colecoes/<id>` com
+	 * nome, ícone e cor. O erro do backend (nome
 	 * repetido, limite de 20 coleções) aparece no topo da folha.
 	 *
 	 * Exemplo:
@@ -16,12 +16,13 @@
 	 */
 	import { untrack } from 'svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
-	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
+	import ColecaoCorPalco from './ColecaoCorPalco.svelte';
+	import ColecaoIconeDaGrade from './ColecaoIconeDaGrade.svelte';
 	import { criarColecao, editarColecao } from '$lib/api/collections';
 	import { COLECAO_ICONE_3D_OPTIONS } from '$lib/icons/collectionIdentity';
 	import { NOME_MAX_COLECAO, nomeDeColecaoValido } from '$lib/utils/colecoesMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
-	import type { ColecaoResumo, CollectionIconId } from '$lib/types/collections';
+	import type { ColecaoResumo, CollectionColorId, CollectionIconId } from '$lib/types/collections';
 
 	interface Props {
 		open: boolean;
@@ -34,14 +35,25 @@
 	let { open, colecao = null, onFechar, onGravada }: Props = $props();
 
 	const ICONE_PADRAO: CollectionIconId = 'camadas';
+	const COR_PADRAO: CollectionColorId = 'primary';
+	const COLUNAS_DA_GRADE = 5;
+	/** Atraso da onda por ícone de distância do marcado. */
+	const ONDA_MS = 45;
+	/** Outra troca antes disso é "rápida": a grade espera a pessoa parar (`PAUSA_MS`) e faz uma onda só. */
+	const TROCA_RAPIDA_MS = 600;
+	const PAUSA_MS = 180;
 
 	let nome = $state('');
 	let icone = $state<CollectionIconId>(ICONE_PADRAO);
+	let cor = $state<CollectionColorId>(COR_PADRAO);
+	/** A pessoa já trocou a cor nesta abertura: daqui em diante a grade muda em onda. */
+	let pintando = $state(false);
+	let pausa = $state(0);
+	let ultimaTroca = -Infinity;
 	let enviando = $state(false);
 	let erro = $state<string | null>(null);
 
 	const editando = $derived(colecao !== null);
-	const cor = $derived(colecao?.cor ?? 'primary');
 	const podeConfirmar = $derived(nomeDeColecaoValido(nome));
 
 	// Cada abertura começa do zero (criar) ou do que a coleção tem (editar).
@@ -53,13 +65,32 @@
 	function preencher(): void {
 		nome = colecao?.nome ?? '';
 		icone = colecao?.icone ?? ICONE_PADRAO;
+		cor = colecao?.cor ?? COR_PADRAO;
+		pintando = false;
 		erro = null;
+	}
+
+	function escolherCor(nova: CollectionColorId): void {
+		if (nova === cor) return;
+		const agora = performance.now();
+		pausa = agora - ultimaTroca < TROCA_RAPIDA_MS ? PAUSA_MS : 0;
+		ultimaTroca = agora;
+		pintando = true;
+		cor = nova;
+	}
+
+	/** A vez de cada ícone na onda: quanto mais longe do marcado, mais tarde. */
+	function atrasoNaOnda(indice: number): number {
+		const marcado = COLECAO_ICONE_3D_OPTIONS.findIndex((item) => item.id === icone);
+		const colunas = (indice % COLUNAS_DA_GRADE) - (marcado % COLUNAS_DA_GRADE);
+		const linhas = Math.floor(indice / COLUNAS_DA_GRADE) - Math.floor(marcado / COLUNAS_DA_GRADE);
+		return pausa + Math.hypot(colunas, linhas) * ONDA_MS;
 	}
 
 	async function gravar(): Promise<ColecaoResumo> {
 		const limpo = nome.trim();
-		if (colecao) return editarColecao(colecao.id, { nome: limpo, icone });
-		return criarColecao({ nome: limpo, icone, cor: 'primary' });
+		if (colecao) return editarColecao(colecao.id, { nome: limpo, icone, cor });
+		return criarColecao({ nome: limpo, icone, cor });
 	}
 
 	async function confirmar(): Promise<void> {
@@ -86,6 +117,7 @@
 	onConfirmar={confirmar}
 >
 	{#if erro}<p class="erro" role="alert">{erro}</p>{/if}
+	<ColecaoCorPalco {icone} {cor} onEscolher={escolherCor} />
 	<div class="cartao">
 		<label class="sr-only" for="colecao-form-nome">Nome da coleção</label>
 		<input
@@ -100,7 +132,7 @@
 	</div>
 	<p class="rotulo" id="colecao-form-icones">Ícone</p>
 	<div class="cartao grade" role="radiogroup" aria-labelledby="colecao-form-icones">
-		{#each COLECAO_ICONE_3D_OPTIONS as opcao (opcao.id)}
+		{#each COLECAO_ICONE_3D_OPTIONS as opcao, indice (opcao.id)}
 			<button
 				type="button"
 				role="radio"
@@ -110,7 +142,7 @@
 				aria-label={opcao.label}
 				onclick={() => (icone = opcao.id)}
 			>
-				<ColecaoIcone3d icone={opcao.id} {cor} size={54} />
+				<ColecaoIconeDaGrade icone={opcao.id} {cor} atraso={atrasoNaOnda(indice)} animar={pintando} />
 			</button>
 		{/each}
 	</div>

@@ -12,16 +12,18 @@
 	interface Props {
 		icone: CollectionIconId;
 		cor: CollectionColorId;
-		/** Lado em px (a imagem tem 192: até 64 em tela 3x). */
+		/** Lado em px: até 64 usa a imagem de 192; acima, a de 384 (nítida em tela 3x). */
 		size: number;
 		class?: string;
 	}
+
+	const MAIOR_LADO_DA_PEQUENA = 64;
 
 	let { icone, cor, size, class: classe = '' }: Props = $props();
 </script>
 
 <img
-	src={imagemDoIcone(icone, cor)}
+	src={imagemDoIcone(icone, cor, size > MAIOR_LADO_DA_PEQUENA)}
 	width={size}
 	height={size}
 	class={classe}

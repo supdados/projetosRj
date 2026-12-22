@@ -734,6 +734,7 @@ placeholder curto, ação, dado, erro e a pergunta de confirmação. Ação que 
   desktop continua igual.
 - **`NumeroVivo`**: conta do último valor mostrado até o novo. **`toqueVivo`** (action): o ícone do atalho e o da coleção
   respondem uma vez ao toque, sem segurar a navegação.
-- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 192 px, até 64 na tela).
+- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 192 px, até 64 na tela; acima disso, `grande/` de 384).
+  A cor se escolhe em `ColecaoCorPalco` (Nova e Editar coleção): deslizar o ícone grande ou tocar na bolinha.
   É a única peça que leva a cor da coleção no celular. Tema novo: a imagem nas seis cores, o id em
   `catalogs/collection_identity.py`, em `CollectionIconId` e em `COLECAO_ICONE_3D_OPTIONS`; o teste confere os três.
