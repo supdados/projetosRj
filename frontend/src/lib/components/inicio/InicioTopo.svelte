@@ -13,7 +13,7 @@
 	 *
 	 * A lupa abre `/busca` com o teclado já de pé (`anteciparTeclado`: no iPhone
 	 * o teclado só sobe se o foco nascer no toque) e marca a entrada como aberta
-	 * daqui (`interno`), para o "Cancelar" da busca voltar pelo histórico.
+	 * daqui (`interno`), para a seta da busca voltar pelo histórico.
 	 */
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';

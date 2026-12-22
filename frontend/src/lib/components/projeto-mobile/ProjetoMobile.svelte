@@ -26,7 +26,7 @@
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
 	import ProjetoCabecalho from './ProjetoCabecalho.svelte';
 	import ProjetoAcoesMobile from './ProjetoAcoesMobile.svelte';
@@ -285,9 +285,7 @@
 
 {#if !dados}
 	<div class="tela">
-		<div class="topo-simples">
-			<BotaoIconeMobile icone="voltar" rotulo="Voltar" href={hrefDoVoltar} />
-		</div>
+		<TopoMobile titulo={estado === 'error' ? 'Projeto' : null} voltar={{ rotulo: 'Voltar', href: hrefDoVoltar }} />
 		{#if estado === 'error'}
 			<div class="falha" role="alert">
 				<p>{mensagemDeErro || 'Não foi possível carregar o projeto.'}</p>
@@ -446,14 +444,11 @@
 	.tela {
 		max-width: 480px;
 		margin: 0 auto;
-		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
+		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
 	}
 	.segmentos {
 		margin: 16px 0;
-	}
-	.topo-simples {
-		min-height: 36px;
 	}
 	.falha {
 		margin-top: 32px;

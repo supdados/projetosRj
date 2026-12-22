@@ -1,10 +1,9 @@
 <script lang="ts">
 	/**
 	 * Topo do detalhe da tarefa no app mobile (proposta "5 + 7 + 6", aprovada
-	 * em 07/12/2026): o voltar à esquerda e o "⋯" à direita (só com alguma ação
-	 * permitida) e, embaixo, o cabeçalho em cartão (`TopoDoDetalheMobile`):
-	 * "Tarefa #561" (o título do drawer do desktop; sem ícone, como a etapa,
-	 * desde o ajuste de 07/12/2026) e a situação numa pílula na cor do chip de
+	 * em 07/12/2026): voltar, "Tarefa #561" (o título do drawer do desktop) e o
+	 * "⋯" (só com alguma ação permitida) numa linha (`TopoMobile`) e, embaixo, o
+	 * cabeçalho em cartão (`TopoDoDetalheMobile`): a situação numa pílula na cor do chip de
 	 * status do desktop, que abre a folha de situação para todos (a folha
 	 * trava Finalizada para quem não criou, como antes); a descrição como foi
 	 * gravada, num estilo só (sem nome derivado nem chapéu: pedido do usuário
@@ -14,13 +13,14 @@
 	 * (`{#key}`): o texto volta recolhido.
 	 *
 	 * O próximo passo segue no botão fixo do rodapé (desenho 1C). Sem `detalhe`
-	 * (carregando ou falha) só a barra aparece.
+	 * (carregando ou falha) só a primeira linha aparece.
 	 *
 	 * Exemplo:
-	 *   <TarefaCabecalho {detalhe} projetoTitulo="Painel DEGASE" codigoDaEtapa="3.19"
+	 *   <TarefaCabecalho {tarefaId} {detalhe} projetoTitulo="Painel DEGASE" codigoDaEtapa="3.19"
 	 *     onVoltar={voltar} onSituacao={abrirSituacao} onPe={abrirEtapa} />
 	 */
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import PilulaSituacao from '$lib/components/mobile/PilulaSituacao.svelte';
 	import TopoDoDetalheMobile from '$lib/components/mobile/TopoDoDetalheMobile.svelte';
 	import type { TaskDetail } from '$lib/types/taskDrawer';
@@ -28,6 +28,7 @@
 	import { codigoDaTarefa } from '$lib/utils/topoDoDetalheMobile';
 
 	interface Props {
+		tarefaId: number;
 		detalhe: TaskDetail | null;
 		projetoTitulo: string;
 		/** Código "projeto.posição" da etapa ligada (chip do pé); `null` sem etapa. */
@@ -40,21 +41,22 @@
 		onPe?: () => void;
 	}
 
-	let { detalhe, projetoTitulo, codigoDaEtapa, onVoltar, onAcoes, onSituacao, onPe }: Props = $props();
+	let { tarefaId, detalhe, projetoTitulo, codigoDaEtapa, onVoltar, onAcoes, onSituacao, onPe }: Props = $props();
 </script>
 
-<nav class="barra" aria-label="Tarefa">
-	<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={onVoltar} />
-	{#if onAcoes}
-		<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={onAcoes} />
-	{/if}
-</nav>
+<TopoMobile
+	titulo={codigoDaTarefa(tarefaId)}
+	voltar={{ rotulo: 'Voltar', onToque: onVoltar }}
+	acoes={onAcoes ? botaoMais : undefined}
+/>
+{#snippet botaoMais()}
+	<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={onAcoes} />
+{/snippet}
 
 {#if detalhe}
 	<div class="topo">
 		{#key detalhe.id}
 			<TopoDoDetalheMobile
-				codigo={codigoDaTarefa(detalhe.id)}
 				texto={detalhe.descricao}
 				comNome={false}
 				projeto={projetoTitulo}
@@ -75,11 +77,6 @@
 {/if}
 
 <style>
-	.barra {
-		display: flex;
-		justify-content: space-between;
-		min-height: 36px;
-	}
 	.topo {
 		margin-top: 12px;
 	}

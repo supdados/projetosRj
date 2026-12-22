@@ -12,7 +12,7 @@
 	interface Props {
 		icone: CollectionIconId;
 		cor: CollectionColorId;
-		/** Lado em px (a imagem tem 144: até 48 em tela 3x). */
+		/** Lado em px (a imagem tem 192: até 64 em tela 3x). */
 		size: number;
 		class?: string;
 	}

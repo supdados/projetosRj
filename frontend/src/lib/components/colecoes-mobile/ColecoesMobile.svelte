@@ -20,7 +20,7 @@
 	import { notificationSummary } from '$lib/stores/notificationSummary';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
@@ -118,7 +118,7 @@
 	{@const procedencia = procedenciaDaColecao(colecao)}
 	<LinhaLista rotulo={colecao.nome} href={`${base}/colecoes/${colecao.id}`}>
 		{#snippet icone()}
-			<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={40} />
+			<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={52} />
 		{/snippet}
 		{#snippet detalhe()}
 			<span class="dado">
@@ -130,10 +130,7 @@
 {/snippet}
 
 <div class="tela">
-	<header class="topo">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar para o Início" href={`${base}/dashboard`} />
-		<h1 class="titulo">Coleções</h1>
-	</header>
+	<TopoMobile titulo="Coleções" voltar={{ rotulo: 'Voltar para o Início', href: `${base}/dashboard` }} />
 
 	{#if convites.length > 0}
 		<section class="convites" aria-label="Convites pendentes">
@@ -197,15 +194,8 @@
 	.tela {
 		max-width: 480px;
 		margin: 0 auto;
-		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
+		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
-	}
-	.titulo {
-		margin: 12px 0 0;
-		font-size: 34px;
-		line-height: 41px;
-		font-weight: 700;
-		letter-spacing: 0;
 	}
 	.convites {
 		margin-top: 16px;
@@ -217,7 +207,7 @@
 		margin-top: 24px;
 	}
 	.cartao {
-		--linha-icone: 40px;
+		--linha-icone: 52px;
 		border-radius: 16px;
 		background: var(--ds-color-neutral-0);
 		overflow: hidden;

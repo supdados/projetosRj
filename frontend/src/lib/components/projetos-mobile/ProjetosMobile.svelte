@@ -68,6 +68,7 @@
 		type SituacaoDoFiltro
 	} from '$lib/utils/projetosMobile';
 	import { contarFiltrosDeFora, semFiltrosDeFora } from '$lib/utils/projetosFiltrosDeFora';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
 	import InicioFolhaArea from '$lib/components/inicio/InicioFolhaArea.svelte';
 	import ProjetosFiltrosLinha from './ProjetosFiltrosLinha.svelte';
@@ -409,7 +410,7 @@
 
 <div class="projetos">
 	<header class="topo">
-		<h1 class="titulo">Projetos</h1>
+		<TopoMobile titulo="Projetos" voltar={{ rotulo: 'Voltar para o Início', href: `${base}/dashboard` }} />
 		<form class="busca" role="search" onsubmit={aoEnviarBusca}>
 			<svg class="lupa" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
 				<circle cx="8.5" cy="8.5" r="6.2" fill="none" stroke="currentColor" stroke-width="2" />
@@ -546,13 +547,6 @@
 	   o mesmo de Tarefas, para a troca de aba não pular o título. */
 	.topo {
 		padding: var(--topo-titulo-mobile) 20px 0;
-	}
-	.titulo {
-		margin: 0;
-		font-size: 34px;
-		line-height: 41px;
-		font-weight: 700;
-		letter-spacing: 0;
 	}
 	.busca {
 		position: relative;

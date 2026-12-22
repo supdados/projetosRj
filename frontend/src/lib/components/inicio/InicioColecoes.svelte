@@ -60,7 +60,7 @@
 					>
 						<div class="identidade">
 							<span class="tile" class:resposta={viva === colecao.id}>
-								<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={44} />
+								<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={56} />
 							</span>
 							<div class="titulo">
 								<h3>{colecao.nome}</h3>
@@ -170,7 +170,7 @@
 		flex: 0 0 300px;
 		height: 142px;
 	}
-	/* 40px: nome (20) + dado (2 + 18); o ícone de 44 passa 2px de cada lado e a capa não cresce. */
+	/* 40px: nome (20) + dado (2 + 18); o ícone de 56 passa 8px de cada lado e a capa não cresce. */
 	.identidade {
 		display: flex;
 		align-items: center;
@@ -180,7 +180,7 @@
 	.tile {
 		flex: none;
 		display: block;
-		margin: -2px;
+		margin: -8px -4px -8px -8px;
 	}
 	.tile :global(img) {
 		display: block;

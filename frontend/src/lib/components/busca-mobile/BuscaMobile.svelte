@@ -3,7 +3,7 @@
 	 * Busca Global no celular (até 767px), aberta pela lupa do topo do Início.
 	 * O MESMO comportamento e os MESMOS textos da `/busca` do desktop, na forma
 	 * de busca do iOS (Mobbin: ClickUp, Linktree, Manus, Todoist): campo no topo
-	 * com "Cancelar" ao lado, SEM barra de abas (a busca é uma tarefa de
+	 * com a seta de voltar ao lado (como em toda tela fora do Início), SEM barra de abas (a busca é uma tarefa de
 	 * passagem, não uma aba), o filtro de tipos numa pílula e os resultados em
 	 * grupos (Projetos, Etapas, Tarefas, Eventos).
 	 *
@@ -14,12 +14,12 @@
 	 * `?q=`/`?types=` na URL (voltar de um resultado reabre a mesma busca). No
 	 * lugar dos números de página, rolagem infinita (como a lista de Projetos).
 	 * Único texto mais curto: o placeholder ("Buscar"), porque o do desktop não
-	 * cabe ao lado do "Cancelar" — a frase inteira segue como nome acessível do
+	 * cabe ao lado da seta — a frase inteira segue como nome acessível do
 	 * campo e no cartão de antes de digitar.
 	 *
 	 * Chegando sem termo (a lupa), o campo já vem focado com o teclado de pé
 	 * (`tecladoAntecipado`); voltando de um resultado, não — o teclado cobriria
-	 * a lista. "Cancelar" volta pelo histórico quando a busca foi aberta por
+	 * a lista. A seta volta pelo histórico quando a busca foi aberta por
 	 * dentro do app (`interno`); senão, vai ao Início.
 	 *
 	 * Exemplo: `{#if $telaMobile}<BuscaMobile />{:else}…desktop…{/if}`
@@ -29,6 +29,7 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
+	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
 	import CampoBuscaMobile from '$lib/components/mobile/CampoBuscaMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import PilulaFiltro from '$lib/components/mobile/PilulaFiltro.svelte';
@@ -221,7 +222,7 @@
 	/** Termo e tipos na URL (sem página: a volta reabre do começo, com o cache). */
 	function sincronizarUrl(): void {
 		try {
-			// `page.state` mantém o `interno` da chegada (o "Cancelar" depende dele).
+			// `page.state` mantém o `interno` da chegada (a seta de voltar depende dele).
 			replaceState(hrefDaBusca(base, termo, tipos), page.state);
 		} catch {
 			// replaceState exige o roteador pronto; sem ele a URL só fica para trás.
@@ -255,7 +256,7 @@
 		}
 	}
 
-	function cancelar(): void {
+	function voltar(): void {
 		if ((page.state as { interno?: boolean }).interno) {
 			history.back();
 			return;
@@ -315,6 +316,7 @@
 	<header class="topo" use:sombraAoRolar={'sombra'}>
 		<h1 class="sr-only">Busca Global</h1>
 		<div class="linha">
+			<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={voltar} />
 			<CampoBuscaMobile
 				bind:valor={termo}
 				bind:campo
@@ -325,7 +327,6 @@
 				onDigitar={aoDigitar}
 				onEnviar={() => void buscar(termo)}
 			/>
-			<button type="button" class="cancelar" onclick={cancelar}>Cancelar</button>
 		</div>
 		<p id="busca-mobile-dica" class="sr-only">Digite ao menos dois caracteres para iniciar a busca.</p>
 		<div class="filtros">
@@ -426,27 +427,6 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-	}
-	/* "Cancelar" do iOS: texto 17 primary-600, alvo de 44. */
-	.cancelar {
-		flex: none;
-		min-height: 44px;
-		margin-right: -4px;
-		padding: 0 4px;
-		border: 0;
-		background: transparent;
-		color: var(--ds-color-primary-600);
-		font: inherit;
-		font-size: 17px;
-		line-height: 22px;
-	}
-	.cancelar:active {
-		opacity: 0.5;
-	}
-	.cancelar:focus-visible {
-		outline: 3px solid var(--ds-color-focus-ring);
-		outline-offset: 0;
-		border-radius: 8px;
 	}
 	.filtros {
 		display: flex;

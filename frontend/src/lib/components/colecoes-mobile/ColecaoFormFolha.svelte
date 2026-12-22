@@ -110,7 +110,7 @@
 				aria-label={opcao.label}
 				onclick={() => (icone = opcao.id)}
 			>
-				<ColecaoIcone3d icone={opcao.id} {cor} size={44} />
+				<ColecaoIcone3d icone={opcao.id} {cor} size={54} />
 			</button>
 		{/each}
 	</div>
@@ -169,12 +169,17 @@
 		padding: 8px;
 	}
 	.opcao {
-		height: 58px;
+		height: 66px;
+		padding: 0;
 		display: grid;
 		place-items: center;
 		border: 0;
 		border-radius: 12px;
 		background: transparent;
+	}
+	.opcao :global(img) {
+		max-width: 100%;
+		height: auto;
 	}
 	.opcao.marcada {
 		background: var(--ds-color-primary-50);

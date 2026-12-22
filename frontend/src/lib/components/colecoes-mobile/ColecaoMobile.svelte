@@ -36,7 +36,7 @@
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { confirmAction } from '$lib/stores/confirm';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
@@ -317,11 +317,11 @@
 			{/if}
 		</section>
 	{:else}
-		<div class="botoes">
-			<BotaoIconeMobile icone="voltar" rotulo="Voltar para Coleções" href={`${base}/colecoes`} />
-		</div>
+		<TopoMobile
+			titulo={estado === 'convite' ? 'Convite' : estado === 'erro' ? 'Coleção' : null}
+			voltar={{ rotulo: 'Voltar para Coleções', href: `${base}/colecoes` }}
+		/>
 		{#if estado === 'convite' && convite}
-			<h1 class="titulo-convite">Convite</h1>
 			<div class="convite">
 				<ConviteColecaoCartao {convite} onRespondido={aoResponderConvite} />
 			</div>
@@ -373,7 +373,7 @@
 	.tela {
 		max-width: 480px;
 		margin: 0 auto;
-		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
+		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
 	}
 	.segmentos {
@@ -395,17 +395,6 @@
 		border-radius: 16px;
 		background: var(--ds-color-neutral-0);
 		overflow: hidden;
-	}
-	.botoes {
-		display: flex;
-		align-items: center;
-		min-height: 44px;
-	}
-	.titulo-convite {
-		margin: 12px 0 0;
-		font-size: 28px;
-		line-height: 34px;
-		font-weight: 700;
 	}
 	.convite {
 		margin-top: 16px;

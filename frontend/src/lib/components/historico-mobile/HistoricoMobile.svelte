@@ -42,7 +42,7 @@
 		type TipoDoFiltro
 	} from '$lib/utils/historicoMobile';
 	import type { HistoryEntry } from '$lib/types/history';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import CampoBuscaMobile from '$lib/components/mobile/CampoBuscaMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import PilulaFiltro from '$lib/components/mobile/PilulaFiltro.svelte';
@@ -147,16 +147,18 @@
 
 <div class="tela">
 	<header class="topo">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar para o projeto" onToque={voltar} />
-		<!-- A linha do nome fica mesmo vazia (erro): o título não cola no voltar. -->
-		{#if tituloDoProjeto}
-			<p class="contexto">{tituloDoProjeto}</p>
-		{:else}
-			<p class="contexto" aria-hidden="true">
-				{#if estado === 'carregando'}<span class="contexto-cinza"></span>{/if}
-			</p>
-		{/if}
-		<h1 class="titulo">Histórico do projeto</h1>
+		<TopoMobile titulo="Histórico do projeto" voltar={{ rotulo: 'Voltar para o projeto', onToque: voltar }}>
+			{#snippet detalhe()}
+				<!-- A linha do nome fica mesmo vazia (erro): a página não pula. -->
+				{#if tituloDoProjeto}
+					<p class="contexto">{tituloDoProjeto}</p>
+				{:else}
+					<p class="contexto" aria-hidden="true">
+						{#if estado === 'carregando'}<span class="contexto-cinza"></span>{/if}
+					</p>
+				{/if}
+			{/snippet}
+		</TopoMobile>
 		{#if mostrarFiltros}
 			<CampoBuscaMobile
 				bind:valor={busca}
@@ -237,15 +239,12 @@
 	.tela {
 		max-width: 480px;
 		margin: 0 auto;
-		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 32px);
+		padding: var(--topo-titulo-mobile) 20px calc(env(safe-area-inset-bottom) + 32px);
 		color: var(--ds-color-neutral-900);
 	}
 	.contexto {
 		min-height: 20px;
-		margin: 16px 0 0;
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
+		margin: 0;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -261,13 +260,6 @@
 		vertical-align: middle;
 		border-radius: 4px;
 		background: var(--ds-color-neutral-200);
-	}
-	.titulo {
-		margin: 4px 0 0;
-		font-size: 28px;
-		line-height: 34px;
-		font-weight: 700;
-		letter-spacing: 0;
 	}
 	/* Pílulas a 6 da busca e do texto, como a fileira de Pendentes. */
 	.fileira {

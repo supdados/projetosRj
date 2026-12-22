@@ -214,6 +214,7 @@
 
 <div class="tela" style:--fixos-do-rodape={`${fixosDoRodape}px`}>
 	<TarefaCabecalho
+		{tarefaId}
 		detalhe={detalhe ?? null}
 		{projetoTitulo}
 		{codigoDaEtapa}
@@ -300,7 +301,7 @@
 		flex-direction: column;
 		/* Respiro de baixo: botão do passo no rodapé (quando há) + barra do
 		   Safari + folga. */
-		padding: calc(env(safe-area-inset-top) + 10px) var(--borda, 20px)
+		padding: var(--topo-titulo-mobile) var(--borda, 20px)
 			calc(var(--menu-base, 12px) + var(--fixos-do-rodape, 0px) + 28px);
 		color: var(--ds-color-neutral-900);
 	}

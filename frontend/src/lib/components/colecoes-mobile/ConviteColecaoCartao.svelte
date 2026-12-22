@@ -64,7 +64,7 @@
 
 <div class="convite">
 	<div class="topo">
-		<ColecaoIcone3d icone={convite.icone} cor={convite.cor} size={40} class="icone" />
+		<ColecaoIcone3d icone={convite.icone} cor={convite.cor} size={52} class="icone" />
 		<div class="textos">
 			<p class="nome">{convite.nome}</p>
 			<p class="frase">{fraseDoConvite(convite)}</p>

@@ -39,6 +39,7 @@
 	import { base } from '$app/paths';
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
 	import CampoBuscaMobile from '$lib/components/mobile/CampoBuscaMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
@@ -269,7 +270,7 @@
 
 <div class="tarefas">
 	<header class="topo">
-		<h1 class="titulo">Tarefas</h1>
+		<TopoMobile titulo="Tarefas" voltar={{ rotulo: 'Voltar para o Início', href: `${base}/dashboard` }} />
 		<CampoBuscaMobile bind:valor={busca} placeholder="Buscar tarefa ou projeto" />
 		{#if filtros && hub && !semNenhuma}
 			<div class="filtros">
@@ -367,13 +368,6 @@
 	   desfoque da barra de status (`--topo-titulo-mobile`, kit). */
 	.topo {
 		padding: var(--topo-titulo-mobile) 20px 0;
-	}
-	.titulo {
-		margin: 0;
-		font-size: 34px;
-		line-height: 41px;
-		font-weight: 700;
-		letter-spacing: 0;
 	}
 	/* A fileira sobe 6 por conta própria (feita para ficar sob o segmentado). */
 	.filtros {

@@ -3,9 +3,9 @@
 	 * Cabeçalho em cartão do detalhe da TAREFA e da ETAPA no celular (proposta
 	 * "5 + 7 + 6", aprovada em 07/12/2026): tarefa e etapa ficam com o mesmo topo.
 	 *
-	 * - 1ª linha (28, a altura da pílula): o código em 13 maiúsculas, sem ícone
-	 *   (ajuste de 07/12/2026), alinhado ao nome ("Tarefa #561", "Etapa 3.19")
-	 *   e, à direita, a situação (snippet `pilula`, em geral uma `PilulaSituacao`).
+	 * - 1ª linha: a situação (snippet `pilula`, em geral uma `PilulaSituacao`). O
+	 *   código ("Tarefa #561", "Etapa 3.19") é o título da tela, ao lado do voltar
+	 *   (`TopoMobile`), desde 22/12/2026.
 	 * - ETAPA (`comNome`, padrão): o nome tirado do próprio texto
 	 *   (`mancheteDoTexto`: chapéu do " | " em 13 maiúsculas, nome 17 semibold
 	 *   SEMPRE inteiro) e o resto do texto em 17 regular neutral-700, que
@@ -25,10 +25,10 @@
 	 *   pontas, a seta fica apagada).
 	 *
 	 * É só exibição: o texto gravado não muda. Sem nome (tarefa, ou etapa sem
-	 * corte natural), o texto inteiro é o corpo e o título acessível é o código.
+	 * corte natural), o texto inteiro é o corpo.
 	 *
 	 * Exemplo:
-	 *   <TopoDoDetalheMobile codigo="Tarefa #561" texto={detalhe.descricao} comNome={false}
+	 *   <TopoDoDetalheMobile texto={detalhe.descricao} comNome={false}
 	 *     projeto="Painel DEGASE" codigoNoPe="3.19" onPe={abrirEtapa}>
 	 *     {#snippet pilula()}<PilulaSituacao tipo="tarefa" … />{/snippet}
 	 *   </TopoDoDetalheMobile>
@@ -38,26 +38,21 @@
 	import { rolagemAoAlternarTexto, textoDoTopo, type SetaDoTopo } from '$lib/utils/topoDoDetalheMobile';
 
 	interface Props {
-		codigo: string;
 		texto: string | null;
 		/** `false` = texto como foi gravado, num estilo só, sem nome derivado (tarefa). */
 		comNome?: boolean;
-		/** Id do título (nome ou, sem nome, o código), para `aria-labelledby`. */
-		tituloId?: string;
 		projeto: string;
 		codigoNoPe?: string | null;
 		posicaoNoPe?: string | null;
 		onPe?: () => void;
 		setas?: { anterior: SetaDoTopo | null; proxima: SetaDoTopo | null } | null;
-		/** A situação à direita do código (`PilulaSituacao`). */
+		/** A situação, na 1ª linha (`PilulaSituacao`). */
 		pilula: Snippet;
 	}
 
 	let {
-		codigo,
 		texto,
 		comNome = true,
-		tituloId,
 		projeto,
 		codigoNoPe = null,
 		posicaoNoPe = null,
@@ -141,17 +136,10 @@
 {/snippet}
 
 <section class="topo-do-detalhe" bind:this={cartaoEl}>
-	<div class="linha-do-codigo">
-		<p class="codigo">{codigo}</p>
-		<span class="situacao">{@render pilula()}</span>
-	</div>
+	<div class="situacao">{@render pilula()}</div>
 
 	{#if manchete.chapeu}<p class="chapeu">{manchete.chapeu}</p>{/if}
-	{#if manchete.nome}
-		<h1 class="nome" id={tituloId}>{manchete.nome}</h1>
-	{:else}
-		<h1 class="sr-only" id={tituloId}>{codigo}</h1>
-	{/if}
+	{#if manchete.nome}<h2 class="nome">{manchete.nome}</h2>{/if}
 	{#if manchete.corpo}
 		<!-- Texto colado nas tags: com `pre-line`, quebra solta viraria linha em branco. -->
 		<p class="corpo" class:sem-nome={!manchete.nome} class:cru={!comNome} class:cortado={cortado && !expandido} class:expandido bind:this={corpoEl}>{manchete.corpo}</p>
@@ -191,31 +179,9 @@
 		/* Recolher com o topo acima da tela traz o topo até aqui (abaixo da barra de status). */
 		scroll-margin-top: calc(env(safe-area-inset-top) + 12px);
 	}
-	.linha-do-codigo {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 28px;
-	}
-	.codigo {
-		flex: 0 1 auto;
-		min-width: 0;
-		margin: 0;
-		font-size: 13px;
-		line-height: 16px;
-		font-weight: 700;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		color: var(--ds-color-neutral-600);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
 	.situacao {
-		flex: 0 1 auto;
-		min-width: 0;
 		display: flex;
-		margin-left: auto;
+		min-height: 28px;
 	}
 	.chapeu {
 		margin: 10px 0 0;

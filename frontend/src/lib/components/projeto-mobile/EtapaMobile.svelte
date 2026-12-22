@@ -31,6 +31,7 @@
 	import { tick } from 'svelte';
 	import BotaoAcaoRodape from '$lib/components/mobile/BotaoAcaoRodape.svelte';
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import CelulaDaGrade from '$lib/components/mobile/CelulaDaGrade.svelte';
 	import GradeDeCampos from '$lib/components/mobile/GradeDeCampos.svelte';
 	import PilulaSituacao from '$lib/components/mobile/PilulaSituacao.svelte';
@@ -192,12 +193,15 @@
 </script>
 
 <article class="etapa" aria-labelledby="etapa-titulo">
-	<div class="topo">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar" onToque={onVoltar} />
-		{#if acoes.length > 0}
-			<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={() => (acoesAbertas = true)} />
-		{/if}
-	</div>
+	<TopoMobile
+		titulo={rotuloDoCodigo}
+		tituloId="etapa-titulo"
+		voltar={{ rotulo: 'Voltar', onToque: onVoltar }}
+		acoes={acoes.length > 0 ? botaoMais : undefined}
+	/>
+	{#snippet botaoMais()}
+		<BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="dialog" onToque={() => (acoesAbertas = true)} />
+	{/snippet}
 
 	{#if situacao === 'vencida' && etapa.data_fim}
 		<p class="alerta">
@@ -208,9 +212,7 @@
 
 	<div class="cabecalho">
 		<TopoDoDetalheMobile
-			codigo={rotuloDoCodigo}
 			texto={etapa.descricao?.trim() ? etapa.descricao : nome}
-			tituloId="etapa-titulo"
 			projeto={projetoTitulo}
 			posicaoNoPe={posicao ? `${posicao.numero} de ${posicao.total}` : null}
 			{setas}
@@ -303,11 +305,6 @@
 />
 
 <style>
-	.topo {
-		display: flex;
-		justify-content: space-between;
-		min-height: 36px;
-	}
 	.cabecalho {
 		margin-top: 12px;
 	}

@@ -94,7 +94,6 @@
 
 <SubpaginaMobile
 	titulo="Novo Usuário"
-	tituloAbaixo
 	voltar={{ rotulo: 'Voltar à lista', onToque: () => voltarParaALista($page.state) }}
 	carregando={opcoes === null && !erroAoCarregar}
 >

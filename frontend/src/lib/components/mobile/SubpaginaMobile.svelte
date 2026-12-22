@@ -8,7 +8,7 @@
 	 * área que cria outra coisa passa `criar` ("Novo Usuário", "Novo modelo"). Com
 	 * `rodape`, a barra de abas dá lugar ao botão largo da tela (ficha do usuário).
 	 *
-	 * `tituloAbaixo` põe o título na linha de baixo do voltar (ficha com nome longo).
+	 * `nome`: o título é o nome de alguém (ficha do usuário), ver `TopoMobile`.
 	 *
 	 * Exemplo:
 	 *   <SubpaginaMobile titulo="Novidades" voltar={{ rotulo: 'Voltar para Administração', href: `${base}/administracao` }}>
@@ -24,13 +24,13 @@
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import NovoProjetoMobile from '$lib/components/novo-projeto-mobile/NovoProjetoMobile.svelte';
 	import BarraAbasMobile from './BarraAbasMobile.svelte';
-	import BotaoIconeMobile from './BotaoIconeMobile.svelte';
+	import TopoMobile from './TopoMobile.svelte';
 
 	interface Props {
 		titulo: string;
 		/** `onToque` no lugar de `href` quando a tela precisa perguntar antes de sair. */
 		voltar: { rotulo: string; href?: string; onToque?: () => void };
-		tituloAbaixo?: boolean;
+		nome?: boolean;
 		/** O que o "+" cria; sem ele, Novo projeto. */
 		criar?: { rotulo: string; aoTocar: () => void };
 		/** Conteúdo em carga (`aria-busy`). */
@@ -43,7 +43,7 @@
 	let {
 		titulo,
 		voltar,
-		tituloAbaixo = false,
+		nome = false,
 		criar,
 		carregando = false,
 		rodape,
@@ -83,15 +83,7 @@
 </script>
 
 <div class="tela">
-	<header class="topo" class:abaixo={tituloAbaixo}>
-		<BotaoIconeMobile
-			icone="voltar"
-			rotulo={voltar.rotulo}
-			href={voltar.href}
-			onToque={voltar.onToque}
-		/>
-		<h1 class="titulo">{titulo}</h1>
-	</header>
+	<TopoMobile {titulo} {voltar} {nome} />
 
 	<main class="conteudo" aria-busy={carregando}>{@render children()}</main>
 
@@ -125,25 +117,6 @@
 		margin: 0 auto;
 		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
-	}
-	/* `flex-start`: com título em duas linhas o voltar fica na 1ª. */
-	.topo {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		min-height: 36px;
-	}
-	.topo.abaixo {
-		flex-direction: column;
-	}
-	.titulo {
-		min-width: 0;
-		margin: 1px 0 0;
-		font-size: 28px;
-		line-height: 34px;
-		font-weight: 700;
-		letter-spacing: 0;
-		overflow-wrap: anywhere;
 	}
 	.conteudo {
 		margin-top: 16px;

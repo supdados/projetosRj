@@ -38,7 +38,7 @@
 	import type { Notificacao, NotificacaoListResult } from '$lib/types/notifications';
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
@@ -114,10 +114,7 @@
 </script>
 
 <div class="tela">
-	<header class="topo">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar para o Início" href={`${base}/dashboard`} />
-		<h1 class="titulo">Notificações</h1>
-	</header>
+	<TopoMobile titulo="Notificações" voltar={{ rotulo: 'Voltar para o Início', href: `${base}/dashboard` }} />
 
 	<main class="conteudo" aria-busy={estado === 'carregando'}>
 		{#if convites.length > 0}
@@ -183,22 +180,6 @@
 		margin: 0 auto;
 		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
-	}
-	/* Voltar e título na mesma linha (o círculo fica 14px abaixo do de Pendentes:
-	   quem manda nesta linha é o título, ver `.tela`). */
-	.topo {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		min-height: 36px;
-	}
-	.titulo {
-		min-width: 0;
-		margin: 0;
-		font-size: 28px;
-		line-height: 34px;
-		font-weight: 700;
-		letter-spacing: 0;
 	}
 	.conteudo {
 		margin-top: 16px;

@@ -71,7 +71,7 @@
 	import type { PendingData, PendingPeriodo } from '$lib/types/pendentes';
 	import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
-	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import CampoBuscaMobile from '$lib/components/mobile/CampoBuscaMobile.svelte';
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import InicioFolhaArea from '$lib/components/inicio/InicioFolhaArea.svelte';
@@ -335,8 +335,7 @@
 
 <div class="tela">
 	<header class="topo">
-		<BotaoIconeMobile icone="voltar" rotulo="Voltar para o Início" href={`${base}/dashboard`} />
-		<h1 class="titulo">Projetos pendentes</h1>
+		<TopoMobile titulo="Projetos pendentes" voltar={{ rotulo: 'Voltar para o Início', href: `${base}/dashboard` }} />
 		<CampoBuscaMobile bind:valor={busca} placeholder="Buscar projetos" />
 		<PendentesFiltrosLinha
 			{selo}
@@ -448,15 +447,8 @@
 	.tela {
 		max-width: 480px;
 		margin: 0 auto;
-		padding: calc(env(safe-area-inset-top) + 10px) 20px calc(var(--menu-base, 12px) + 82px + 16px);
+		padding: var(--topo-titulo-mobile) 20px calc(var(--menu-base, 12px) + 82px + 16px);
 		color: var(--ds-color-neutral-900);
-	}
-	.titulo {
-		margin: 12px 0 0;
-		font-size: 34px;
-		line-height: 41px;
-		font-weight: 700;
-		letter-spacing: 0;
 	}
 	.conteudo {
 		margin-top: 16px;

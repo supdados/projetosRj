@@ -189,7 +189,7 @@
 
 <SubpaginaMobile
 	titulo={usuario?.name ?? 'Editar Usuário'}
-	tituloAbaixo
+	nome={Boolean(usuario?.name)}
 	voltar={{ rotulo: 'Voltar à lista', onToque: () => voltarParaALista($page.state) }}
 	{carregando}
 >

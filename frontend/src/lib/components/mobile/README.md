@@ -21,11 +21,12 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
   Safari; no app instalado `max(22px, env(safe-area-inset-bottom) - 12px)`), `--borda`
   (margem lateral dos fixos, 20px até 480px de largura), `--topo-titulo-mobile` (abaixo) e as
   do tema claro (mais abaixo).
-- **Topo da tela:** quem COMEÇA por um título grande (Projetos, Tarefas, Notificações) usa
-  `padding-top: var(--topo-titulo-mobile)` (= área segura + 24). O Safari do iOS 26 desenha sob
+- **Topo da tela (22/12/2026):** toda tela fora do Início tem a seta de voltar e o título NA MESMA LINHA,
+  com as ações à direita: `TopoMobile`. A seta nunca fica sozinha. Título de página em 28; nome escrito por
+  alguém (projeto, coleção, usuário) em 22, até 3 linhas (`nome`). Na Busca, o campo faz o papel do título.
+  A tela usa `padding-top: var(--topo-titulo-mobile)` (= área segura + 24). O Safari do iOS 26 desenha sob
   a barra de status uma borda suave (desfoque) que avança ~20px página adentro mesmo parada; com
-  o título a 10–12px o alto das letras ficava embaçado (07/12). Quem começa pelos botões redondos
-  (detalhes, Pendentes, Coleções, Histórico) segue em `env(safe-area-inset-top) + 10px`. Topo
+  o título a 10–12px o alto das letras ficava embaçado (07/12). Topo
   sticky (Início, Busca) não sofre: o Safari pinta a barra de status com a cor dele.
 - A tela é responsável por: `{#if $telaMobile}<MinhaTelaMobile/>{:else}…desktop…{/if}`, o
   próprio topo, padding inferior para não ficar sob a barra
@@ -290,7 +291,7 @@ Props: `rotulo`, `valor?`, `tomValor?: 'padrao' | 'perigo' | 'apagado'`, `href?`
 `role="checkbox"`, contêiner `role="group"`), `chevron?`, `desativada?`,
 `semFio?`, snippets `icone?` (22), `detalhe?` (2ª linha 15 neutral-600), `fim?` (avatar,
 cadeado…). Recuo lateral: `--linha-x` (16 padrão; 20 dentro da `FolhaInferior`).
-Lado do ícone: `--linha-icone` (22 padrão; 40 na lista de Coleções).
+Lado do ícone: `--linha-icone` (22 padrão; 52 na lista de Coleções).
 
 ```svelte
 <div class="rounded-2xl bg-white overflow-hidden">
@@ -395,7 +396,9 @@ cache: fica só "Pendentes ›".
 ## Tipos e utilitários
 
 - `./tipos.ts`: `AbaMobile`, `ItemSegmentado<T>`, `AcaoDaFolha`, `IconeDoBotaoMobile`.
-- `$lib/actions/dialogoMobile`: Esc (só a folha de cima) + trava a rolagem do documento.
+- `$lib/actions/dialogoMobile`: Esc (só a folha de cima) + trava a rolagem do documento enquanto houver
+  folha montada (conta as folhas; nunca guarde e devolva `overflow` por conta própria: uma folha abre com a
+  outra ainda saindo). O `ShellMobile` confere a trava a cada toque.
 - `$lib/utils/folhaArrastar`: regra do arrastar para fechar.
 - `$lib/utils/inicioMobile`: `hrefProjetosVigentes(base)` → `/projetos`,
   `hrefProjetosComAtraso(base)` → `/projetos?atraso=atrasado` (valores aceitos por
@@ -731,6 +734,6 @@ placeholder curto, ação, dado, erro e a pergunta de confirmação. Ação que 
   desktop continua igual.
 - **`NumeroVivo`**: conta do último valor mostrado até o novo. **`toqueVivo`** (action): o ícone do atalho e o da coleção
   respondem uma vez ao toque, sem segurar a navegação.
-- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 144 px, até 48 na tela).
+- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 192 px, até 64 na tela).
   É a única peça que leva a cor da coleção no celular. Tema novo: a imagem nas seis cores, o id em
   `catalogs/collection_identity.py`, em `CollectionIconId` e em `COLECAO_ICONE_3D_OPTIONS`; o teste confere os três.
