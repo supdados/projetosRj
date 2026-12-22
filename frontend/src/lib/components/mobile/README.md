@@ -7,7 +7,8 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
 ## Shell: como uma tela vira "mobile"
 
 - `utils/rotasMobile.ts` → `usaShellMobile(caminho, base)` é a lista ÚNICA das rotas com
-  desenho mobile: `/dashboard`, `/projetos`, `/projetos/<id>`, `/projetos/pendentes`, `/colecoes`, `/colecoes/<id>`. Tela nova redesenhada = uma
+  desenho mobile: `/dashboard`, `/projetos`, `/projetos/<id>`, `/projetos/pendentes`, `/colecoes`, `/colecoes/<id>`, `/tarefas`, `/busca`, `/notificacoes`,
+  `/conta/ajustes`, `/administracao` e `/admin/*`. Tela nova redesenhada = uma
   linha a mais ali.
 - Nessas rotas, no celular, `routes/(app)/+layout.svelte` monta `ShellMobile` no lugar de
   AppTopnav + `<main>` rolável + AppFooter. A página rola o **documento**.
@@ -684,3 +685,48 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
   `CartaoVazio` (`outraAcao`), `SecaoLinksMobile` (`textos`), `SecaoObjetivosMobile`
   (`podeRemover`); novas: `LinhaDataDoCadastro` (também na seção Etapas do Novo projeto) e a action
   `$lib/actions/crescerComTexto`.
+
+## Ajustes e Administração (22/12/2026)
+
+Opções aprovadas: Ajustes A, Entrada B, Usuários A, Órgãos A, Modelos B, Novidades A.
+
+**Sem subtexto (decisão do usuário, vale para toda tela do celular):** nada de frase sob título, ajuda
+sob campo ou interruptor, nem nota no pé do cartão, mesmo quando o desktop tem. Ficam rótulo, valor,
+placeholder curto, ação, dado, erro e a pergunta de confirmação. Ação que a pessoa não pode fazer some.
+
+- **`SubpaginaMobile`**: moldura das subpáginas abertas pela folha da conta: voltar + título 28 na mesma
+  linha (`tituloAbaixo` para nome longo), conteúdo com 24 entre cartões e barra de abas em Início. O "+" é o
+  Novo projeto, que mora aqui; `criar` troca a ação; `rodape` substitui a barra.
+- **`CartaoErroMobile`** (`mensagem`, `onTentar?`) e **`EsqueletoLinhas`** (`linhas`, `comDetalhe`, `anuncio`).
+- Opções novas no kit: `FolhaPagina.voltar` (folha com telas), `ConfirmacaoMobile.comCampo` (sobe com o
+  teclado), `PilulaFiltro.prefixo`, `LinhaLista.rotuloApagado`, `LinhaAcaoMobile.desativada`,
+  `InterruptorMobile.desativado`/`rotuloAcessivel`, `CartaoVazio.iconeProprio`, `avisoMobile.mostrar({ quebra })`.
+- **Folha da conta** (`inicio/InicioFolhaConta`): Novidades, Ajustes, Administração (só admin), Sair.
+- **`/administracao`** (`admin-mobile/AdministracaoMobile`): índice com a contagem de cada área. Só no celular: tela
+  larga vai para Usuários e quem não é admin, para o Início. Não é `/admin`, que responde 404 de propósito.
+- **Ajustes** (`conta-mobile/`): nome de exibição e senha, cada um na própria folha. O bloco do gov.br fica fora até
+  o vínculo exigir prova de posse do CPF (`docs/pendencias-seguranca-vinculo-govbr.txt`).
+- **Usuários** (`usuarios-mobile/`, regras em `$lib/utils/usuariosMobile` e, comum ao desktop,
+  `$lib/utils/formularioUsuario`): lista por letra com rolagem infinita; ficha com uma linha por campo, cada uma na
+  sua folha. O "OK" da folha muda só o rascunho; "Salvar Alterações" grava tudo. Sair com mudança pergunta
+  (`PerguntaAoSair`, inclusive no voltar do navegador). CPF gravado nunca aparece com dígitos.
+- **Modelos de Etapas** (`modelos-mobile/`, regras em `$lib/utils/modelosMobile`): folha com duas telas, visão geral e
+  etapa. A ordem muda por "Posição: Depois de …", sem arrastar.
+- **Órgãos** (`orgaos-mobile/`; `$lib/utils/orgaosAdmin`, `orgaosAdminMobile`) e **Novidades** (`novidades-admin-mobile/`;
+  `$lib/utils/novidadesAdmin`): carga e gravação na página, comuns ao desktop; o componente do celular só apresenta.
+
+## Início: palco, atalhos e coleções (22/12/2026)
+
+- **`inicio/InicioPalco`** (dentro do cartão "Projetos", `InicioVigentes`): um objeto do painel do desktop por vez
+  (`components/micro`: pasta amarela, ampulheta, prancheta, pasta azul) com o número ao lado: Vigentes, Em atraso,
+  Concluídos, Todos. Troca deslizando (rolagem nativa com encaixe) ou tocando na beirada; as setas só desenham e
+  atendem o teclado, para o deslize poder começar em cima delas. O movimento sai de `--pos`, gravada a cada quadro.
+  A ampulheta do celular só treme (`jorro={false}`). Medidas e regra das setas: `$lib/utils/palcoDoInicio`.
+- **Altura: não mexer sem medir.** O Início fecha exato na tela (`encaixeNaAltura`), então o respiro do palco sai dos VÃOS
+  entre os blocos, nunca da página. Cartão, atalhos e coleções dividem 60% da sobra (`--e`): os primeiros 47px vão para a
+  cena (`--cresce`) e só o resto (`--resto`, a mesma conta em `InicioVigentes`, `InicioAtalhos` e `InicioColecoes`) abre os
+  vãos. Mudou um número, muda nos três e a soma tem de continuar 0,6 × `--e`; senão a página desce para baixo da barra.
+- **Objetos no toque**: `.objeto-vivo` no ancestral + `abrirObjeto`/`fecharObjeto` (`$lib/utils/objetoVivo`). O hover do
+  desktop continua igual.
+- **`NumeroVivo`**: conta do último valor mostrado até o novo. **`toqueVivo`** (action): o ícone do atalho e o da coleção
+  respondem uma vez ao toque, sem segurar a navegação.
