@@ -22,7 +22,8 @@
 	 * que entrou e solta a contagem do número.
 	 *
 	 * A ALTURA é de quem monta (`InicioVigentes`): o palco preenche a caixa e os
-	 * objetos se ajustam a ela, para o Início seguir fechando exato na tela.
+	 * objetos se ajustam a ela, para o Início seguir fechando exato na tela. Objeto e
+	 * número são um conjunto só, centrado no cartão em cada página.
 	 */
 	import { tick, untrack } from 'svelte';
 	import { base } from '$app/paths';
@@ -39,7 +40,7 @@
 	import FolderPeek from '$lib/components/micro/FolderPeek.svelte';
 	import FolderReveal from '$lib/components/micro/FolderReveal.svelte';
 	import { abrirObjeto, fecharObjeto } from '$lib/utils/objetoVivo';
-	import { medidasDoPalco, passoDaSeta } from '$lib/utils/palcoDoInicio';
+	import { medidasDoPalco, passoDaSeta, tetoDaContagem } from '$lib/utils/palcoDoInicio';
 
 	interface Props {
 		/** Vigentes, em atraso, concluídos e todos, nesta ordem. */
@@ -65,6 +66,8 @@
 	const FOLGA_PX = 1;
 	/** Quanto o ponteiro pode andar e ainda ser um toque. */
 	const TOQUE_PX = 10;
+	/** Acomodação do conjunto quando a área muda e o número ganha ou perde dígitos. */
+	const ACOMODAR_MS = 300;
 
 	const retomada = lembranca;
 	lembranca = null;
@@ -85,6 +88,7 @@
 	let destino: number | null = null;
 	let quadro = 0;
 	let relogio = 0;
+	let relogioDaAcomodacao = 0;
 	let tocouEmMovimento = false;
 	let toqueX = 0;
 
@@ -101,15 +105,27 @@
 		return !retomada && !jaDeslizou;
 	}
 
-	const medidas = $derived(medidasDoPalco(largura, altura));
+	const medidas = $derived(medidasDoPalco(largura, altura, valores));
 
 	// Dado novo com a página já no palco (troca de área): conta na hora.
 	$effect(() => {
 		const novos = valores;
 		untrack(() => {
-			if (aberta >= 0) vistos[aberta] = novos[aberta];
+			if (aberta < 0) return;
+			acomodar();
+			vistos[aberta] = novos[aberta];
 		});
 	});
+
+	/** O conjunto desliza para o lugar novo; fora daqui (girar a tela, chegar) ele já nasce nele. */
+	function acomodar(): void {
+		palco?.classList.add('acomodando');
+		clearTimeout(relogioDaAcomodacao);
+		relogioDaAcomodacao = window.setTimeout(
+			() => palco?.classList.remove('acomodando'),
+			ACOMODAR_MS
+		);
+	}
 
 	/** Exata (não `clientWidth`, que arredonda): meio pixel por página desalinha a última. */
 	function larguraDaFaixa(): number {
@@ -232,6 +248,7 @@
 				observador.disconnect();
 				cancelAnimationFrame(quadro);
 				clearTimeout(relogio);
+				clearTimeout(relogioDaAcomodacao);
 				quadro = 0;
 				aberta = -1;
 				destino = null;
@@ -286,10 +303,8 @@
 <div
 	class="palco"
 	bind:this={palco}
-	style:--fonte="{medidas.fonte}px"
-	style:--coluna="{medidas.coluna}px"
-	style:--pe="{medidas.pe}px"
 	style:--meio="{medidas.meio}px"
+	style:--acomodar="{ACOMODAR_MS}ms"
 >
 	<div
 		class="faixa"
@@ -300,6 +315,7 @@
 		onwheel={assumir}
 	>
 		{#each PAGINAS as pagina, i (pagina.chave)}
+			{@const medida = medidas.paginas[i]}
 			<div class="pagina" aria-hidden={i !== atual} style="--i: {i}">
 				<a
 					class="link objeto-vivo"
@@ -312,33 +328,39 @@
 					onkeydown={(evento) => aoTeclar(evento, i)}
 				>
 					<span class="cena">
-						<span class="objeto" style="left: {medidas.x[i]}px">
+						<span class="objeto" style:left="{medida.objeto.x}px" style:bottom="{medida.objeto.pe}px">
 							{#if largura > 0}
 								{#if i === 0}
 									<FolderPeek
-										size={medidas.amarela}
+										size={medida.objeto.tamanho}
 										images={[`${PASTA}/3.webp`, `${PASTA}/1.webp`]}
 									/>
 								{:else if i === 1}
 									<!-- A ampulheta mede o espaço ao montar: tamanho novo, ampulheta nova. -->
-									{#key medidas.ampulheta}
-										<AlertHourglass size={medidas.ampulheta} jorro={false} />
+									{#key medida.objeto.tamanho}
+										<AlertHourglass size={medida.objeto.tamanho} jorro={false} />
 									{/key}
 								{:else if i === 2}
-									<ClipboardStamp size={medidas.prancheta} image="/static/img/dashboard/termo.webp" />
+									<ClipboardStamp size={medida.objeto.tamanho} image="/static/img/dashboard/termo.webp" />
 								{:else}
 									<FolderReveal
-										size={medidas.azul}
+										size={medida.objeto.tamanho}
 										images={[`${PASTA}/1.webp`, `${PASTA}/2.webp`, `${PASTA}/3.webp`]}
 									/>
 								{/if}
 							{/if}
 						</span>
-						<span class="dados">
-							<span class="numero" class:atraso={i === 1}>
+						<span class="dados" style:left="{medida.texto}px">
+							<span
+								class="numero"
+								class:atraso={i === 1}
+								style:font-size="{medida.fonte}px"
+								style:margin-left="{-medida.recuo}px"
+							>
 								{#if vistos[i] === undefined}0{:else}<NumeroVivo
 										chave={pagina.chave}
 										valor={vistos[i]}
+										teto={tetoDaContagem(vistos[i])}
 									/>{/if}
 							</span>
 							<span class="rotulo">{pagina.rotulo}</span>
@@ -427,10 +449,9 @@
 	.link:active .cena {
 		transform: scale(0.975);
 	}
-	/* Os objetos pisam na mesma linha. */
+	/* Objeto e número alinham pelo meio da cena (`utils/palcoDoInicio`). */
 	.objeto {
 		position: absolute;
-		bottom: var(--pe);
 		display: flex;
 		transform-origin: 50% 70%;
 		pointer-events: none;
@@ -438,16 +459,16 @@
 	.dados {
 		position: absolute;
 		bottom: 0;
-		left: var(--coluna);
 		height: calc(var(--meio) * 2);
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
+		/* O branco da linha é maior em cima dos algarismos que embaixo do rótulo. */
+		padding-bottom: 5px;
 		white-space: nowrap;
 	}
 	.numero {
-		font-size: var(--fonte);
-		line-height: 1;
+		line-height: 0.9;
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		font-variant-numeric: tabular-nums;
@@ -459,6 +480,14 @@
 		font-size: 16px;
 		line-height: 20px;
 		color: var(--ds-color-neutral-600);
+	}
+	/* O corpo do número troca de uma vez, junto com os dígitos: aos poucos, "8" virando
+	   "1.543" passaria por cima da seta. */
+	.palco:global(.acomodando) .objeto,
+	.palco:global(.acomodando) .dados {
+		transition:
+			left var(--acomodar) ease,
+			bottom var(--acomodar) ease;
 	}
 	/* Longe do palco o objeto e o número se afastam; chegando, se juntam. Nunca
 	   se cruzam, venha a página da direita ou da esquerda. */
@@ -531,6 +560,10 @@
 		}
 		.link:active .cena {
 			transform: none;
+		}
+		.palco:global(.acomodando) .objeto,
+		.palco:global(.acomodando) .dados {
+			transition: none;
 		}
 		.palco:global(.movendo) .objeto,
 		.palco:global(.movendo) .dados {

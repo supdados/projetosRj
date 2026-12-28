@@ -161,11 +161,12 @@
 		--sobe: 50px;
 		height: calc(110.8px + var(--cresce));
 	}
-	/* Nos lugares do palco (`utils/palcoDoInicio`): objeto no eixo dele, número na coluna. */
+	/* Um conjunto só no meio do cartão, como no palco com dois dígitos (`utils/palcoDoInicio`). */
 	.espera {
-		position: relative;
 		display: flex;
 		align-items: center;
+		justify-content: center;
+		gap: 18px;
 	}
 	.esqueleto {
 		display: block;
@@ -173,15 +174,12 @@
 		background: var(--ds-color-neutral-100);
 	}
 	.esqueleto.objeto {
-		width: 64px;
-		height: 74px;
-		margin-left: calc(24.5% - 32px);
+		width: 80px;
+		height: 78px;
 	}
 	.esqueleto.numero {
-		position: absolute;
-		left: 44%;
 		width: 104px;
-		height: 46px;
+		height: 78px;
 	}
 	.erro {
 		display: flex;

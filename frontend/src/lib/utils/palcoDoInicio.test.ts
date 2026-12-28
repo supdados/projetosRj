@@ -1,80 +1,92 @@
 import { describe, expect, it } from 'vitest';
-import { medidasDoPalco, passoDaSeta } from './palcoDoInicio';
+import { medidasDoPalco, passoDaSeta, tetoDaContagem, type PaginaDoPalco } from './palcoDoInicio';
 
-/** Larguras do palco nos celulares de 320, 375, 393 e 430 (a tela menos as margens). */
-const LARGURAS = [280, 335, 353, 390];
+/** Palco (largura × altura) nos celulares de 320, 375, 393, 402 e 430. */
+const PALCOS: [number, number][] = [
+	[280, 124.8],
+	[335, 124.8],
+	[353, 159.6],
+	[362, 171.8],
+	[390, 171.8]
+];
+const NUMEROS = [0, 1, 7, 30, 92, 257, 521, 778, 1543, 8888];
 const SETA = 28;
-/** Medidas no Chrome com a fonte do sistema (28/12/2026), em múltiplos do corpo. */
-const LARGURA_DO_NUMERO: Record<string, number> = { '8': 0.63, '88': 1.25, '888': 1.87, '8.888': 2.72 };
-/** Rótulo mais comprido ("Concluídos"), em 16 px. */
-const LARGURA_DO_ROTULO = 82;
+/** Largura e alturas (acima e abaixo do pé) de cada objeto ABERTO, medidas no Chrome. */
+const ABERTOS = [
+	{ esquerda: 0, largura: 1.305, acima: 1.19, abaixo: 0.03 },
+	{ esquerda: 0, largura: 1, acima: 1.531, abaixo: 0 },
+	{ esquerda: 0, largura: 0.86, acima: 1.08, abaixo: 0 },
+	{ esquerda: -0.529, largura: 2.025, acima: 1.199, abaixo: 0 }
+];
 
-type Medidas = ReturnType<typeof medidasDoPalco>;
-
-/** Limites de cada objeto ABERTO, na ordem das páginas. */
-function limitesAbertos({ x, amarela, ampulheta, prancheta, azul }: Medidas): [number, number][] {
-	const eixo = x[3] + azul * 0.485;
-	return [
-		[x[0], x[0] + amarela * 1.31],
-		[x[1], x[1] + ampulheta],
-		[x[2], x[2] + prancheta * 0.86],
-		[eixo - azul * 1.015, eixo + azul * 1.015]
-	];
+function todas(largura: number, altura: number, valor: number): PaginaDoPalco[] {
+	return medidasDoPalco(largura, altura, [valor, valor, valor, valor]).paginas;
 }
 
 describe('medidasDoPalco', () => {
-	it('com folga, usa os tamanhos aprovados', () => {
-		const medidas = medidasDoPalco(353, 172);
-		expect(medidas).toMatchObject({
-			fonte: 56,
-			coluna: 155,
-			amarela: 74,
-			ampulheta: 50,
-			prancheta: 78,
-			azul: 57
+	it('com dois dígitos, o caso mais comum, usa os tamanhos de referência', () => {
+		const { meio, paginas } = medidasDoPalco(362, 172, [34, 30, 32, 92]);
+		expect(meio).toBe(86);
+		expect(paginas.map((pagina) => pagina.fonte)).toEqual([80, 80, 80, 80]);
+		expect(paginas.map((pagina) => pagina.objeto.tamanho)).toEqual([74, 50, 78, 59]);
+	});
+
+	it('quanto menos dígitos, maior o número', () => {
+		const corpos = [8, 92, 257, 1543].map((valor) => todas(362, 172, valor)[0].fonte);
+		expect(corpos).toEqual([88, 80, 70, 60]);
+	});
+
+	describe.each(PALCOS)('em %d × %d', (largura, altura) => {
+		describe.each(NUMEROS)('com %d', (valor) => {
+			const paginas = todas(largura, altura, valor);
+
+			it('sobra o mesmo branco dos dois lados', () => {
+				for (const { esquerda, direita } of paginas) {
+					expect(Math.abs(esquerda - (largura - direita))).toBeLessThan(0.01);
+				}
+			});
+
+			it('nada encosta na seta, e o objeto aberto não encosta no número', () => {
+				paginas.forEach(({ objeto, texto, esquerda, direita }, i) => {
+					const inicio = objeto.x + objeto.tamanho * ABERTOS[i].esquerda;
+					expect(inicio).toBeCloseTo(esquerda, 5);
+					expect(esquerda).toBeGreaterThanOrEqual(SETA + 3.9);
+					expect(direita).toBeLessThanOrEqual(largura - SETA - 3.9);
+					expect(texto - (inicio + objeto.tamanho * ABERTOS[i].largura)).toBeGreaterThanOrEqual(13);
+				});
+			});
+
+			it('objeto e número cabem na altura, no meio dela', () => {
+				paginas.forEach(({ objeto, fonte }, i) => {
+					const alto = objeto.pe + objeto.tamanho * ABERTOS[i].acima;
+					const baixo = objeto.pe - objeto.tamanho * ABERTOS[i].abaixo;
+					expect(Math.abs(altura - alto - baixo)).toBeLessThan(0.2);
+					expect(baixo).toBeGreaterThanOrEqual(12);
+					// Número (entrelinha 0,9) e rótulo (20) também são centrados.
+					expect((altura - fonte * 0.9 - 20) / 2).toBeGreaterThanOrEqual(12);
+				});
+			});
 		});
 	});
 
-	it.each([
-		[280, 124.8],
-		[335, 124.8],
-		[353, 124.8],
-		[353, 135],
-		[390, 172]
-	])('em %d × %d cabe na altura e não encosta no título', (largura, altura) => {
-		const { pe, amarela, prancheta } = medidasDoPalco(largura, altura);
-		expect(Math.max(amarela, prancheta) + pe + 32).toBeLessThanOrEqual(altura);
+	it('o "1" tem mais branco dos lados e recua mais para alinhar com o rótulo', () => {
+		const [um, oito] = [1543, 8543].map((valor) => todas(362, 172, valor)[3]);
+		expect(um.recuo).toBeGreaterThan(oito.recuo * 2);
 	});
 
-	describe.each(LARGURAS)('em %d de largura', (largura) => {
-		const medidas = medidasDoPalco(largura, 172);
-
-		it.each(Object.keys(LARGURA_DO_NUMERO))('"%s" não encosta na seta', (numero) => {
-			const texto = Math.max(medidas.fonte * LARGURA_DO_NUMERO[numero], LARGURA_DO_ROTULO);
-			expect(medidas.coluna + texto).toBeLessThanOrEqual(largura - SETA - 4);
-		});
-
-		it('nenhum objeto aberto cobre a seta nem encosta no número', () => {
-			for (const [esquerda, direita] of limitesAbertos(medidas)) {
-				expect(esquerda).toBeGreaterThanOrEqual(SETA - 0.5);
-				expect(direita).toBeLessThanOrEqual(medidas.coluna - 9);
-			}
-		});
-
-		it('os objetos dividem o mesmo eixo e nenhum passa da altura da prancheta', () => {
-			const eixos = limitesAbertos(medidas).map(([esquerda, direita]) => (esquerda + direita) / 2);
-			expect(Math.max(...eixos) - Math.min(...eixos)).toBeLessThan(0.01);
-			expect(medidas.amarela).toBeLessThanOrEqual(medidas.prancheta);
-			expect(medidas.azul).toBeLessThanOrEqual(medidas.prancheta);
-		});
+	it('objeto e corpo não mudam de tamanho enquanto o número tem os mesmos dígitos', () => {
+		const [menor, maior] = [30, 92].map((valor) => todas(362, 172, valor)[3]);
+		expect(menor.objeto.tamanho).toBe(maior.objeto.tamanho);
+		expect(menor.fonte).toBe(maior.fonte);
 	});
 });
 
-it('a cena mais alta vira respiro, não objeto maior', () => {
-	const normal = medidasDoPalco(353, 150);
-	const folgada = medidasDoPalco(353, 172);
-	expect(folgada.prancheta).toBe(normal.prancheta);
-	expect(folgada.pe).toBeGreaterThan(normal.pe);
+it.each([
+	[0, 9],
+	[92, 99],
+	[1543, 9999]
+])('a contagem até %d parte no máximo de %d', (valor, teto) => {
+	expect(tetoDaContagem(valor)).toBe(teto);
 });
 
 describe('passoDaSeta', () => {

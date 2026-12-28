@@ -1,92 +1,167 @@
 /**
- * Medidas do palco do Início no celular (`inicio/InicioPalco`): um objeto e um
- * número por página, entre as duas setas. O número é o que se lê primeiro: fica
- * grande, com a coluna quase no meio do cartão, e o objeto acompanha à esquerda.
+ * Medidas do palco do Início no celular (`inicio/InicioPalco`): em cada página, um
+ * objeto e um número com o rótulo, entre as duas setas.
  *
- * Exemplo: `medidasDoPalco(353, 172).fonte` → 56
+ * Os dois formam UM conjunto, centrado no cartão pelo que se vê (o objeto aberto e a
+ * tinta dos algarismos), qualquer que seja o número: a maioria das áreas tem um ou
+ * dois dígitos, e uma coluna fixa com lugar para "8.888" deixava metade do cartão em
+ * branco (28/12/2026). Com menos dígitos, o número cresce.
+ *
+ * Exemplo: `medidasDoPalco(362, 172, [34, 30, 32, 92]).paginas[3].fonte` → 80
  */
+import { formatarContagem } from './inicioMobile';
 
 /** Beirada reservada à seta: nem objeto nem número entram nela. */
 const BEIRADA = 28;
 /** Largura do alvo de toque da seta. */
 const ALVO_DA_SETA = 44;
-/** Onde começa a coluna do número, em parte da largura. A mesma nas quatro páginas. */
-const COLUNA = 0.44;
-/** Corpo do número em parte da largura: "8.888" (2,72 × o corpo) cabe até a seta. */
-const CORPO = 0.159;
-const CORPO_MINIMO = 40;
-const CORPO_MAXIMO = 60;
-/** Respiro entre o objeto aberto e o número. */
-const VAO = 10;
-/** Altura do objeto quando a tela tem folga. */
+/** Respiro mínimo entre o conjunto e a beirada da seta. */
+const FOLGA_DA_SETA = 4;
+
+/** Palco do iPhone de 402 px, em que os tamanhos abaixo foram escolhidos. */
+const LARGURA_DE_REFERENCIA = 362;
+const ESCALA_MINIMA = 0.75;
+const ESCALA_MAXIMA = 1.08;
+/** Respiro mínimo acima e abaixo do conjunto, e a altura dele com folga. */
+const RESPIRO_VERTICAL = 14;
+const ALTURA_DO_CONJUNTO = 100;
+
+/** Corpo do número com 1, 2, 3 e 4 dígitos ou mais. */
+const CORPOS = [88, 80, 70, 60] as const;
 const OBJETO = 78;
-/** O que as folhas da pasta sobem além dela (~12), mais o respiro sob o título. */
-const FOLGA_NO_ALTO = 32;
-/** Respiro entre o objeto e o fim do cartão: o mínimo e o de tela com folga. */
-const PE_MINIMO = 18;
-const PE_MAXIMO = 40;
+const VAO = 18;
 
-/** Larguras dos objetos ABERTOS, em múltiplos do tamanho de cada um. */
-const LEQUE_AMARELA = 1.31;
-const LEQUE_AZUL = 2.03;
-const LARGURA_PRANCHETA = 0.86;
-/** Altura da ampulheta em relação à largura (a da imagem). */
-const PROPORCAO_AMPULHETA = 320 / 209;
+/** Avanço e folga lateral dos algarismos da fonte do sistema, em múltiplos do corpo. */
+const DIGITO = 0.617;
+const PONTO = 0.217;
+const FOLGA_ESQUERDA = 0.04;
+const FOLGA_DIREITA = 0.025;
+/** O "1" tem a largura dos outros (números tabulares) e muito mais branco dos lados. */
+const FOLGA_ESQUERDA_DO_UM = 0.118;
+const FOLGA_DIREITA_DO_UM = 0.17;
 
-export interface MedidasDoPalco {
+/** Desenho do objeto ABERTO, em múltiplos do tamanho dele. */
+interface FormaDoObjeto {
+	/** Tamanho em relação a `OBJETO`: as pastas abrem em leque e por isso são menores. */
+	escala: number;
+	/** Quanto o desenho passa da caixa à esquerda. */
+	sobraEsquerda: number;
+	largura: number;
+	/** Do pé do objeto até o ponto mais alto e até o mais baixo do desenho. */
+	acima: number;
+	abaixo: number;
+}
+
+const PASTA_AMARELA: FormaDoObjeto = { escala: 0.96, sobraEsquerda: 0, largura: 1.305, acima: 1.19, abaixo: 0.03 };
+/** Tamanho = largura (a imagem tem 209 × 320). */
+const AMPULHETA: FormaDoObjeto = { escala: 209 / 320, sobraEsquerda: 0, largura: 1, acima: 320 / 209, abaixo: 0 };
+const PRANCHETA: FormaDoObjeto = { escala: 1, sobraEsquerda: 0, largura: 0.86, acima: 1.08, abaixo: 0 };
+/** Tamanho = largura da pasta fechada; o leque passa dos dois lados. */
+const PASTA_AZUL: FormaDoObjeto = { escala: 0.76, sobraEsquerda: 0.529, largura: 2.025, acima: 1.199, abaixo: 0 };
+
+/** Na ordem do palco: o objeto e a largura do rótulo (16 px) de cada página. */
+const PAGINAS = [
+	{ forma: PASTA_AMARELA, rotulo: 63 }, // Vigentes
+	{ forma: AMPULHETA, rotulo: 71 }, // Em atraso
+	{ forma: PRANCHETA, rotulo: 80 }, // Concluídos
+	{ forma: PASTA_AZUL, rotulo: 43 } // Todos
+] as const;
+
+export interface PaginaDoPalco {
+	objeto: {
+		/** Tamanho pedido ao componente do objeto. */
+		tamanho: number;
+		/** Esquerda da caixa do objeto. */
+		x: number;
+		/** Distância da caixa do objeto até o fim do cartão. */
+		pe: number;
+	};
 	/** Corpo do número. */
 	fonte: number;
-	/** Onde começa a coluna do número. */
-	coluna: number;
-	/** Distância do objeto até o fim do cartão. */
-	pe: number;
-	/** Altura do centro do objeto, contada do fim do cartão: o número e as setas alinham nele. */
+	/** Esquerda do rótulo e da tinta do número. */
+	texto: number;
+	/** Quanto recuar o número para a tinta dele começar em `texto`. */
+	recuo: number;
+	/** Limites do que se vê do conjunto. */
+	esquerda: number;
+	direita: number;
+}
+
+export interface MedidasDoPalco {
+	/** Centro da cena, contado do fim do cartão: objetos, números e setas alinham nele. */
 	meio: number;
-	amarela: number;
-	ampulheta: number;
-	prancheta: number;
-	azul: number;
-	/** Esquerda de cada objeto, na ordem das páginas. */
-	x: readonly [number, number, number, number];
+	/** Vigentes, Em atraso, Concluídos e Todos. */
+	paginas: PaginaDoPalco[];
 }
 
 function limitar(valor: number, minimo: number, maximo: number): number {
 	return Math.min(maximo, Math.max(minimo, valor));
 }
 
-/**
- * A coluna do número é fixa, para ele não pular entre as páginas, e cabe "8.888".
- * Os objetos dividem o mesmo eixo no espaço à esquerda, contado pelos limites deles
- * ABERTOS, para as folhas não cobrirem nem a seta nem o número. Os tamanhos se
- * compensam: as pastas, que abrem em leque, são menores que a ampulheta e a
- * prancheta. Em tela sem folga a cena encolhe e os objetos encolhem junto.
- */
-export function medidasDoPalco(largura: number, altura: number): MedidasDoPalco {
-	const fonte = Math.round(limitar(largura * CORPO, CORPO_MINIMO, CORPO_MAXIMO));
-	const coluna = Math.round(largura * COLUNA);
-	const espaco = coluna - VAO - BEIRADA;
-	const pe = Math.round(limitar((altura - OBJETO) * 0.42, PE_MINIMO, PE_MAXIMO));
-	const objeto = Math.floor(limitar(altura - pe - FOLGA_NO_ALTO, 56, Math.min(OBJETO, espaco * 0.82)));
-	const amarela = Math.floor(Math.min(espaco / LEQUE_AMARELA, objeto * 0.96));
-	const azul = Math.floor(Math.min(espaco / LEQUE_AZUL, objeto * 0.76));
-	const ampulheta = Math.floor(objeto / PROPORCAO_AMPULHETA);
-	const centro = BEIRADA + espaco / 2;
+/** Largura da tinta do número e o branco antes dela, em múltiplos do corpo. */
+function tintaDoNumero(texto: string): { recuo: number; largura: number } {
+	const digitos = texto.replace(/\D/g, '');
+	const recuo = digitos.startsWith('1') ? FOLGA_ESQUERDA_DO_UM : FOLGA_ESQUERDA;
+	const sobra = digitos.endsWith('1') ? FOLGA_DIREITA_DO_UM : FOLGA_DIREITA;
+	const avanco = digitos.length * DIGITO + (texto.length - digitos.length) * PONTO;
+	return { recuo, largura: avanco - recuo - sobra };
+}
+
+function corpoDoNumero(valor: number): number {
+	return CORPOS[Math.min(String(valor).length, CORPOS.length) - 1];
+}
+
+function medirPagina(indice: number, valor: number, largura: number, meio: number, escala: number): PaginaDoPalco {
+	const { forma, rotulo } = PAGINAS[indice];
+	const tinta = tintaDoNumero(formatarContagem(valor));
+	const vao = VAO * escala;
+	const uteis = largura - 2 * (BEIRADA + FOLGA_DA_SETA) - vao;
+	const corpo = corpoDoNumero(valor) * escala;
+	const caixa = OBJETO * forma.escala * escala;
+	// Só o número comprido em tela estreita não cabe: objeto e número encolhem juntos.
+	const aperto = Math.min(1, uteis / (caixa * forma.largura + Math.max(rotulo, corpo * tinta.largura)));
+	const fonte = Math.floor(corpo * aperto);
+	const tamanho = Math.floor(caixa * aperto);
+
+	const larguraDoTexto = Math.max(rotulo, fonte * tinta.largura);
+	const larguraDoConjunto = tamanho * forma.largura + vao + larguraDoTexto;
+	const esquerda = (largura - larguraDoConjunto) / 2;
+	const texto = esquerda + tamanho * forma.largura + vao;
 	return {
+		objeto: {
+			tamanho,
+			x: esquerda + tamanho * forma.sobraEsquerda,
+			pe: meio - (tamanho * (forma.acima - forma.abaixo)) / 2
+		},
 		fonte,
-		coluna,
-		pe,
-		meio: pe + objeto / 2,
-		amarela,
-		ampulheta,
-		prancheta: objeto,
-		azul,
-		x: [
-			centro - (amarela * LEQUE_AMARELA) / 2,
-			centro - ampulheta / 2,
-			centro - (objeto * LARGURA_PRANCHETA) / 2,
-			centro - azul * 0.485
-		]
+		texto,
+		recuo: fonte * tinta.recuo,
+		esquerda,
+		direita: texto + larguraDoTexto
 	};
+}
+
+/**
+ * Lugar e tamanho de tudo no palco, pelos valores FINAIS: a contagem animada não
+ * move nada. Na vertical, o conjunto fica no meio da altura do palco.
+ *
+ * Exemplo: `medidasDoPalco(362, 172, [34, 30, 32, 92]).meio` → 86
+ */
+export function medidasDoPalco(largura: number, altura: number, valores: readonly number[]): MedidasDoPalco {
+	const meio = altura / 2;
+	const cabe = Math.min(largura / LARGURA_DE_REFERENCIA, (altura - 2 * RESPIRO_VERTICAL) / ALTURA_DO_CONJUNTO);
+	const escala = limitar(cabe, ESCALA_MINIMA, ESCALA_MAXIMA);
+	return { meio, paginas: valores.map((valor, i) => medirPagina(i, valor, largura, meio, escala)) };
+}
+
+/**
+ * De onde a contagem pode partir sem ter mais dígitos que o valor final, que é o que
+ * cabe no lugar reservado.
+ *
+ * Exemplo: `tetoDaContagem(92)` → 99
+ */
+export function tetoDaContagem(valor: number): number {
+	return 10 ** String(valor).length - 1;
 }
 
 /**

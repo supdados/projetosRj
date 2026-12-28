@@ -13,15 +13,23 @@
 	import { countUp } from '$lib/utils/countUp';
 	import { formatarContagem } from '$lib/utils/inicioMobile';
 
-	let { chave, valor }: { chave: string; valor: number } = $props();
+	interface Props {
+		chave: string;
+		valor: number;
+		/** Maior valor de onde a contagem pode partir, para não passar do espaço reservado. */
+		teto?: number;
+	}
+
+	let { chave, valor, teto = Infinity }: Props = $props();
 
 	const DURACAO_MS = 700;
-	let mostrado = $state(untrack(() => ultimos.get(chave) ?? 0));
+	let mostrado = $state(untrack(() => Math.min(ultimos.get(chave) ?? 0, teto)));
 
 	$effect(() => {
 		const alvo = valor;
-		const inicio = untrack(() => mostrado);
+		const inicio = untrack(() => Math.min(mostrado, teto));
 		ultimos.set(chave, alvo);
+		mostrado = inicio;
 		if (inicio === alvo) return;
 		return countUp(inicio, alvo, DURACAO_MS, (numero) => (mostrado = numero));
 	});
