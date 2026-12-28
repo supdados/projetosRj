@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Topo do projeto no celular, numa linha só (`TopoMobile`): voltar para a
-	 * página de origem (`voltarPara`; padrão: lista de Projetos), o nome com a
-	 * área embaixo, a estrela de favorito (coleção de sistema "Favoritos", o
+	 * página de origem (`voltarPara`; padrão: lista de Projetos), "ID - nome" com
+	 * a área embaixo, a estrela de favorito (coleção de sistema "Favoritos", o
 	 * mesmo mecanismo da lista do desktop) e o "⋯" das ações
 	 * (`ProjetoAcoesMobile`).
 	 */
@@ -11,6 +11,7 @@
 	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 
 	interface Props {
+		projetoId: number;
 		titulo: string;
 		area: string;
 		/** `null` enquanto o estado da estrela não chegou (botão desativado). */
@@ -22,13 +23,14 @@
 		onAcoes?: () => void;
 	}
 
-	let { titulo, area, favorito, onFavoritar, voltarPara, onAcoes }: Props = $props();
+	let { projetoId, titulo, area, favorito, onFavoritar, voltarPara, onAcoes }: Props = $props();
 </script>
 
 <TopoMobile
 	{titulo}
 	tituloId="projeto-mobile-titulo"
 	nome
+	codigo={projetoId}
 	voltar={{ rotulo: 'Voltar', href: voltarPara ?? `${base}/projetos` }}
 	detalhe={area ? linhaDaArea : undefined}
 >

@@ -5,8 +5,9 @@
 	 * ações da tela (estrela, "⋯").
 	 *
 	 * Título fixo de página ("Projetos") em 28; com `nome`, o que a pessoa
-	 * escreveu (projeto, coleção, usuário) em 22, até 3 linhas. `detalhe` é a
-	 * linha cinza de baixo; `icone` entra entre a seta e o título. `titulo`
+	 * escreveu (projeto, coleção, usuário) em 22, até 3 linhas; `codigo` põe o
+	 * ID dele antes, em cinza ("3 - Painel DEGASE", como em Pendentes). `detalhe`
+	 * é a linha cinza de baixo; `icone` entra entre a seta e o título. `titulo`
 	 * nulo = carregando (faixa cinza no lugar).
 	 *
 	 * A tela começa em `--topo-titulo-mobile` (abaixo do desfoque da barra de
@@ -24,12 +25,19 @@
 		tituloId?: string;
 		voltar: { rotulo: string; href?: string; onToque?: () => void };
 		nome?: boolean;
+		/** ID do que o título nomeia, na mesma linha dele. */
+		codigo?: number;
 		icone?: Snippet;
 		detalhe?: Snippet;
 		acoes?: Snippet;
 	}
 
-	let { titulo, tituloId, voltar, nome = false, icone, detalhe, acoes }: Props = $props();
+	let { titulo, tituloId, voltar, nome = false, codigo, icone, detalhe, acoes }: Props = $props();
+
+	// O ID vai preso à 1ª palavra: solto, uma palavra comprida desceria e o deixaria
+	// sozinho na 1ª linha. A que não cabe ao lado dele quebra com hífen (`.inicio`).
+	const nomeLimpo = $derived((titulo ?? '').trim());
+	const fimDaPrimeira = $derived(nomeLimpo.search(/\s|$/));
 </script>
 
 <div class="topo-mobile" class:alto={Boolean(icone || detalhe)}>
@@ -39,7 +47,11 @@
 		{#if titulo === null}
 			<span class="cinza" aria-hidden="true"></span>
 		{:else}
-			<h1 class="titulo" class:nome id={tituloId}>{titulo}</h1>
+			<h1 class="titulo" class:nome id={tituloId}>
+				{#if codigo === undefined}{titulo}{:else}<span class="inicio"
+						><span class="codigo">{codigo}</span>{'\u00a0-\u00a0'}{nomeLimpo.slice(0, fimDaPrimeira)}</span
+					>{nomeLimpo.slice(fimDaPrimeira)}{/if}
+			</h1>
 		{/if}
 		{#if detalhe}<div class="detalhe">{@render detalhe()}</div>{/if}
 	</div>
@@ -95,6 +107,16 @@
 		line-clamp: 3;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+	.inicio {
+		-webkit-hyphens: auto;
+		hyphens: auto;
+	}
+	/* O tom do ID em Pendentes e nas linhas (`codigo` da LinhaLista). */
+	.codigo {
+		color: var(--ds-color-neutral-500);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 	/* Tela estreita (iPhone SE antigo): a palavra longa cabe inteira. */
 	@media (max-width: 359px) {

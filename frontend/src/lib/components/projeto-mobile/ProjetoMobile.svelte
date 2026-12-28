@@ -341,6 +341,7 @@
 {:else}
 	<section class="tela" aria-labelledby="projeto-mobile-titulo">
 		<ProjetoCabecalho
+			{projetoId}
 			titulo={dados.project.titulo}
 			{area}
 			{favorito}
