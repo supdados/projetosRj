@@ -323,7 +323,7 @@ na linha, ex.: o vazio de Etapas).
 ### `TituloDoGrupo`
 Título de grupo 20 bold com selo de contagem ("Vencidas 4" com `perigo`; "Concluídas 8 ›"
 com `recolher: { aberto; controla; onAlternar }`, que gira a seta). Props: `id`, `rotulo`,
-`contagem`, `perigo?`, `recolher?`.
+`contagem?` (sem ela, só o título: "EEGD"), `perigo?`, `recolher?`.
 
 ```svelte
 <TituloDoGrupo id="g-c" rotulo="Concluídas" contagem={8}
@@ -515,8 +515,8 @@ Proposta em `~/Downloads/detalhe-tarefa-etapa-v2-2026-12-07/` (`recomendacao-5-7
 `recomendada-*`); ajustes do mesmo dia em `~/Downloads/detalhe-ajustes-2026-12-07/`. Tarefa e
 etapa têm o MESMO topo: voltar e "⋯" (36, sem contexto na barra); o aviso de atraso, quando há
 (só a etapa tem: "Venceu há N dias. O prazo era …"), é o PRIMEIRO item, entre a barra e o cartão;
-depois o cabeçalho em cartão `TopoDoDetalheMobile` e os campos em grade. Só nesses dois detalhes:
-o resto do app segue em linhas (`LinhaLista`).
+depois o cabeçalho em cartão `TopoDoDetalheMobile` e os campos em grade. A grade também está no Resumo do
+projeto (28/12); o resto do app segue em linhas (`LinhaLista`).
 
 - **`TopoDoDetalheMobile`** (cartão branco raio 16, padding 14 16 0): 1ª linha de 28 (a altura da
   pílula) com o código em 13 bold maiúsculas neutral-600, SEM ícone (ajuste de 07/12: tarefa e
@@ -548,9 +548,10 @@ o resto do app segue em linhas (`LinhaLista`).
   pílula escreve): o atraso NUNCA muda a cor; quem avisa é a faixa "Venceu há…". Com `onEscolher` é
   botão com chevron ("Situação: <rótulo>").
 - **`GradeDeCampos` + `CelulaDaGrade`**: cartão em 2 colunas, rótulo 13 neutral-600 em cima do valor
-  17 (uma linha, corta no fim; `linhas={2}` quebra e só corta no fim da 2ª). `posicao`
-  larga/esquerda/direita, `fio` = fio embaixo (16 recuado de fora), fio vertical entre as colunas;
-  `onEscolher` vira botão e abre a MESMA folha da linha; `conteudo` troca o valor (avatares, ícone
+  17 (uma linha, corta no fim; `linhas={2}` quebra e só corta no fim da 2ª; `linhas="todas"` não
+  corta). `posicao` larga/esquerda/direita, `fio` = fio embaixo (16 recuado de fora), fio vertical entre as colunas;
+  `onEscolher` vira botão e abre a MESMA folha da linha; `linkExterno` vira link em nova aba (valor em
+  primary-600); `conteudo` troca o valor (avatares, ícone
   + texto); `tom` padrão/perigo/apagado (neutral-600). Com o rótulo em cima, o rótulo nunca corta.
 - **Tarefa** (`tarefa-mobile/TarefaCabecalho` + `TarefaCartaoDetalhes`): "Tarefa #N" (o título do
   drawer do desktop); a descrição como foi gravada, sem nome derivado (`comNome={false}`); a pílula abre a folha de situação para todos (como a linha de antes); pé
@@ -614,9 +615,11 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
 
 ## Resumo do projeto (`projeto-mobile/ProjetoResumo`)
 
-Proposta A, "Objeto", escolhida em 28/12/2026 (só no celular). No topo, embaixo do nome, vai a sigla
-da área responsável (`siglaDaAreaDoCartao`, a do cartão da lista), não o texto antigo de órgão.
-Regras em `$lib/utils/resumoProjetoMobile`.
+Proposta D, "EEGD primeiro", escolhida em 28/12/2026 (só no celular), em cima da "Objeto" do mesmo
+dia. Aparece igual para quem só lê e em projeto Finalizado: antes, a EEGD, a observação e o status só
+existiam em "Editar projeto". No topo, embaixo do nome, vai a sigla da área responsável
+(`siglaDaAreaDoCartao`, a do cartão da lista), não o texto antigo de órgão. Regras em
+`$lib/utils/resumoProjetoMobile` (etapas) e `$lib/utils/fichaDoProjeto` (o resto). De cima para baixo:
 
 - `ProjetoAndamento`: "18 de 22" (44 + 22), "Etapas concluídas" e o objeto 3D de 108 do tipo de
   entrega (`objetoDoProjeto`: Sistema = Serviço digital, Painel = Dados, Fluxo Processual =
@@ -624,11 +627,21 @@ Regras em `$lib/utils/resumoProjetoMobile`.
   pasta de `static/img/projetos`). Embaixo, um tijolo por etapa na ordem do projeto (azul
   concluída, vermelho vencida, cinza o resto); acima de 30 etapas, a barra contínua, uma faixa por
   situação (`pecasDoProgresso`). Sem etapas: `CartaoVazio` com o objeto, nunca "0 de 0".
+- `ProjetoEegd`: Objetivo 05, Resultado esperado e Indicadores (até 4) ligados por uma trilha, só o
+  que está preenchido (`trilhaDaEegd`). Os pontos são desenho, não situação: nada de verde ou check.
+  Sem nada preenchido, a seção não aparece.
 - Etapas que pedem ação (`secaoDoResumo`): "Vencidas"; sem elas, "Em andamento"; sem elas, "A
   fazer"; tudo concluído, sem a seção. Prazo mais antigo primeiro, até 3 linhas "3.19 - Nome" e
   "Venceu há 160 dias · SUPDADOS"; "Ver todas (N)" abre a aba Etapas do alto (o mesmo grupo é o
   primeiro de lá).
-- Detalhes (Prioridade, Tipo de entrega, Processo SEI, Período) e a descrição com "Ler mais".
+- Dados em `GradeDeCampos` (`camposDaFicha`): Status | Prioridade, Tipo de entrega | Órgão, Processo
+  SEI (o primeiro e "+N") e Período. Órgão e Projeto especial só quando preenchidos; sem EEGD, entra
+  "EEGD: Não definido". Os curtos vão dois a dois e o que sobra ocupa a linha inteira; órgão com mais
+  de 23 letras ou quebra de linha também, sem corte.
+- Descrição e, com título, Observação: `CartaoDeTexto`, 3 linhas e "Ler mais".
+- Links (`linksDoProjeto`), quando houver: rótulos do desktop e o site ("docs.google.com"), em nova
+  aba. O que não é endereço http(s) aparece como texto; dois endereços no mesmo campo, dois links.
+- "Projetos relacionados N ›", quando houver: a folha do "⋯" (`ProjetoAcoesMobile.abrirRelacionados`).
 
 ## "⋯" do detalhe do projeto (`projeto-mobile/ProjetoAcoesMobile`)
 

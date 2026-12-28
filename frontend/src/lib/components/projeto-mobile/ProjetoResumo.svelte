@@ -1,27 +1,34 @@
 <script lang="ts">
 	/**
-	 * Aba "Resumo" do projeto no celular (proposta A, "Objeto", de 28/12/2026):
+	 * Aba "Resumo" do projeto no celular (proposta D, "EEGD primeiro", de
+	 * 28/12/2026). Igual para quem só lê e em projeto Finalizado: nada depende de
+	 * poder editar. De cima para baixo:
 	 *
 	 * 1. `ProjetoAndamento`: "18 de 22", o objeto 3D do tipo de entrega e um
 	 *    tijolo por etapa;
-	 * 2. as etapas que pedem ação: "Vencidas"; sem elas, "Em andamento"; sem
+	 * 2. `ProjetoEegd`: a EEGD em trilha. Sem EEGD, vira "Não definido" na grade;
+	 * 3. as etapas que pedem ação: "Vencidas"; sem elas, "Em andamento"; sem
 	 *    elas, "A fazer" (`secaoDoResumo`). Até 3 linhas; "Ver todas (N)" leva à
 	 *    aba Etapas, que começa pelo mesmo grupo. Tudo concluído: sem a seção;
-	 * 3. detalhes (Prioridade, Tipo de entrega, Processo SEI, Período, só
-	 *    leitura) e a descrição cortada em 3 linhas com "Ler mais".
+	 * 4. os dados em grade (`camposDaFicha`) e a descrição;
+	 * 5. quando houver: Observação, Links e Projetos relacionados.
 	 *
 	 * Exemplo:
 	 *   <ProjetoResumo {dados} {codigos} {hojeIso} onAbrirEtapa={abrirEtapa}
-	 *     onVerTodas={verTodasAsEtapas} />
+	 *     onVerTodas={verTodasAsEtapas} onRelacionados={abrirRelacionados} />
 	 */
+	import CelulaDaGrade from '$lib/components/mobile/CelulaDaGrade.svelte';
+	import GradeDeCampos from '$lib/components/mobile/GradeDeCampos.svelte';
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
+	import CartaoDeTexto from './CartaoDeTexto.svelte';
 	import ProjetoAndamento from './ProjetoAndamento.svelte';
+	import ProjetoEegd from './ProjetoEegd.svelte';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
-	import { prioridadeLabel } from '$lib/utils/taskLabels';
-	import { legendaDoPrazo, periodoDoProjeto, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
+	import { legendaDoPrazo, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
+	import { camposDaFicha, linksDoProjeto, trilhaDaEegd } from '$lib/utils/fichaDoProjeto';
 	import { ETAPAS_A_VISTA, secaoDoResumo } from '$lib/utils/resumoProjetoMobile';
 	import type { EtapaDetail, ProjectDetailData } from '$lib/types/projectDetail';
 
@@ -33,37 +40,20 @@
 		onAbrirEtapa: (etapaId: number) => void;
 		/** "Ver todas (N)": a aba Etapas. */
 		onVerTodas: () => void;
+		/** "Projetos relacionados": a folha do "⋯". */
+		onRelacionados: () => void;
 	}
 
-	let { dados, codigos, hojeIso, onAbrirEtapa, onVerTodas }: Props = $props();
-
-	const NAO_INFORMADO = 'Não informado';
+	let { dados, codigos, hojeIso, onAbrirEtapa, onVerTodas, onRelacionados }: Props = $props();
 
 	const projeto = $derived(dados.project);
+	const eegd = $derived(trilhaDaEegd(projeto));
 	const secao = $derived(secaoDoResumo(dados.etapas, hojeIso));
-	// Rótulo pelo valor gravado ("media" → "Média"), como o chip do desktop
-	// (`ProjectHeader`), sem depender da lista de opções do detalhe.
-	const prioridade = $derived(prioridadeLabel(projeto.prioridade) ?? '');
-	const processoSei = $derived.by(() => {
-		const lista = projeto.sei_processes ?? (projeto.sei_process ? [projeto.sei_process] : []);
-		if (lista.length === 0) return '';
-		return lista.length === 1 ? lista[0] : `${lista[0]} +${lista.length - 1}`;
-	});
-	const periodo = $derived(
-		periodoDoProjeto(dados.derived.data_inicio_projeto, dados.derived.data_fim_projeto)
-	);
+	const campos = $derived(camposDaFicha(dados));
 	const descricao = $derived((projeto.short_description ?? '').trim());
-
-	let descricaoEl = $state<HTMLParagraphElement | null>(null);
-	let descricaoAberta = $state(false);
-	let descricaoCortada = $state(false);
-
-	// "Ler mais" só aparece quando o texto passa mesmo das 3 linhas.
-	$effect(() => {
-		void descricao;
-		if (!descricaoEl || descricaoAberta) return;
-		descricaoCortada = descricaoEl.scrollHeight > descricaoEl.clientHeight + 1;
-	});
+	const observacao = $derived((projeto.observacao ?? '').trim());
+	const links = $derived(linksDoProjeto(projeto));
+	const relacionados = $derived(dados.relacionados?.length ?? 0);
 </script>
 
 {#snippet linhaDaEtapa(etapa: EtapaDetail)}
@@ -85,6 +75,10 @@
 <div class="resumo">
 	<ProjetoAndamento etapas={dados.etapas} tipoDeEntrega={projeto.delivery_type} {hojeIso} />
 
+	{#if eegd.length > 0}
+		<div class="secao"><ProjetoEegd partes={eegd} /></div>
+	{/if}
+
 	{#if secao}
 		<section class="secao" aria-labelledby="projeto-resumo-etapas">
 			<TituloDoGrupo
@@ -102,43 +96,54 @@
 		</section>
 	{/if}
 
-	<section class="cartao detalhes" class:afastado={secao} aria-label="Detalhes do projeto">
-		<LinhaLista
-			rotulo="Prioridade"
-			valor={prioridade || NAO_INFORMADO}
-			tomValor={prioridade ? 'padrao' : 'apagado'}
-		/>
-		<LinhaLista
-			rotulo="Tipo de entrega"
-			valor={projeto.delivery_type || NAO_INFORMADO}
-			tomValor={projeto.delivery_type ? 'padrao' : 'apagado'}
-		/>
-		<LinhaLista
-			rotulo="Processo SEI"
-			valor={processoSei || NAO_INFORMADO}
-			tomValor={processoSei ? 'padrao' : 'apagado'}
-		/>
-		<LinhaLista
-			rotulo="Período"
-			valor={periodo || NAO_INFORMADO}
-			tomValor={periodo ? 'padrao' : 'apagado'}
-		/>
-	</section>
+	<div class:secao={secao || eegd.length > 0}>
+		<GradeDeCampos rotulo="Detalhes do projeto">
+			{#each campos as campo, i (campo.rotulo)}
+				<CelulaDaGrade
+					rotulo={campo.rotulo}
+					valor={campo.valor}
+					tom={campo.vazio ? 'apagado' : 'padrao'}
+					posicao={campo.posicao}
+					linhas={campo.posicao === 'larga' ? 'todas' : 2}
+					fio={i < campos.length - 1}
+				/>
+			{/each}
+		</GradeDeCampos>
+	</div>
 
 	{#if descricao}
-		<section class="cartao descricao" aria-label="Descrição">
-			<p bind:this={descricaoEl} class="texto" class:cortado={!descricaoAberta}>{descricao}</p>
-			{#if descricaoCortada || descricaoAberta}
-				<button
-					type="button"
-					class="ler-mais"
-					aria-expanded={descricaoAberta}
-					onclick={() => (descricaoAberta = !descricaoAberta)}
-				>
-					{descricaoAberta ? 'Ler menos' : 'Ler mais'}
-				</button>
-			{/if}
+		<section aria-label="Descrição"><CartaoDeTexto texto={descricao} /></section>
+	{/if}
+
+	{#if observacao}
+		<section class="secao" aria-labelledby="projeto-resumo-observacao">
+			<TituloDoGrupo id="projeto-resumo-observacao" rotulo="Observação" />
+			<CartaoDeTexto texto={observacao} />
 		</section>
+	{/if}
+
+	{#if links.length > 0}
+		<section class="secao" aria-labelledby="projeto-resumo-links">
+			<TituloDoGrupo id="projeto-resumo-links" rotulo="Links" />
+			<GradeDeCampos rotulo="Links">
+				{#each links as link, i (i)}
+					<CelulaDaGrade
+						rotulo={link.rotulo}
+						valor={link.texto}
+						linkExterno={link.href}
+						posicao="larga"
+						linhas="todas"
+						fio={i < links.length - 1}
+					/>
+				{/each}
+			</GradeDeCampos>
+		</section>
+	{/if}
+
+	{#if relacionados > 0}
+		<div class="cartao">
+			<LinhaLista rotulo="Projetos relacionados" valor={relacionados} onEscolher={onRelacionados} />
+		</div>
 	{/if}
 </div>
 
@@ -153,56 +158,11 @@
 		background: var(--ds-color-neutral-0);
 		overflow: hidden;
 	}
-	/* "SEI-430001/005096/2023" cabe ao lado de "Processo SEI" a partir de 390 de
-	   largura; em tela mais estreita o valor desce inteiro para a 2ª linha. */
-	.detalhes :global(.linha) {
-		flex-wrap: wrap;
-		row-gap: 2px;
-	}
-	.detalhes :global(.textos) {
-		flex: 1 0 auto;
-	}
-	.detalhes :global(.valor) {
-		max-width: 100%;
-	}
-	/* 24 em volta da seção de etapas; 12 entre os outros cartões. */
-	.secao,
-	.afastado {
+	/* 24 em volta de cada seção com título; 12 entre os outros cartões. */
+	.secao {
 		margin-top: 12px;
 	}
 	.perigo {
 		color: var(--ds-color-danger-600);
-	}
-	.descricao {
-		padding: 14px 16px;
-	}
-	.texto {
-		margin: 0;
-		font-size: 17px;
-		line-height: 23px;
-		white-space: pre-line;
-		overflow-wrap: anywhere;
-	}
-	.texto.cortado {
-		display: -webkit-box;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-	}
-	.ler-mais {
-		min-height: 44px;
-		margin: -6px 0 -12px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--ds-color-primary-600);
-		font: inherit;
-		font-size: 17px;
-	}
-	.ler-mais:focus-visible {
-		outline: 3px solid var(--ds-color-focus-ring);
-		outline-offset: -3px;
-		border-radius: 12px;
 	}
 </style>

@@ -12,7 +12,8 @@
 	 * próxima (folha ou confirmação) só abre quando ela sumiu (`aoSumir`).
 	 * Concluir não pergunta nada (como no desktop): a linha vira "Concluindo..."
 	 * e a folha fecha com o resultado; a recusa do backend vem na mensagem dele.
-	 * Excluir leva de volta à lista de Projetos.
+	 * Excluir leva de volta à lista de Projetos. `abrirRelacionados` abre a mesma
+	 * folha de Projetos relacionados pela linha do Resumo.
 	 *
 	 * Exemplo:
 	 *   <ProjetoAcoesMobile aberta={acoes} {projetoId} {dados} onFechar={() => (acoes = false)}
@@ -78,6 +79,10 @@
 	const confirmacao = $derived(
 		pergunta === 'excluir' ? confirmacaoDeExcluirProjeto(titulo) : confirmacaoDeReabrirProjeto(titulo)
 	);
+
+	export function abrirRelacionados(): void {
+		folha = 'relacionados';
+	}
 
 	function escolher(acao: AcaoDoProjeto): void {
 		if (acao === 'concluir') {

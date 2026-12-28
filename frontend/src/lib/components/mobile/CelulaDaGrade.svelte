@@ -2,9 +2,11 @@
 	/**
 	 * Célula da `GradeDeCampos`: rótulo 13 neutral-600 em cima, valor 17 numa
 	 * linha que corta no fim ("Demandar exclus…"); com `linhas={2}` o valor
-	 * quebra e só corta no fim da 2ª linha (Etapa da tarefa, na largura toda).
+	 * quebra e só corta no fim da 2ª linha (Etapa da tarefa, na largura toda);
+	 * com `linhas="todas"` aparece inteiro, com as quebras de quem escreveu.
 	 * Com `onEscolher` vira botão e abre a MESMA folha que a linha do cartão
-	 * abria; sem ele, texto parado.
+	 * abria; com `linkExterno`, link que abre em nova aba (valor em
+	 * primary-600); sem os dois, texto parado.
 	 *
 	 * Fios de 1 pixel físico: `fio` desenha o de baixo (16 recuado do lado de
 	 * fora); `esquerda` desenha o vertical entre as duas colunas.
@@ -27,10 +29,12 @@
 		/** Fio embaixo (todas as linhas menos a última). */
 		fio?: boolean;
 		onEscolher?: () => void;
+		/** Endereço http(s) já conferido; abre em nova aba, sem dar acesso a esta. */
+		linkExterno?: string | null;
 		/** Valor próprio (avatares, ícone + texto) no lugar de `valor`. */
 		conteudo?: Snippet;
-		/** Linhas do `valor` antes de cortar com "…" (padrão 1). */
-		linhas?: 1 | 2;
+		/** Linhas do `valor` antes de cortar com "…" (padrão 1); `todas` = não corta. */
+		linhas?: 1 | 2 | 'todas';
 	}
 
 	let {
@@ -40,6 +44,7 @@
 		posicao,
 		fio = false,
 		onEscolher,
+		linkExterno = null,
 		conteudo,
 		linhas = 1
 	}: Props = $props();
@@ -47,15 +52,19 @@
 
 {#snippet miolo()}
 	<span class="rotulo">{rotulo}</span>
-	<span class="valor tom-{tom}" class:duas-linhas={linhas === 2}>
+	<span class="valor tom-{tom}" class:duas-linhas={linhas === 2} class:inteiro={linhas === 'todas'}>
 		{#if conteudo}{@render conteudo()}{:else}<span class="texto">{valor ?? ''}</span>{/if}
 	</span>
 {/snippet}
 
 {#if onEscolher}
-	<button type="button" class="celula {posicao}" class:fio aria-haspopup="dialog" onclick={onEscolher}>
+	<button type="button" class="celula interativa {posicao}" class:fio aria-haspopup="dialog" onclick={onEscolher}>
 		{@render miolo()}
 	</button>
+{:else if linkExterno}
+	<a class="celula interativa {posicao}" class:fio href={linkExterno} target="_blank" rel="noopener noreferrer">
+		{@render miolo()}
+	</a>
 {:else}
 	<div class="celula {posicao}" class:fio>{@render miolo()}</div>
 {/if}
@@ -77,10 +86,16 @@
 	.larga {
 		grid-column: span 2;
 	}
-	button.celula:active {
+	a.celula {
+		text-decoration: none;
+	}
+	a.celula .valor {
+		color: var(--ds-color-primary-600);
+	}
+	.interativa:active {
 		background: var(--ds-color-neutral-50);
 	}
-	button.celula:focus-visible {
+	.interativa:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);
 		outline-offset: -3px;
 		border-radius: 12px;
@@ -142,6 +157,12 @@
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
+		overflow-wrap: anywhere;
+	}
+	.inteiro {
+		white-space: pre-line;
+	}
+	.inteiro .texto {
 		overflow-wrap: anywhere;
 	}
 	.tom-perigo {

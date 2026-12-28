@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Título de grupo das listas do app mobile ("Vencidas 4", "Concluídas 8 ›"):
-	 * 20 bold com selo de contagem (`--campo-mobile`; vermelho com `perigo`). Com
+	 * 20 bold com selo de contagem (`--campo-mobile`; vermelho com `perigo`), que
+	 * some sem `contagem` (seção que não é lista: "EEGD", "Observação"). Com
 	 * `recolher`, vira botão que abre/fecha o grupo, com a seta que gira 90°.
 	 * Com `acao`, uma ação de texto fica à direita, na mesma linha e FORA do h2
 	 * (o nome do grupo continua só "Concluídas 8"), ex.: "Arquivar concluídas".
@@ -25,7 +26,7 @@
 	interface Props {
 		id: string;
 		rotulo: string;
-		contagem: number;
+		contagem?: number;
 		perigo?: boolean;
 		recolher?: Recolher;
 		acao?: AcaoNoTitulo;
@@ -52,7 +53,7 @@
 			</button>
 		{:else}
 			{rotulo}
-			<span class="selo" class:perigo>{contagem}</span>
+			{#if contagem !== undefined}<span class="selo" class:perigo>{contagem}</span>{/if}
 		{/if}
 	</h2>
 {/snippet}

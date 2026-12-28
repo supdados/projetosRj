@@ -1,9 +1,9 @@
 <script lang="ts">
 	/**
 	 * Cartão de campos em GRADE de duas colunas, com o rótulo em cima do valor
-	 * (proposta "5 + 7 + 6" de 07/12/2026). Só nos detalhes da tarefa e da
-	 * etapa; o resto do app segue em linhas (`LinhaLista`). Com o rótulo em
-	 * cima, nome comprido nunca corta o rótulo ("Respons…").
+	 * (proposta "5 + 7 + 6" de 07/12/2026). Nos detalhes da tarefa e da etapa e
+	 * no Resumo do projeto; o resto do app segue em linhas (`LinhaLista`). Com o
+	 * rótulo em cima, nome comprido nunca corta o rótulo ("Respons…").
 	 *
 	 * As células são `CelulaDaGrade` (larga = as duas colunas; esquerda/direita
 	 * com o fio vertical entre elas; `fio` = fio embaixo, menos na última linha).

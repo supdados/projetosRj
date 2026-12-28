@@ -17,9 +17,6 @@
 	 * `fieldsLocked` do desktop). Para os outros o "+" da barra nem aparece, como
 	 * o desktop esconde "Adicionar nova etapa"; enquanto o detalhe carrega ele
 	 * fica parado (`estadoDoMaisDoProjeto`).
-	 *
-	 * As telas de TAREFA (`ProjetoTarefasAba`, `TarefaMobile`, `NovaTarefaFolha`)
-	 * são de outro módulo desta pasta; aqui só são montadas e ligadas.
 	 */
 	import { tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -119,6 +116,7 @@
 	let versaoTarefas = $state(0);
 	let menuCriar = $state(false);
 	let acoesAbertas = $state(false);
+	let acoesDoProjeto = $state<ProjetoAcoesMobile>();
 	let novaEtapaAberta = $state(false);
 	let importarAberto = $state(false);
 	let novaTarefa = $state<{ etapaId: number | null } | null>(null);
@@ -389,6 +387,7 @@
 						{hojeIso}
 						onAbrirEtapa={abrirEtapa}
 						onVerTodas={() => void verTodasAsEtapas()}
+						onRelacionados={() => acoesDoProjeto?.abrirRelacionados()}
 					/>
 				{:else if montada}
 					<ProjetoEtapasAba
@@ -445,6 +444,7 @@
 		onImportado={aoImportarModelo}
 	/>
 	<ProjetoAcoesMobile
+		bind:this={acoesDoProjeto}
 		aberta={acoesAbertas}
 		{projetoId}
 		{dados}
