@@ -7,6 +7,7 @@
  *
  * Ex.: `novidadeParaAbrirSozinha(itens, (slug) => slug in CONTEUDO_NOVIDADES)`.
  */
+import type { DetalheDoPasso } from './conteudo';
 import type { NovidadeResumo } from '$lib/types/novidades';
 
 export type TemConteudo = (slug: string) => boolean;
@@ -41,6 +42,19 @@ export function temNovidadeNaoVista(
 /** Cópia da lista com `slug` marcada como vista (atualização otimista). */
 export function comoVista(itens: readonly NovidadeResumo[], slug: string): NovidadeResumo[] {
 	return itens.map((item) => (item.slug === slug ? { ...item, vista: true } : item));
+}
+
+/**
+ * Textos dos pontos-chave de um passo nesta tela: o que só vale no computador
+ * some no celular.
+ *
+ * Ex.: `detalhesDoPasso(['A', { soNoComputador: 'B' }], true)` → `['A']`.
+ */
+export function detalhesDoPasso(detalhes: readonly DetalheDoPasso[], celular: boolean): string[] {
+	return detalhes.flatMap((detalhe) => {
+		if (typeof detalhe === 'string') return [detalhe];
+		return celular ? [] : [detalhe.soNoComputador];
+	});
 }
 
 /** `?novidade=<slug>` da URL, ou `null`. Ex.: `/colecoes?novidade=colecoes-2026-11`. */

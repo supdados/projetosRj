@@ -13,12 +13,11 @@
  *     <button class="{opcao.wash} {ativo ? opcao.ativo : 'border-transparent'}">
  */
 
-import type { CollectionIconPlanoId } from '$lib/icons/collectionIcons';
 import type { CollectionColorId, CollectionIconId } from '$lib/types/collections';
 
 /** Ícone escolhível, com o rótulo acessível do botão. */
-export interface OpcaoIconeColecao<Id extends CollectionIconId = CollectionIconId> {
-	id: Id;
+export interface OpcaoIconeColecao {
+	id: CollectionIconId;
 	label: string;
 }
 
@@ -31,8 +30,8 @@ export interface OpcaoCorColecao {
 	ativo: string;
 }
 
-/** Os 12 de traço plano: a grade 6×2 do desktop. */
-export const COLECAO_ICONE_OPTIONS: readonly OpcaoIconeColecao<CollectionIconPlanoId>[] = [
+/** Os 25 ícones, todos com imagem 3D: a grade 5×5 do celular e do computador. */
+export const COLECAO_ICONE_3D_OPTIONS: readonly OpcaoIconeColecao[] = [
 	{ id: 'camadas', label: 'Camadas' },
 	{ id: 'servidores', label: 'Servidores' },
 	{ id: 'pessoas', label: 'Pessoas' },
@@ -44,12 +43,7 @@ export const COLECAO_ICONE_OPTIONS: readonly OpcaoIconeColecao<CollectionIconPla
 	{ id: 'dados', label: 'Dados' },
 	{ id: 'indicadores', label: 'Indicadores' },
 	{ id: 'seguranca', label: 'Segurança' },
-	{ id: 'orgao', label: 'Órgão' }
-];
-
-/** Todos os ícones com imagem 3D: a grade 5×5 do celular. */
-export const COLECAO_ICONE_3D_OPTIONS: readonly OpcaoIconeColecao[] = [
-	...COLECAO_ICONE_OPTIONS,
+	{ id: 'orgao', label: 'Órgão' },
 	{ id: 'atendimento', label: 'Atendimento' },
 	{ id: 'processos', label: 'Processos' },
 	{ id: 'inovacao', label: 'Inovação' },
@@ -65,9 +59,14 @@ export const COLECAO_ICONE_3D_OPTIONS: readonly OpcaoIconeColecao[] = [
 	{ id: 'tramitacao', label: 'Tramitação' }
 ];
 
-/** Imagem 3D do ícone na família de cor: 192 px, ou 384 px (`grande/`) para o ícone em destaque. */
+/**
+ * Imagem 3D do ícone na família de cor: 192 px, ou 384 px (`grande/`) para o ícone em destaque.
+ * Ícone ou cor fora da whitelist (drift do backend) cai no padrão em vez de virar imagem quebrada.
+ */
 export function imagemDoIcone(icone: CollectionIconId, cor: CollectionColorId, grande = false): string {
-	return `/static/img/colecoes/${grande ? 'grande/' : ''}${icone}-${cor}.webp`;
+	const comImagem = COLECAO_ICONE_3D_OPTIONS.some(({ id }) => id === icone) ? icone : 'camadas';
+	const daPaleta = COLECAO_COR_OPTIONS.some(({ id }) => id === cor) ? cor : 'primary';
+	return `/static/img/colecoes/${grande ? 'grande/' : ''}${comImagem}-${daPaleta}.webp`;
 }
 
 export const COLECAO_COR_OPTIONS: readonly OpcaoCorColecao[] = [

@@ -83,7 +83,8 @@ import type {
 	PessoaDestinavel,
 	SaidaColecaoData,
 	SugestoesResponse,
-	ToggleFavoritoData
+	ToggleFavoritoData,
+	ProjetoColecaoRow
 } from '$lib/types/collections';
 
 // O índice não tem filtro server-side: chave única para a lista inteira.
@@ -142,6 +143,15 @@ export function peekColecoes(): ColecaoResumo[] | null {
 /** Última página interna carregada da coleção, ou null (síncrono, 1º render). */
 export function peekColecaoProjetos(collectionId: number): CollectionDetailData | null {
 	return colecaoDetailCache.peek(String(collectionId));
+}
+
+/** O projeto em alguma coleção já aberta, ou null (síncrono; pode estar desatualizado). */
+export function peekProjetoEmColecao(projectId: number): ProjetoColecaoRow | null {
+	for (const { projetos } of colecaoDetailCache.valores()) {
+		const achado = projetos.find((projeto) => projeto.id === projectId);
+		if (achado) return achado;
+	}
+	return null;
 }
 
 /** Último cronograma carregado da coleção, ou null (síncrono, 1º render). */

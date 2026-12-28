@@ -9,11 +9,10 @@
 	 *
 	 * Para onde a linha leva vem de `destinoDoResultado`: projeto e evento são
 	 * links; etapa e tarefa avisam a tela (`onAbrir`), que abre o detalhe mobile
-	 * por dentro (o voltar de lá cai de novo aqui). A tarefa que está abrindo
-	 * (`tarefaAbrindo`) mostra o giro no lugar da seta.
+	 * por dentro (o voltar de lá cai de novo aqui).
 	 *
 	 * Exemplo:
-	 *   <BuscaResultadosMobile {dados} tarefaAbrindo={null} onAbrir={(item, destino) => abrir(item, destino)} />
+	 *   <BuscaResultadosMobile {dados} onAbrir={(destino) => abrir(destino)} />
 	 */
 	import { base } from '$app/paths';
 	import AppIcon from '$lib/components/AppIcon.svelte';
@@ -30,13 +29,11 @@
 
 	interface Props {
 		dados: GlobalSearchData;
-		/** Tarefa cujo projeto está sendo buscado para abrir o detalhe. */
-		tarefaAbrindo: number | null;
 		/** Etapa ou tarefa tocada (projeto e evento são links comuns). */
-		onAbrir: (item: SearchResultItem, destino: DestinoDoResultado) => void;
+		onAbrir: (destino: DestinoDoResultado) => void;
 	}
 
-	let { dados, tarefaAbrindo, onAbrir }: Props = $props();
+	let { dados, onAbrir }: Props = $props();
 
 	const uid = $props.id();
 	const grupos = $derived(
@@ -60,17 +57,12 @@
 	{/if}
 {/snippet}
 
-{#snippet giro(item: SearchResultItem)}
-	<span class="giro" role="status" aria-label={`Abrindo ${item.title}`}></span>
-{/snippet}
-
 {#each grupos as grupo (grupo.tipo)}
 	<section class="grupo" aria-labelledby={`${uid}-${grupo.tipo}`}>
 		<TituloDoGrupo id={`${uid}-${grupo.tipo}`} rotulo={ROTULOS_DOS_TIPOS[grupo.tipo]} contagem={dados.counts[grupo.tipo]} />
 		<div class="cartao">
 			{#each grupo.itens as item, indice (`${item.type}-${item.url}-${indice}`)}
 				{@const destino = destinoDoResultado(item, base)}
-				{@const abrindo = destino.tipo === 'tarefa' && destino.tarefaId === tarefaAbrindo}
 				{#if destino.tipo === 'link'}
 					<LinhaLista rotulo={item.display_title || item.title} href={destino.href}>
 						{#snippet detalhe()}{@render meta(item)}{/snippet}
@@ -78,11 +70,9 @@
 				{:else}
 					<LinhaLista
 						rotulo={item.display_title || item.title}
-						chevron={!abrindo}
-						onEscolher={() => onAbrir(item, destino)}
+						onEscolher={() => onAbrir(destino)}
 					>
 						{#snippet detalhe()}{@render meta(item)}{/snippet}
-						{#snippet fim()}{#if abrindo}{@render giro(item)}{/if}{/snippet}
 					</LinhaLista>
 				{/if}
 			{/each}
@@ -131,24 +121,5 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	.giro {
-		flex: none;
-		width: 18px;
-		height: 18px;
-		border-radius: 50%;
-		border: 2px solid var(--ds-color-neutral-200);
-		border-top-color: var(--ds-color-primary-600);
-		animation: girar 0.8s linear infinite;
-	}
-	@keyframes girar {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.giro {
-			animation-duration: 2.4s;
-		}
 	}
 </style>

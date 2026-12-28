@@ -18,11 +18,18 @@ import VisualCompartilhar from '$lib/components/novidades/colecoes/VisualCompart
 import VisualEditores from '$lib/components/novidades/colecoes/VisualEditores.svelte';
 import VisualMontar from '$lib/components/novidades/colecoes/VisualMontar.svelte';
 
+/** Ponto-chave que só vale no computador (ex.: fala do mouse); no celular ele some. */
+export interface DetalheSoNoComputador {
+	soNoComputador: string;
+}
+
+export type DetalheDoPasso = string | DetalheSoNoComputador;
+
 export interface PassoNovidade {
 	titulo: string;
 	texto: string;
-	/** Dois pontos-chave curtos, com o ícone de check. */
-	detalhes: readonly string[];
+	/** Dois pontos-chave curtos, com o ícone de check (`detalhesDoPasso` escolhe os da tela). */
+	detalhes: readonly DetalheDoPasso[];
 	/** Fundo do painel da ilustração — classe ESTÁTICA (o Tailwind não compila classe montada). */
 	fundo: string;
 	visual: Component;
@@ -47,7 +54,7 @@ export const CONTEUDO_NOVIDADES: Readonly<Record<string, ConteudoNovidade>> = {
 					'Reúna projetos de várias áreas em uma coleção e veja, de uma vez, quantas etapas estão concluídas, vigentes ou atrasadas.',
 				detalhes: [
 					'Favoritos guarda os projetos que você marca com a estrela',
-					'Passe o mouse nas áreas para ver de onde vem cada projeto'
+					{ soNoComputador: 'Passe o mouse nas áreas para ver de onde vem cada projeto' }
 				],
 				fundo: 'bg-wash-brand',
 				visual: VisualAgrupar

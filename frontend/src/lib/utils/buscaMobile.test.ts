@@ -66,11 +66,17 @@ describe('destinoDoResultado', () => {
 		});
 	});
 
-	it('tarefa devolve o id (o projeto vem da API)', () => {
-		expect(destinoDoResultado(resultadoDeTeste('task', '/tarefas/538'), '')).toEqual({
+	it('tarefa abre direto no projeto que a busca trouxe', () => {
+		const tarefa = { ...resultadoDeTeste('task', '/tarefas/538'), project_id: 114 };
+		expect(destinoDoResultado(tarefa, '/app')).toEqual({
 			tipo: 'tarefa',
-			tarefaId: 538
+			href: '/app/projetos/114?aba=tarefas&tarefa=538'
 		});
+	});
+
+	it('tarefa sem projeto abre pelo servidor, que tem a tela dela', () => {
+		const tarefa = { ...resultadoDeTeste('task', '/tarefas/538'), project_id: null };
+		expect(destinoDoResultado(tarefa, '')).toEqual({ tipo: 'servidor', href: '/tarefas/538' });
 	});
 
 	it('evento segue o url da API, como no desktop', () => {

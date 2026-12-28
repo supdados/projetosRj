@@ -9,7 +9,8 @@
 	 * ID dele antes, em cinza ("3 - Painel DEGASE", como em Pendentes), e a letra
 	 * diminui um pouco se uma palavra teria de ser partida ou se assim o nome
 	 * aparece inteiro (`ajustarTitulo`). `detalhe` é a linha cinza de baixo; `icone`
-	 * entra entre a seta e o título. `titulo` nulo = carregando (faixa cinza no lugar).
+	 * entra entre a seta e o título. `titulo` nulo = carregando (faixas cinza no
+	 * lugar, `linhasCinza` delas, na altura das linhas do nome).
 	 *
 	 * A tela começa em `--topo-titulo-mobile` (abaixo do desfoque da barra de
 	 * status, kit).
@@ -31,11 +32,13 @@
 		/** ID do que o título nomeia, na mesma linha dele. */
 		codigo?: number;
 		icone?: Snippet;
+		/** Carregando: quantas linhas o nome deve ocupar. */
+		linhasCinza?: number;
 		detalhe?: Snippet;
 		acoes?: Snippet;
 	}
 
-	let { titulo, tituloId, voltar, nome = false, codigo, icone, detalhe, acoes }: Props = $props();
+	let { titulo, tituloId, voltar, nome = false, codigo, icone, linhasCinza = 1, detalhe, acoes }: Props = $props();
 
 	const trechos = $derived(codigo === undefined || titulo === null ? null : trechosDoNome(titulo));
 	let comCodigo = $state<HTMLElement>();
@@ -51,7 +54,9 @@
 	{#if icone}<span class="icone">{@render icone()}</span>{/if}
 	<div class="textos">
 		{#if titulo === null}
-			<span class="cinza" aria-hidden="true"></span>
+			{#each { length: linhasCinza } as _, linha (linha)}
+				<span class="cinza" class:nome class:inteira={linha < linhasCinza - 1} aria-hidden="true"></span>
+			{/each}
 		{:else if trechos}
 			<h1 class="titulo com-codigo" class:nome id={tituloId} bind:this={comCodigo}>
 				<span class="inicio"><span class="codigo">{codigo}</span>{'\u00a0-\u00a0'}</span
@@ -156,6 +161,13 @@
 		height: 20px;
 		border-radius: 6px;
 		background: var(--ds-color-neutral-200);
+	}
+	/* Faixa de 20 na entrelinha de 27 do nome. */
+	.cinza.nome {
+		margin: 3.5px 0;
+	}
+	.cinza.inteira {
+		width: 96%;
 	}
 	/* 12 entre os círculos de 36: os alvos de toque não se sobrepõem. */
 	.acoes {

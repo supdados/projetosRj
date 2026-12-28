@@ -4,7 +4,8 @@ import {
 	lembrarOrigemDoVoltar,
 	lerVista,
 	origemDoVoltar,
-	origemLembradaDoVoltar
+	origemLembradaDoVoltar,
+	telaSemDados
 } from './projetoMobileVista';
 
 describe('lerVista', () => {
@@ -22,6 +23,26 @@ describe('lerVista', () => {
 			etapaId: null,
 			tarefaId: null
 		});
+	});
+});
+
+describe('telaSemDados', () => {
+	const vistaDe = (busca: string) => lerVista(new URLSearchParams(busca));
+
+	it.each(['', 'aba=etapas', 'aba=tarefas'])('carregando em "%s": os blocos do projeto', (busca) => {
+		expect(telaSemDados(vistaDe(busca), 'loading')).toBe('projeto');
+	});
+
+	it.each(['aba=etapas&etapa=9', 'aba=tarefas&tarefa=7', 'etapa=9&tarefa=7'])(
+		'carregando direto em "%s": só o topo, sem o formato do projeto',
+		(busca) => {
+			expect(telaSemDados(vistaDe(busca), 'loading')).toBe('topo');
+		}
+	);
+
+	it('com falha, a mensagem em qualquer destino', () => {
+		expect(telaSemDados(vistaDe(''), 'error')).toBe('falha');
+		expect(telaSemDados(vistaDe('tarefa=7'), 'error')).toBe('falha');
 	});
 });
 

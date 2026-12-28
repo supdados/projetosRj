@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { NovidadeResumo } from '$lib/types/novidades';
 import {
 	comoVista,
+	detalhesDoPasso,
 	hrefParaRever,
 	novidadeDoBotao,
 	novidadeParaAbrirSozinha,
@@ -42,6 +44,22 @@ describe('qual novidade abrir', () => {
 	it('o ponto do botão some quando tudo foi visto', () => {
 		expect(temNovidadeNaoVista([item('nova', false)], temConteudo)).toBe(true);
 		expect(temNovidadeNaoVista(comoVista([item('nova', false)], 'nova'), temConteudo)).toBe(false);
+	});
+});
+
+describe('pontos-chave do passo', () => {
+	it('o que só vale no computador some no celular', () => {
+		const detalhes = ['Favoritos', { soNoComputador: 'Passe o mouse' }];
+		expect(detalhesDoPasso(detalhes, false)).toEqual(['Favoritos', 'Passe o mouse']);
+		expect(detalhesDoPasso(detalhes, true)).toEqual(['Favoritos']);
+	});
+
+	it('no conteúdo publicado, toda frase que fala do mouse está marcada', () => {
+		// Pelo texto do arquivo: ele importa componentes, que o Vitest daqui não compila.
+		const fonte = readFileSync(new URL('./conteudo.ts', import.meta.url), 'utf8');
+		const frases = fonte.split('\n').filter((linha) => /'[^']*mouse/i.test(linha));
+		expect(frases).toHaveLength(1);
+		expect(frases[0]).toMatch(/\{ soNoComputador: 'Passe o mouse nas áreas/);
 	});
 });
 

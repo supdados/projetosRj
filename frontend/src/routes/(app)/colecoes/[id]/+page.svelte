@@ -72,16 +72,15 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ColecaoAreasPill from '$lib/components/ColecaoAreasPill.svelte';
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import ColecaoDetalheSkeleton from '$lib/components/skeletons/ColecaoDetalheSkeleton.svelte';
 	import Skeleton from '$lib/components/Skeleton.svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
-	import { COLLECTION_ICONS } from '$lib/icons/collectionIcons';
 	import {
 		COLECAO_COR_OPTIONS,
 		COLECAO_ICONE_ATIVO_CLASS,
-		COLECAO_ICONE_OPTIONS,
+		COLECAO_ICONE_3D_OPTIONS,
 		tomDaCapa
 	} from '$lib/icons/collectionIdentity';
 	import { auth } from '$lib/stores/auth';
@@ -504,11 +503,12 @@
 			     ícone, grande e apagado, vazando por cima (recortado pela faixa). -->
 			<div class="relative overflow-hidden rounded-t-[11px] {tom?.wash ?? ''}">
 				<div class="pointer-events-none absolute inset-0" aria-hidden="true">
-					<ColecaoIconeSvg
+					<ColecaoIcone3d
 						icone={colecao.icone}
 						cor={colecao.cor}
 						size={132}
-						class="absolute -top-[38px] right-[22rem] opacity-[.12] {tom?.tinta ?? ''}"
+						marcaDagua
+						class="absolute -top-[38px] right-[22rem] opacity-[.18]"
 					/>
 				</div>
 				<PageHeader compact embedded class="relative min-h-[3.5rem]" labelId="colecao-title">
@@ -522,14 +522,13 @@
 									aria-haspopup="dialog"
 									aria-expanded={tileOpen}
 									aria-label="Alterar ícone e cor da coleção"
-									class="grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors duration-fast hover:bg-capa-veu focus:outline-none focus-visible:ring-2 focus-visible:ring-brand {tom?.tinta ??
-										''}"
+									class="grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors duration-fast hover:bg-capa-veu focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 								>
-									<ColecaoIconeSvg icone={colecao.icone} cor={colecao.cor} size={22} />
+									<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={30} />
 								</button>
 							{:else}
-								<span class="grid h-8 w-8 shrink-0 place-items-center {tom?.tinta ?? ''}" aria-hidden="true">
-									<ColecaoIconeSvg icone={colecao.icone} cor={colecao.cor} size={22} />
+								<span class="grid h-8 w-8 shrink-0 place-items-center" aria-hidden="true">
+									<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={30} />
 								</span>
 							{/if}
 							{#if tituloEditando}
@@ -614,8 +613,8 @@
 				>
 					<div class="flex flex-col gap-2">
 						<span id="tile-icone-label" class={labelCls}>Ícone</span>
-						<div role="group" aria-labelledby="tile-icone-label" class="grid grid-cols-6 gap-2">
-							{#each COLECAO_ICONE_OPTIONS as opcao (opcao.id)}
+						<div role="group" aria-labelledby="tile-icone-label" class="grid grid-cols-5 gap-2">
+							{#each COLECAO_ICONE_3D_OPTIONS as opcao (opcao.id)}
 								{@const ativo = colecao.icone === opcao.id}
 								<button
 									type="button"
@@ -623,21 +622,11 @@
 									aria-label={opcao.label}
 									disabled={tileSaving}
 									onclick={() => void aplicarIdentidade({ icone: opcao.id })}
-									class="grid h-9 w-9 place-items-center rounded-md border transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 {ativo
+									class="grid h-10 w-10 place-items-center rounded-md border-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 {ativo
 										? COLECAO_ICONE_ATIVO_CLASS[colecao.cor]
-										: 'border-border-subtle text-text-secondary hover:bg-surface-muted'}"
+										: 'border-transparent hover:bg-surface-muted'}"
 								>
-									<svg
-										width="18"
-										height="18"
-										viewBox="0 0 24 24"
-										fill="currentColor"
-										aria-hidden="true"
-									>
-										{#each COLLECTION_ICONS[opcao.id] as p (p.d)}
-											<path d={p.d} opacity={p.opacity} fill-rule={p.fillRule} />
-										{/each}
-									</svg>
+									<ColecaoIcone3d icone={opcao.id} cor={colecao.cor} size={32} />
 								</button>
 							{/each}
 						</div>

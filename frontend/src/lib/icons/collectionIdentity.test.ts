@@ -15,11 +15,9 @@ import {
 	COLECAO_COR_OPTIONS,
 	COLECAO_ICONE_ATIVO_CLASS,
 	COLECAO_ICONE_3D_OPTIONS,
-	COLECAO_ICONE_OPTIONS,
 	imagemDoIcone,
 	tomDaCapa
 } from './collectionIdentity';
-import { COLLECTION_ICONS } from './collectionIcons';
 
 /** Compila só os utilitários das classes dadas, com o tema do projeto. */
 async function cssDasClasses(classes: readonly string[]): Promise<string> {
@@ -70,13 +68,12 @@ describe('identidade da coleção × config do Tailwind', () => {
 });
 
 describe('opções de ícone e tom da capa', () => {
-	it('todo ícone escolhível tem desenho no registry (12, grade 6×2 do modal)', () => {
-		expect(COLECAO_ICONE_OPTIONS).toHaveLength(12);
-		const semDesenho = COLECAO_ICONE_OPTIONS.filter((o) => !COLLECTION_ICONS[o.id]?.length);
-		expect(semDesenho).toEqual([]);
+	it('ícone ou cor desconhecidos caem no padrão, sem imagem quebrada', () => {
+		expect(imagemDoIcone('inexistente' as never, 'success')).toBe('/static/img/colecoes/camadas-success.webp');
+		expect(imagemDoIcone('metas', 'inexistente' as never)).toBe('/static/img/colecoes/metas-primary.webp');
 	});
 
-	it('todo ícone do celular tem as duas imagens 3D nas seis cores e está na whitelist do backend', () => {
+	it('todo ícone escolhível tem as duas imagens 3D nas seis cores e está na whitelist do backend', () => {
 		const raiz = resolve(process.cwd(), '..');
 		const catalogo = readFileSync(resolve(raiz, 'catalogs/collection_identity.py'), 'utf8');
 		const faltando = COLECAO_ICONE_3D_OPTIONS.flatMap(({ id }) =>

@@ -21,7 +21,6 @@ import {
 	tarefaPassaNosFiltros,
 	temFiltro,
 	textoDoBotaoMostrarTarefas,
-	textoDoResultado,
 	vazioDoFiltro,
 	type FiltrosDeTarefas,
 	type PessoaDoFiltro
@@ -259,9 +258,7 @@ describe('etapasDasTarefas', () => {
 });
 
 describe('textos', () => {
-	it('linha do resultado e botão Mostrar', () => {
-		expect(textoDoResultado(4, 26)).toBe('4 de 26 tarefas');
-		expect(textoDoResultado(1, 1)).toBe('1 de 1 tarefa');
+	it('botão Mostrar', () => {
 		expect(textoDoBotaoMostrarTarefas(4)).toBe('Mostrar 4 tarefas');
 		expect(textoDoBotaoMostrarTarefas(1)).toBe('Mostrar 1 tarefa');
 		expect(textoDoBotaoMostrarTarefas(0)).toBe('Mostrar 0 tarefas');

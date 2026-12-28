@@ -292,11 +292,6 @@ export function rotuloDaEtapaEscolhida(
 	return etapas.find((e) => e.id === etapaId)?.rotulo ?? 'Etapa escolhida';
 }
 
-/** Linha sob os filtros: "4 de 26 tarefas". */
-export function textoDoResultado(mostradas: number, total: number): string {
-	return `${mostradas} de ${plural(total, 'tarefa')}`;
-}
-
 /** Rodapé da folha: "Mostrar 4 tarefas" / "Mostrar 1 tarefa". */
 export function textoDoBotaoMostrarTarefas(total: number): string {
 	return `Mostrar ${plural(total, 'tarefa')}`;

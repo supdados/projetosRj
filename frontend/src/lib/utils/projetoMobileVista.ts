@@ -41,6 +41,20 @@ export function lerVista(busca: URLSearchParams): VistaDoProjeto {
 	};
 }
 
+/**
+ * O que mostrar sem o detalhe do projeto: a `falha`; os blocos do `projeto`; ou só
+ * o `topo`, quando a URL abre direto numa etapa ou tarefa (o formato é outro).
+ *
+ * Exemplo: `telaSemDados(lerVista(new URLSearchParams('etapa=6530')), 'loading')` → `'topo'`
+ */
+export function telaSemDados(
+	vista: VistaDoProjeto,
+	estado: 'loading' | 'ready' | 'error'
+): 'falha' | 'projeto' | 'topo' {
+	if (estado === 'error') return 'falha';
+	return vista.etapaId === null && vista.tarefaId === null ? 'projeto' : 'topo';
+}
+
 /** Nova query (`?…` ou `''`) com as partes trocadas; `null` apaga a parte. */
 export function buscaDaVista(atual: URLSearchParams, mudancas: Partial<VistaDoProjeto>): string {
 	const busca = new URLSearchParams(atual);

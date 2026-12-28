@@ -8,12 +8,11 @@
 	 * em 07/12/2026 (tela poluída). O "Limpar" segue no cartão de vazio e na
 	 * folha; o agrupamento foi para a seção "Agrupar por" da folha Filtros.
 	 *
-	 * A fileira é a `TarefasFiltrosLinha` da aba do projeto, sem a linha de
-	 * resultado dela (`semResultado`).
+	 * A fileira é a `TarefasFiltrosLinha` da aba do projeto.
 	 *
 	 * Exemplo:
 	 *   <TarefasPaginaFiltros filtros={aplicados} {meuId} {selo} onAjustes={abrirFiltros}
-	 *     onMudar={mudarFiltros} onLimpar={limpar} />
+	 *     onMudar={mudarFiltros} />
 	 */
 	import TarefasFiltrosLinha from '$lib/components/projeto-mobile/TarefasFiltrosLinha.svelte';
 	import type { FiltrosDeTarefas } from '$lib/utils/filtrosTarefasMobile';
@@ -25,24 +24,18 @@
 		selo: number;
 		onAjustes: () => void;
 		onMudar: (filtros: FiltrosDeTarefas) => void;
-		onLimpar: () => void;
 	}
 
-	let { filtros, meuId, selo, onAjustes, onMudar, onLimpar }: Props = $props();
+	let { filtros, meuId, selo, onAjustes, onMudar }: Props = $props();
 
 	const PILULAS_DA_PAGINA = ['minhas', 'paraEuValidar', 'alta'] as const;
 </script>
 
-<!-- Com `semResultado` a fileira não mostra números: `mostradas`/`total` só cumprem a assinatura. -->
 <TarefasFiltrosLinha
 	{filtros}
 	{meuId}
 	{selo}
-	mostradas={0}
-	total={0}
 	pilulas={PILULAS_DA_PAGINA}
-	semResultado
 	{onAjustes}
 	{onMudar}
-	{onLimpar}
 />

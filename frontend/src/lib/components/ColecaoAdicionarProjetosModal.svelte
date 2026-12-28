@@ -17,7 +17,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
 	import ColecaoAreasPill from '$lib/components/ColecaoAreasPill.svelte';
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import ColecaoProjectPicker from '$lib/components/ColecaoProjectPicker.svelte';
 	import { adicionarProjeto } from '$lib/api/collections';
 	import { ApiClientError } from '$lib/api/client';
@@ -111,11 +111,12 @@
 <Modal labelId={TITULO_ID} flush maxWidth="max-w-[720px]" onBackdrop={fechar}>
 	<div class="flex max-h-[calc(100dvh-2rem)] flex-col">
 		<div class="relative overflow-hidden px-5 pb-6 pt-6 sm:px-7 {tom.wash}">
-			<ColecaoIconeSvg
+			<ColecaoIcone3d
 				icone={colecao.icone}
 				cor={colecao.cor}
 				size={130}
-				class="pointer-events-none absolute -bottom-9 right-6 opacity-[.13] sm:right-[100px] {tom.tinta}"
+				marcaDagua
+				class="pointer-events-none absolute -bottom-9 right-6 opacity-[.18] sm:right-[100px]"
 			/>
 			<div
 				class="relative z-[1] -mt-1 mb-2 flex items-center justify-end gap-2 sm:absolute sm:right-6 sm:top-6 sm:m-0"
@@ -136,7 +137,7 @@
 				</button>
 			</div>
 			<div class="relative flex max-w-[480px] items-center gap-3">
-				<ColecaoIconeSvg icone={colecao.icone} cor={colecao.cor} size={30} class="shrink-0 {tom.tinta}" />
+				<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={40} class="shrink-0" />
 				<div class="flex min-w-0 flex-col gap-0.5">
 					<h2 id={TITULO_ID} class="m-0 font-heading text-xl font-bold leading-tight text-text-primary">
 						Adicionar projetos

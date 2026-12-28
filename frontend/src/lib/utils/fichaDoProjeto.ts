@@ -59,7 +59,7 @@ export function trilhaDaEegd(projeto: CamposDaEegd): ParteDaEegd[] {
 export interface CampoDaFicha {
 	rotulo: string;
 	valor: string;
-	/** `valor` é o texto de vazio ("Não informado", "Não definido"). */
+	/** `valor` é o texto de vazio ("Não informado", "Sem prioridade", "Não definido"). */
 	vazio: boolean;
 	posicao: 'esquerda' | 'direita' | 'larga';
 }
@@ -107,7 +107,7 @@ export function camposDaFicha({ project, derived }: DadosDaFicha): CampoDaFicha[
 	const curtos = [
 		campo('Status', aparado(project.status)),
 		// Rótulo pelo valor gravado ("media" → "Média"), como o chip do desktop.
-		campo('Prioridade', prioridadeLabel(project.prioridade) ?? ''),
+		campo('Prioridade', prioridadeLabel(project.prioridade) ?? '', VAZIOS_DO_PROJETO.prioridade),
 		campo('Tipo de entrega', aparado(project.delivery_type))
 	];
 	if (!orgao.vazio && cabeEmMeiaColuna(orgao)) curtos.push(orgao);

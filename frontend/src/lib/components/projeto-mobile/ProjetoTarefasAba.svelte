@@ -4,7 +4,7 @@
 	 * 05/12/2026):
 	 *
 	 * - Topo: botão de ajustes com selo + pílulas rápidas "Minhas", "Alta
-	 *   prioridade" e "Criadas por mim"; com filtro, "4 de 26 tarefas · Limpar".
+	 *   prioridade" e "Criadas por mim".
 	 *   As pílulas e a folha "Filtros" são o MESMO estado (`FiltrosDeTarefas`),
 	 *   guardado em memória por projeto (recarregar a página zera).
 	 * - Lista: cartão das abertas terminando em "Nova tarefa +" e o grupo
@@ -200,11 +200,8 @@
 		<TarefasFiltrosLinha
 			{filtros}
 			{meuId}
-			mostradas={filtradas.length}
-			total={universo.length}
 			onAjustes={() => (folhaAberta = true)}
 			onMudar={mudarFiltros}
-			onLimpar={limpar}
 		/>
 		<div class="lista">
 			{#if filtradas.length === 0}
