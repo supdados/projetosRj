@@ -121,7 +121,13 @@ describe('formatarContagem', () => {
 });
 
 describe('contagemDePendentes', () => {
-	const padrao: EscolhasDePendentes = { periodo: 'atrasados', responsavel: '', prioridade: '', busca: '' };
+	const padrao: EscolhasDePendentes = {
+		periodo: 'atrasados',
+		responsavel: '',
+		prioridade: '',
+		busca: '',
+		ordem: 'atraso'
+	};
 
 	it('nas escolhas padrão usa os atrasados do painel (sem chamada nova)', () => {
 		expect(contagemDePendentes({ escolhas: padrao, atrasadosDoPainel: 249, totalEmCache: null })).toBe(249);

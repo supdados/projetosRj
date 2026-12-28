@@ -21,12 +21,12 @@
 	 * textos, na linguagem mobile do app.
 	 *
 	 * - Topo: voltar ao Início (o atalho "Pendentes N ›" de lá), título grande,
-	 *   busca e fileira de filtros (ajustes + Janela, Área, Responsável,
-	 *   Prioridade). Sem a linha "N projetos no foco" do desktop (pedido de
+	 *   busca e fileira de filtros (ajustes + Ordenar por, Janela, Área,
+	 *   Responsável, Prioridade). Sem a linha "N projetos no foco" do desktop (pedido de
 	 *   07/12/2026): "Limpar" fica na folha de ajustes e, sem resultado, no
 	 *   cartão de vazio.
-	 * - Lista: um grupo por projeto, o mais atrasado primeiro (ordem do
-	 *   backend), com as etapas da janela por urgência e "+ N etapas fora do
+	 * - Lista: um grupo por projeto, na ordem escolhida (do backend; o mais
+	 *   atrasado primeiro é a padrão), com as etapas da janela por urgência e "+ N etapas fora do
 	 *   escopo" (`PendentesProjetoMobile`). Rolagem infinita de 15 em 15 (a
 	 *   paginação do desktop).
 	 *
@@ -68,7 +68,8 @@
 		type EtapaPendenteMobile,
 		type FiltrosDePendentes
 	} from '$lib/utils/pendentesMobile';
-	import type { PendingData, PendingPeriodo } from '$lib/types/pendentes';
+	import { ordemDePendentesValida } from '$lib/utils/pendentesOrdem';
+	import type { PendingData, PendingOrdem, PendingPeriodo } from '$lib/types/pendentes';
 	import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
 	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
@@ -79,6 +80,7 @@
 	import PendentesEsqueleto from './PendentesEsqueleto.svelte';
 	import PendentesFiltrosLinha from './PendentesFiltrosLinha.svelte';
 	import PendentesFolhaFiltros from './PendentesFolhaFiltros.svelte';
+	import PendentesFolhaOrdem from './PendentesFolhaOrdem.svelte';
 	import PendentesFolhaPeriodo from './PendentesFolhaPeriodo.svelte';
 	import PendentesMaisPaginas from './PendentesMaisPaginas.svelte';
 	import PendentesProjetoMobile from './PendentesProjetoMobile.svelte';
@@ -93,7 +95,7 @@
 	let { onNovoProjeto, abrindoNovoProjeto = false, recarga }: Props = $props();
 
 	type Estado = 'carregando' | 'pronto' | 'erro';
-	type Folha = 'filtros' | 'periodo' | 'area' | 'responsavel' | null;
+	type Folha = 'filtros' | 'ordem' | 'periodo' | 'area' | 'responsavel' | null;
 
 	/** Mesma espera da busca do desktop (300 ms). */
 	const ATRASO_DA_BUSCA_MS = 300;
@@ -107,10 +109,11 @@
 	let prioridade = $state(lembradas.prioridade);
 	let busca = $state(lembradas.busca);
 	let buscaAplicada = $state(lembradas.busca.trim());
+	let ordem = $state<PendingOrdem>(ordemDePendentesValida(lembradas.ordem));
 
 	const area = $derived($orgaoScope.selectedId);
 	const filtros = $derived<FiltrosDePendentes>({ periodo, responsavel, prioridade, area });
-	const chave = $derived(chaveDePendentes(filtros, buscaAplicada));
+	const chave = $derived(chaveDePendentes(filtros, buscaAplicada, ordem));
 
 	// --- Lista (reabre da memória se for a mesma consulta) ---
 	const restaurada = untrack(() => (memoria?.chave === chave ? memoria : null));
@@ -172,7 +175,7 @@
 		controleMais?.abort();
 		carregandoMais = false;
 		erroAoCarregarMais = false;
-		const doCache = peekPendentes(consultaDePendentes(filtros, buscaAplicada, 1));
+		const doCache = peekPendentes(consultaDePendentes(filtros, buscaAplicada, 1, ordem));
 		if (doCache) aplicarPrimeiraPagina(doCache, false);
 		else {
 			projetos = [];
@@ -191,7 +194,10 @@
 		if (trocouFiltro && window.scrollY > 0) window.scrollTo(0, 0);
 		chaveCarregada = novaChave;
 		try {
-			const dados = await fetchPendentes(consultaDePendentes(filtros, buscaAplicada, 1), controle.signal);
+			const dados = await fetchPendentes(
+				consultaDePendentes(filtros, buscaAplicada, 1, ordem),
+				controle.signal
+			);
 			if (controle.signal.aborted) return;
 			aplicarPrimeiraPagina(dados, revalidando);
 			estado = 'pronto';
@@ -210,7 +216,10 @@
 		carregandoMais = true;
 		erroAoCarregarMais = false;
 		try {
-			const dados = await fetchPendentes(consultaDePendentes(filtros, buscaAplicada, pagina + 1), controle.signal);
+			const dados = await fetchPendentes(
+				consultaDePendentes(filtros, buscaAplicada, pagina + 1, ordem),
+				controle.signal
+			);
 			if (controle.signal.aborted) return;
 			projetos = juntarProjetosPendentes(projetos, projetosDaPagina(dados));
 			pagina = dados.pagination.page;
@@ -224,7 +233,7 @@
 		}
 	}
 
-	// A lista segue a consulta (janela, filtros, busca e a área do escopo).
+	// A lista segue a consulta (janela, filtros, busca, ordem e a área do escopo).
 	$effect(() => {
 		const novaChave = chave;
 		untrack(() => void carregarLista(novaChave));
@@ -264,7 +273,7 @@
 
 	// As escolhas valem até recarregar a página (voltar de uma etapa as mantém).
 	$effect(() => {
-		lembrarEscolhasDePendentes({ periodo, responsavel, prioridade, busca: buscaAplicada });
+		lembrarEscolhasDePendentes({ periodo, responsavel, prioridade, busca: buscaAplicada, ordem });
 	});
 
 	$effect(() => {
@@ -299,6 +308,11 @@
 		periodo = novo;
 	}
 
+	function escolherOrdem(nova: PendingOrdem): void {
+		folha = null;
+		ordem = nova;
+	}
+
 	function aplicarFolha(novos: FiltrosDePendentes, sigla: string | null): void {
 		folha = null;
 		periodo = novos.periodo;
@@ -307,7 +321,7 @@
 		trocarArea(novos.area, sigla);
 	}
 
-	/** O "Limpar filtros" do desktop: janela Atrasados, sem busca nem filtros. */
+	/** O "Limpar filtros" do desktop: janela Atrasados, sem busca nem filtros (a ordem fica). */
 	function limpar(): void {
 		busca = '';
 		buscaAplicada = '';
@@ -339,12 +353,14 @@
 		<CampoBuscaMobile bind:valor={busca} placeholder="Buscar projetos" />
 		<PendentesFiltrosLinha
 			{selo}
+			{ordem}
 			janela={opcoes.janelas[periodo]}
 			janelaAtiva={periodo !== PERIODO_PADRAO}
 			area={pilulaArea}
 			{responsavel}
 			{prioridade}
 			onAjustes={() => (folha = 'filtros')}
+			onOrdem={() => (folha = 'ordem')}
 			onPeriodo={() => (folha = 'periodo')}
 			onArea={() => (folha = 'area')}
 			onResponsavel={() => (folha = 'responsavel')}
@@ -407,12 +423,20 @@
 	open={folha === 'filtros'}
 	aplicados={filtros}
 	busca={buscaAplicada}
+	{ordem}
 	{opcoes}
 	areas={opcoesDeArea}
 	{mostrarArea}
 	siglaGuardada={$orgaoScope.selectedSigla}
 	{comBuscaNaArea}
 	onAplicar={aplicarFolha}
+	onFechar={fecharFolha}
+/>
+
+<PendentesFolhaOrdem
+	open={folha === 'ordem'}
+	valor={ordem}
+	onEscolher={escolherOrdem}
 	onFechar={fecharFolha}
 />
 

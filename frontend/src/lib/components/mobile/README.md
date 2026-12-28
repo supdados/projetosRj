@@ -371,7 +371,9 @@ no toque — a lupa foca uma isca e a busca passa o foco ao campo real).
 ### Pendentes (`$lib/components/pendentes-mobile/`)
 `PendentesMobile` é a `/projetos/pendentes` no celular (atalho "Pendentes N ›" do Início; voltar →
 Início, barra de abas em Início, "+" = Novo projeto). MESMA API (`/api/projetos-pendentes`, SWR) e
-MESMOS textos do desktop: janela (pílula "Atrasados"/"Próximos 7 Dias", folha
+MESMOS textos do desktop: "Ordenar por: …" (pílula com prefixo e folha `PendentesFolhaOrdem`; as
+4 ordens de `$lib/utils/pendentesOrdem`: mais atrasados, prioridade, etapas vencidas e ID do
+projeto; lembrada na sessão, fora do selo e do "Limpar"), janela (pílula "Atrasados"/"Próximos 7 Dias", folha
 `PendentesFolhaPeriodo` com "Projetos Atrasados"…), Área (= escopo do app), Responsável
 (`FolhaEscolhaLista` com "Todos os responsáveis") e Prioridade; folha `PendentesFolhaFiltros` em
 rascunho com "Mostrar N projetos" e "Limpar". Saíram em 07/12/2026, a pedido do usuário: a linha
@@ -434,7 +436,7 @@ cache: fica só "Pendentes ›".
   `textoDeReferencias`); `$lib/utils/buscaMobile`: `destinoDoResultado(item, base)`,
   `juntarPaginasDaBusca`, `temMaisResultados`, `hrefDaBusca`.
 - `$lib/utils/pendentesMobile`: Pendentes no celular — filtros (`FiltrosDePendentes`,
-  `consultaDePendentes`, `contarFiltrosDePendentes`, escolhas lembradas na sessão), rótulos do
+  `consultaDePendentes`, `contarFiltrosDePendentes`, escolhas e ordem lembradas na sessão), rótulos do
   backend com reserva (`opcoesDosPendentes`), `projetosDaPagina` (linhas prontas: código, situação,
   `prazoDaEtapaPendente` — "Venceu há N dias" em vermelho ou a marca do desktop, "Termina em 5
   dias", "Começa amanhã") e a memória de "fora do escopo" aberta (`lerProjetosExpandidos`).

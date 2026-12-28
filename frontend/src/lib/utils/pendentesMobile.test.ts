@@ -167,54 +167,94 @@ describe('filtros de pendentes', () => {
 		expect(periodoValido(null)).toBe('atrasados');
 	});
 
-	it('monta a consulta da API com busca aparada e página', () => {
+	it('monta a consulta da API com busca aparada, página e ordem', () => {
 		expect(
-			consultaDePendentes({ periodo: '7dias', responsavel: 'EPERJ', prioridade: '', area: 12 }, '  painel ', 2)
+			consultaDePendentes({ periodo: '7dias', responsavel: 'EPERJ', prioridade: '', area: 12 }, '  painel ', 2, 'id')
 		).toEqual({
 			periodo: '7dias',
 			search: 'painel',
 			responsavel: 'EPERJ',
 			prioridade: '',
 			orgao: 12,
+			ordenar: 'id',
 			page: 2
 		});
 	});
 
-	it('muda a chave quando qualquer filtro ou a busca muda', () => {
+	it('muda a chave quando qualquer filtro, a busca ou a ordem muda', () => {
 		const base = filtrosPadraoDePendentes();
-		expect(chaveDePendentes(base, ' x ')).toBe(chaveDePendentes(base, 'x'));
-		expect(chaveDePendentes(base, '')).not.toBe(chaveDePendentes({ ...base, area: 1 }, ''));
-		expect(chaveDePendentes(base, '')).not.toBe(chaveDePendentes({ ...base, periodo: '21dias' }, ''));
+		const chave = chaveDePendentes(base, '', 'atraso');
+		expect(chaveDePendentes(base, ' x ', 'atraso')).toBe(chaveDePendentes(base, 'x', 'atraso'));
+		expect(chave).not.toBe(chaveDePendentes({ ...base, area: 1 }, '', 'atraso'));
+		expect(chave).not.toBe(chaveDePendentes({ ...base, periodo: '21dias' }, '', 'atraso'));
+		expect(chave).not.toBe(chaveDePendentes(base, '', 'prioridade'));
 	});
 
 	it('reconhece as escolhas da 1ª visita (busca só de espaços conta como vazia)', () => {
-		const padrao = { periodo: 'atrasados' as const, responsavel: '', prioridade: '', busca: '  ' };
+		const padrao = {
+			periodo: 'atrasados' as const,
+			responsavel: '',
+			prioridade: '',
+			busca: '  ',
+			ordem: 'atraso' as const
+		};
 		expect(escolhasDePendentesSaoAsPadrao(padrao)).toBe(true);
 		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, periodo: '21dias' })).toBe(false);
 		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, responsavel: 'SUPIM' })).toBe(false);
 		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, prioridade: 'alta' })).toBe(false);
 		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, busca: 'rede' })).toBe(false);
+		// Outra ordem lista os mesmos projetos: o número do atalho do Início continua certo.
+		expect(escolhasDePendentesSaoAsPadrao({ ...padrao, ordem: 'vencidas' })).toBe(true);
 	});
 
 	it('monta das escolhas a mesma consulta da 1ª página que a tela usa', () => {
-		const escolhas = { periodo: '14dias' as const, responsavel: 'SUPIM', prioridade: 'alta', busca: ' rede ' };
+		const escolhas = {
+			periodo: '14dias' as const,
+			responsavel: 'SUPIM',
+			prioridade: 'alta',
+			busca: ' rede ',
+			ordem: 'vencidas' as const
+		};
 		expect(consultaDasEscolhasDePendentes(escolhas, 12)).toEqual(
-			consultaDePendentes({ periodo: '14dias', responsavel: 'SUPIM', prioridade: 'alta', area: 12 }, 'rede', 1)
+			consultaDePendentes(
+				{ periodo: '14dias', responsavel: 'SUPIM', prioridade: 'alta', area: 12 },
+				'rede',
+				1,
+				'vencidas'
+			)
 		);
 		expect(
-			consultaDasEscolhasDePendentes({ periodo: 'atrasados', responsavel: '', prioridade: '', busca: '' }, null)
-		).toEqual({ periodo: 'atrasados', search: '', responsavel: '', prioridade: '', orgao: null, page: 1 });
+			consultaDasEscolhasDePendentes(
+				{ periodo: 'atrasados', responsavel: '', prioridade: '', busca: '', ordem: 'atraso' },
+				null
+			)
+		).toEqual({
+			periodo: 'atrasados',
+			search: '',
+			responsavel: '',
+			prioridade: '',
+			orgao: null,
+			ordenar: 'atraso',
+			page: 1
+		});
 	});
 
 	it('lembra as escolhas da sessão (cópia, não referência)', () => {
-		const escolhas = { periodo: '14dias' as const, responsavel: 'SUPIM', prioridade: 'alta', busca: 'rede' };
+		const escolhas = {
+			periodo: '14dias' as const,
+			responsavel: 'SUPIM',
+			prioridade: 'alta',
+			busca: 'rede',
+			ordem: 'id' as const
+		};
 		lembrarEscolhasDePendentes(escolhas);
 		escolhas.responsavel = 'mudou';
 		expect(escolhasDePendentesLembradas()).toEqual({
 			periodo: '14dias',
 			responsavel: 'SUPIM',
 			prioridade: 'alta',
-			busca: 'rede'
+			busca: 'rede',
+			ordem: 'id'
 		});
 	});
 });

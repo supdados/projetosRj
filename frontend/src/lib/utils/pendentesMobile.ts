@@ -3,7 +3,7 @@
  * (`components/pendentes-mobile/`), sobre a MESMA carga do desktop
  * (`GET /api/projetos-pendentes`, `types/pendentes.ts`).
  *
- * O desktop agrupa por PROJETO (o mais atrasado primeiro, ordem do backend) e,
+ * O desktop agrupa por PROJETO (na ordem do backend: `pendentesOrdem`) e,
  * dentro de cada um, lista as etapas da janela ativa por urgência (atrasada →
  * em andamento → próximas); as demais ficam em "+ N etapas fora do escopo".
  * Aqui cada etapa vira uma linha mobile: código "114.3" (o mesmo da tabela do
@@ -21,11 +21,13 @@ import type {
 	PendingData,
 	PendingEtapa,
 	PendingFilters,
+	PendingOrdem,
 	PendingPeriodOption,
 	PendingPeriodo,
 	PendingProjectRow
 } from '$lib/types/pendentes';
 import { pendingStageMark } from '$lib/utils/pendingStageMark';
+import { ORDEM_PADRAO_DE_PENDENTES } from '$lib/utils/pendentesOrdem';
 import { dataCurta, diasEntre } from '$lib/utils/etapasMobile';
 import { hojeIsoUtc, situacaoDaEtapa, type SituacaoEtapa } from '$lib/utils/situacaoMobile';
 
@@ -57,15 +59,17 @@ export function periodoValido(valor: string | null | undefined): PendingPeriodo 
 }
 
 /**
- * Corpo de `fetchPendentes` para os filtros, a busca e a página.
+ * Corpo de `fetchPendentes` para os filtros, a busca, a página e a ordem. A
+ * ordem vem à parte: não é filtro (fora do selo e do "Limpar").
  *
- * Exemplo: `consultaDePendentes({ periodo: '7dias', responsavel: '', prioridade: 'alta', area: 12 }, 'painel', 2)`
- *          → `{ periodo: '7dias', search: 'painel', responsavel: '', prioridade: 'alta', orgao: 12, page: 2 }`
+ * Exemplo: `consultaDePendentes({ periodo: '7dias', responsavel: '', prioridade: 'alta', area: 12 }, 'painel', 2, 'id')`
+ *          → `{ periodo: '7dias', search: 'painel', responsavel: '', prioridade: 'alta', orgao: 12, ordenar: 'id', page: 2 }`
  */
 export function consultaDePendentes(
 	filtros: FiltrosDePendentes,
 	busca: string,
-	pagina: number
+	pagina: number,
+	ordem: PendingOrdem
 ): PendingFilters {
 	return {
 		periodo: filtros.periodo,
@@ -73,14 +77,19 @@ export function consultaDePendentes(
 		responsavel: filtros.responsavel,
 		prioridade: filtros.prioridade,
 		orgao: filtros.area,
+		ordenar: ordem,
 		page: pagina
 	};
 }
 
 /** Identidade da consulta (troca = recomeçar a lista da 1ª página). */
-export function chaveDePendentes(filtros: FiltrosDePendentes, busca: string): string {
+export function chaveDePendentes(
+	filtros: FiltrosDePendentes,
+	busca: string,
+	ordem: PendingOrdem
+): string {
 	const { periodo, responsavel, prioridade, area } = filtros;
-	return JSON.stringify([periodo, responsavel, prioridade, area, busca.trim()]);
+	return JSON.stringify([periodo, responsavel, prioridade, area, busca.trim(), ordem]);
 }
 
 /**
@@ -96,16 +105,17 @@ export function contarFiltrosDePendentes(filtros: FiltrosDePendentes): number {
 	].filter(Boolean).length;
 }
 
-/** Filtros escolhidos na tela (sem a área, que é do app) + a busca digitada. */
+/** Filtros escolhidos na tela (sem a área, que é do app) + a busca digitada e a ordem. */
 export interface EscolhasDePendentes {
 	periodo: PendingPeriodo;
 	responsavel: string;
 	prioridade: string;
 	busca: string;
+	ordem: PendingOrdem;
 }
 
 // Memória das escolhas enquanto a página não recarrega: abrir uma etapa e
-// voltar devolve a pessoa à mesma janela e aos mesmos filtros.
+// voltar devolve a pessoa à mesma janela, aos mesmos filtros e à mesma ordem.
 let escolhasLembradas: EscolhasDePendentes | null = null;
 
 export function lembrarEscolhasDePendentes(escolhas: EscolhasDePendentes): void {
@@ -116,14 +126,21 @@ export function lembrarEscolhasDePendentes(escolhas: EscolhasDePendentes): void 
 export function escolhasDePendentesLembradas(): EscolhasDePendentes {
 	return escolhasLembradas
 		? { ...escolhasLembradas }
-		: { periodo: PERIODO_PADRAO, responsavel: '', prioridade: '', busca: '' };
+		: {
+				periodo: PERIODO_PADRAO,
+				responsavel: '',
+				prioridade: '',
+				busca: '',
+				ordem: ORDEM_PADRAO_DE_PENDENTES
+			};
 }
 
 /**
  * As escolhas são as da 1ª visita (janela Atrasados, sem responsável,
  * prioridade nem busca)? Nesse caso a quantidade de projetos que a tela lista
  * (`summary_counts.total_projects`) é o `projetos_em_atraso` do painel: os
- * dois contam os vigentes com etapa vencida (`services/atraso.py`).
+ * dois contam os vigentes com etapa vencida (`services/atraso.py`). A ordem não
+ * entra: ela muda a sequência, não a quantidade.
  */
 export function escolhasDePendentesSaoAsPadrao(escolhas: EscolhasDePendentes): boolean {
 	return (
@@ -144,8 +161,8 @@ export function consultaDasEscolhasDePendentes(
 	escolhas: EscolhasDePendentes,
 	area: number | null
 ): PendingFilters {
-	const { periodo, responsavel, prioridade, busca } = escolhas;
-	return consultaDePendentes({ periodo, responsavel, prioridade, area }, busca, 1);
+	const { periodo, responsavel, prioridade, busca, ordem } = escolhas;
+	return consultaDePendentes({ periodo, responsavel, prioridade, area }, busca, 1, ordem);
 }
 
 // --- Opções e textos do desktop -------------------------------------------
@@ -321,7 +338,7 @@ function projetoPendente(linha: PendingProjectRow, dados: PendingData): ProjetoP
 	};
 }
 
-/** Os projetos de uma página da API, na ordem dela (mais atrasado primeiro). */
+/** Os projetos de uma página da API, na ordem dela (a escolhida em "Ordenar por"). */
 export function projetosDaPagina(dados: PendingData): ProjetoPendenteMobile[] {
 	return dados.projetos.map((linha) => projetoPendente(linha, dados));
 }

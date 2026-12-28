@@ -12,7 +12,7 @@
 	 *
 	 * Exemplo:
 	 *   <PendentesFolhaFiltros open={folha === 'filtros'} aplicados={filtros} busca={buscaAplicada}
-	 *     {opcoes} areas={opcoesDeArea} {mostrarArea} siglaGuardada={$orgaoScope.selectedSigla}
+	 *     {ordem} {opcoes} areas={opcoesDeArea} {mostrarArea} siglaGuardada={$orgaoScope.selectedSigla}
 	 *     {comBuscaNaArea} onAplicar={aplicar} onFechar={fechar} />
 	 */
 	import { untrack } from 'svelte';
@@ -35,6 +35,7 @@
 		type OpcoesDePendentes
 	} from '$lib/utils/pendentesMobile';
 	import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
+	import type { PendingOrdem } from '$lib/types/pendentes';
 
 	interface Props {
 		open: boolean;
@@ -42,6 +43,8 @@
 		aplicados: FiltrosDePendentes;
 		/** Busca em vigor (entra na contagem do botão). */
 		busca: string;
+		/** Ordem em vigor: não é filtro, mas o cache do "Mostrar" é da consulta com ela. */
+		ordem: PendingOrdem;
 		opcoes: OpcoesDePendentes;
 		/** Árvore de áreas do usuário (a do escopo do app). */
 		areas: OrgaoSelectOption[];
@@ -58,6 +61,7 @@
 		open,
 		aplicados,
 		busca,
+		ordem,
 		opcoes,
 		areas,
 		mostrarArea,
@@ -98,7 +102,7 @@
 	// "Mostrar N projetos": o total do rascunho (do cache quando já buscado).
 	$effect(() => {
 		if (!open) return;
-		const consulta = consultaDePendentes({ ...rascunho }, busca, 1);
+		const consulta = consultaDePendentes({ ...rascunho }, busca, 1, ordem);
 		const emCache = peekPendentes(consulta);
 		totalDoRascunho = emCache?.summary_counts.total_projects ?? null;
 		if (emCache) return;
