@@ -5,6 +5,7 @@ import {
 	alternarEscolha,
 	alternarPessoa,
 	contextoDaTarefa,
+	dataDoArquivamento,
 	erroDeTamanhoDoAnexo,
 	filtrarPessoas,
 	linhaDeSituacao,
@@ -264,5 +265,19 @@ describe('contexto da folha de comentário', () => {
 
 	it('descrição vazia vira texto vazio', () => {
 		expect(contextoDaTarefa('  \n ')).toBe('');
+	});
+});
+
+describe('dataDoArquivamento', () => {
+	it('arquivada: a data, no formato de "Criada em"', () => {
+		expect(dataDoArquivamento({ is_archived: true, archived_at: '2026-12-11T15:00:00Z' })).toBe('11/12/2026');
+	});
+
+	it('não arquivada: sem a célula, mesmo com data antiga gravada', () => {
+		expect(dataDoArquivamento({ is_archived: false, archived_at: '2026-12-11T15:00:00Z' })).toBeNull();
+	});
+
+	it('arquivada sem data gravada continua indicada', () => {
+		expect(dataDoArquivamento({ is_archived: true, archived_at: null })).toBe('—');
 	});
 });

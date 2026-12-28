@@ -73,7 +73,7 @@ function makePayload(id: number): TaskDrawerPayload {
 			project: null,
 			comentarios: [],
 			anexos: [],
-			permissions: { can_finalize: true, can_edit: true, can_delete: true }
+			permissions: { can_finalize: true, can_edit: true, can_edit_project: true, can_delete: true }
 		}
 	} as TaskDrawerPayload;
 }

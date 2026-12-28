@@ -5,8 +5,7 @@ import {
 	ROTULOS_DAS_ACOES_DO_COMENTARIO,
 	acoesDoAnexo,
 	acoesDoComentario,
-	confirmacaoDeExcluirAnexo,
-	podeAdicionarAnexo
+	confirmacaoDeExcluirAnexo
 } from './acoesComentarioAnexoMobile';
 
 describe('acoesDoComentario', () => {
@@ -30,17 +29,6 @@ describe('acoesDoAnexo', () => {
 
 	it('quem não edita: sem folha (o toque abre o arquivo)', () => {
 		expect(acoesDoAnexo({ can_edit: false })).toEqual([]);
-	});
-});
-
-describe('podeAdicionarAnexo', () => {
-	it('quem edita a tarefa vê "Adicionar anexo"', () => {
-		expect(podeAdicionarAnexo({ can_edit: true })).toBe(true);
-	});
-
-	// Regressão da dúvida 40 (07/12/2026): aparecia para todos no celular.
-	it('quem não edita não vê, como no drawer do desktop', () => {
-		expect(podeAdicionarAnexo({ can_edit: false })).toBe(false);
 	});
 });
 

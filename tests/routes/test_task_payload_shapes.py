@@ -114,7 +114,12 @@ def test_quick_add_de_etapa_devolve_card_com_permissoes(client_user, seed_data):
     assert tarefas, "seed deveria ter ao menos uma tarefa na etapa"
     for tarefa in tarefas:
         assert set(tarefa) == TASK_CARD_KEYS
-        assert set(tarefa["permissions"]) == {"can_finalize", "can_delete", "is_author"}
+        assert set(tarefa["permissions"]) == {
+            "can_finalize",
+            "can_delete",
+            "is_author",
+            "can_edit_project",
+        }
 
 
 def test_hub_de_tarefas_devolve_card_com_rotulos_de_etapa(client_user, seed_data):
@@ -130,6 +135,7 @@ def test_hub_de_tarefas_devolve_card_com_rotulos_de_etapa(client_user, seed_data
                 "etapa_display_id",
                 "is_first_of_stage",
             }
+            assert set(tarefa["permissions"]) == {"can_finalize", "can_edit_project"}
 
 
 def test_dashboard_recentes_usam_o_card_canonico(client_user, seed_data):
@@ -157,6 +163,7 @@ def test_drawer_detail_soma_contexto_comentarios_e_anexos(client_user, seed_data
     }
     assert set(data["detail"]["permissions"]) == {
         "can_edit",
+        "can_edit_project",
         "can_finalize",
         "can_delete",
     }

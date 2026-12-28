@@ -16,6 +16,7 @@
 	import type { TaskAssignee } from '$lib/types/tasks';
 	import type { TaskComment } from '$lib/types/taskDrawer';
 	import { fetchTaskCandidates } from '$lib/api/tasks';
+	import { podeAnexar } from '$lib/utils/permissaoDaTarefa';
 	import {
 		formatCommentDate,
 		segmentsFromMentions,
@@ -49,6 +50,7 @@
 
 	const comments = $derived($store.detail?.comentarios ?? []);
 	const taskId = $derived($store.detail?.id ?? null);
+	const canAttach = $derived(podeAnexar($store.detail?.permissions));
 
 	// ── Composer ──────────────────────────────────────────────────────────────
 	let draft = $state('');
@@ -553,24 +555,26 @@
 						>
 							<i class="fas fa-at text-xs" aria-hidden="true"></i>
 						</button>
-						<button
-							type="button"
-							onclick={pickAttachment}
-							disabled={uploading}
-							title="Anexar arquivo"
-							aria-label="Anexar arquivo"
-							class="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
-						>
-							{#if uploading}<i class="fas fa-spinner fa-spin text-xs" aria-hidden="true"></i>{:else}<AppIcon id="anexo" size={14} />{/if}
-						</button>
-						<input
-							bind:this={fileInput}
-							type="file"
-							class="sr-only"
-							onchange={onAttachChange}
-							aria-hidden="true"
-							tabindex="-1"
-						/>
+						{#if canAttach}
+							<button
+								type="button"
+								onclick={pickAttachment}
+								disabled={uploading}
+								title="Anexar arquivo"
+								aria-label="Anexar arquivo"
+								class="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
+							>
+								{#if uploading}<i class="fas fa-spinner fa-spin text-xs" aria-hidden="true"></i>{:else}<AppIcon id="anexo" size={14} />{/if}
+							</button>
+							<input
+								bind:this={fileInput}
+								type="file"
+								class="sr-only"
+								onchange={onAttachChange}
+								aria-hidden="true"
+								tabindex="-1"
+							/>
+						{/if}
 					</div>
 					<div class="inline-flex items-center gap-1.5">
 						{#if composing && comments.length === 0}

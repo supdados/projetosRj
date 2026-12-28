@@ -690,6 +690,7 @@ def serialize_task_card(
     *,
     with_manage_permissions: bool = False,
     with_context_labels: bool = False,
+    can_edit_project: bool | None = None,
     counts: TaskCardCounts | None = None,
 ) -> dict[str, Any]:
     """Serializa uma tarefa no formato de "card" para listas/dashboard/Kanban.
@@ -712,6 +713,9 @@ def serialize_task_card(
         with_context_labels: soma os rótulos de contexto do composer
             (``etapa_descricao``/``project_orgao_sigla``, ``project_titulo`` com
             fallback ``"Sem projeto"``).
+        can_edit_project: soma ``permissions.can_edit_project`` com este valor
+            (hub e tarefas da etapa, para o clipe de anexar). Quem lista calcula
+            uma vez por projeto e repassa; ``None`` deixa a chave de fora.
         counts: Agregados de ``task_card_counts`` para listagens; evita carregar
             o conteúdo de comentários/anexos apenas para contá-los.
 
@@ -729,6 +733,8 @@ def serialize_task_card(
     if with_manage_permissions:
         card["permissions"]["can_delete"] = bool(flags["can_delete"])
         card["permissions"]["is_author"] = bool(flags["is_author"])
+    if can_edit_project is not None:
+        card["permissions"]["can_edit_project"] = can_edit_project
     if with_context_labels:
         card.update(_task_context_labels(task))
     return card
@@ -859,8 +865,10 @@ def serialize_task_detail(
     UX-only) e SOMA o contexto do drawer que o card não traz: o vínculo de
     etapa/projeto (para o cabeçalho de contexto), a lista de ``comentarios`` e de
     ``anexos`` (serializados sem segredos) e o bloco autoritativo de
-    ``permissions`` ``{can_edit, can_finalize, can_delete}`` derivado server-side
-    (``task_permission_flags``). Task e TaskItem são a MESMA tabela.
+    ``permissions`` ``{can_edit, can_edit_project, can_finalize, can_delete}``
+    derivado server-side. ``can_edit`` = autor ou admin (``task_permission_flags``);
+    ``can_edit_project`` = escreve na tarefa (``_can_edit_task``, rank >= editor).
+    Task e TaskItem são a MESMA tabela.
 
     NUNCA expõe segredos: ``stored_filename`` do anexo (caminho físico) e
     ``password_hash``/credenciais de autores ficam de fora.
@@ -914,6 +922,7 @@ def serialize_task_detail(
             ],
             "permissions": {
                 "can_edit": bool(perms.get("can_edit", perms.get("can_manage", False))),
+                "can_edit_project": bool(perms.get("can_edit_project", False)),
                 "can_finalize": bool(perms.get("can_finalize", False)),
                 "can_delete": bool(perms.get("can_delete", False)),
             },

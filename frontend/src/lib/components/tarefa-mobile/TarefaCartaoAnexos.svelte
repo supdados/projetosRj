@@ -5,8 +5,8 @@
 	 * "Adicionar anexo +". Quem chama escolhe o arquivo e envia
 	 * (`POST /api/tarefas/<id>/anexos`); o cartão mostra "Enviando…" e o erro.
 	 *
-	 * "Adicionar anexo" só com `onAdicionar` (quem edita a tarefa,
-	 * `podeAdicionarAnexo`, como o drawer do desktop). Sem ele e sem anexos o
+	 * "Adicionar anexo" só com `onAdicionar` (quem edita o projeto,
+	 * `podeAnexar`, como o drawer do desktop). Sem ele e sem anexos o
 	 * cartão não aparece (ficaria um cartão vazio).
 	 *
 	 * Com `onEscolher` (quem pode excluir anexo, `acoesDoAnexo`), cada anexo
@@ -24,7 +24,7 @@
 		anexos: readonly TaskAttachment[];
 		enviando?: boolean;
 		erro?: string | null;
-		/** Escolher o arquivo; ausente = sem a linha "Adicionar anexo" (quem não edita). */
+		/** Escolher o arquivo; ausente = sem a linha "Adicionar anexo" (quem só lê). */
 		onAdicionar?: () => void;
 		/** Toque num anexo quando há ações (abre a folha); ausente = link para o arquivo. */
 		onEscolher?: (anexo: TaskAttachment) => void;

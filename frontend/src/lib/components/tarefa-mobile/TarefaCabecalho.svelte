@@ -4,8 +4,9 @@
 	 * em 07/12/2026): voltar, "Tarefa #561" (o título do drawer do desktop) e o
 	 * "⋯" (só com alguma ação permitida) numa linha (`TopoMobile`) e, embaixo, o
 	 * cabeçalho em cartão (`TopoDoDetalheMobile`): a situação numa pílula na cor do chip de
-	 * status do desktop, que abre a folha de situação para todos (a folha
-	 * trava Finalizada para quem não criou, como antes); a descrição como foi
+	 * status do desktop, que abre a folha de situação para quem edita o projeto
+	 * (a folha trava Finalizada para quem não criou); para quem só lê a pílula é
+	 * texto parado, sem `onSituacao`; a descrição como foi
 	 * gravada, num estilo só (sem nome derivado nem chapéu: pedido do usuário
 	 * de 07/12/2026), em até 4 linhas com "Ler mais", que abre o texto inteiro
 	 * no próprio cartão ("Ler menos" recolhe); no pé, o projeto e o código da etapa ("3.19"), que abre a
@@ -36,7 +37,8 @@
 		onVoltar: () => void;
 		/** Abre a folha de ações; ausente = sem "⋯" (nenhuma ação permitida). */
 		onAcoes?: () => void;
-		onSituacao: () => void;
+		/** Abre a folha de situação; ausente = pílula parada (quem só lê). */
+		onSituacao?: () => void;
 		/** Toque no pé (projeto · etapa); ausente = pé parado. */
 		onPe?: () => void;
 	}

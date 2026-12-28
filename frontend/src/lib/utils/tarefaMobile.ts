@@ -18,6 +18,7 @@ import {
 	normalizeStatus,
 	type TaskStatus
 } from '$lib/utils/taskStatus';
+import { formatIsoDateBRLocalTz } from '$lib/utils/dateFormat';
 import { prioridadeLabel } from '$lib/utils/taskLabels';
 import type { TaskAssignee, TaskCard, TaskHubData } from '$lib/types/tasks';
 
@@ -164,6 +165,21 @@ export function resumoDosResponsaveis(responsaveis: readonly TaskAssignee[]): {
 /** Rótulo da linha: "Responsável" com até um, "Responsáveis" com mais. */
 export function rotuloDosResponsaveis(quantidade: number): string {
 	return quantidade > 1 ? 'Responsáveis' : 'Responsável';
+}
+
+/**
+ * Valor de "Arquivada em" na grade da tarefa; `null` = não arquivada (sem a
+ * célula). Arquivada sem data gravada mostra "—", como "Criada em".
+ *
+ * Exemplo: `dataDoArquivamento({ is_archived: true, archived_at: '2026-12-11T15:00:00Z' })`
+ *          → `'11/12/2026'`
+ */
+export function dataDoArquivamento(tarefa: {
+	is_archived: boolean;
+	archived_at: string | null;
+}): string | null {
+	if (!tarefa.is_archived) return null;
+	return formatIsoDateBRLocalTz(tarefa.archived_at) ?? '—';
 }
 
 /** Texto sem acento e em minúsculas, para a busca de pessoas. */

@@ -32,6 +32,7 @@ from ..orgao_scope import (
     sanitize_orgao_filter_for_current_user,
 )
 from ..tasks.hub import HUB_GROUPS_PER_PAGE, build_task_hub_context
+from ..tasks.permissions import _can_edit_project_in_tasks
 from ..tasks.queries import _read_task_filter_values
 from .envelope import fail, ok
 from .negotiation import api_login_required
@@ -57,6 +58,10 @@ def _serialize_hub_group(
     a partir dos atributos ``hub_*`` definidos pelo agrupador, para que o cliente
     monte os subgrupos por etapa sem recalcular a hierarquia.
 
+    ``permissions.can_edit_project`` sai de UMA consulta de permissão por grupo:
+    o grupo é um projeto só. No grupo "Sem projeto" vale para todas, porque a
+    tarefa avulsa só aparece para quem pode escrever nela (autor ou admin).
+
     Args:
         group: Item de ``context["groups"]`` — dict com ``project_*`` e ``tasks``.
 
@@ -64,8 +69,12 @@ def _serialize_hub_group(
         ``dict`` JSON-safe com os dados do projeto e a lista de tarefas.
     """
     tasks = []
+    project = group["tasks"][0].project if group["tasks"] else None
+    can_edit_project = _can_edit_project_in_tasks(project)
     for task in group["tasks"]:
-        card = serialize_task_card(task, counts=counts[task.id])
+        card = serialize_task_card(
+            task, can_edit_project=can_edit_project, counts=counts[task.id]
+        )
         card["etapa_titulo"] = getattr(task, "hub_stage_titulo", None)
         card["etapa_display_id"] = getattr(task, "hub_stage_display_id", None) or None
         card["is_first_of_stage"] = bool(getattr(task, "hub_is_first_of_stage", False))

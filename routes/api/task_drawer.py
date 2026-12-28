@@ -55,6 +55,7 @@ from ..tasks.queries import serialize_assignee, set_task_assignees
 from ..tasks.permissions import (
     FINALIZE_DENIED_MESSAGE,
     _audit_denied_task_action,
+    _can_edit_task,
     _can_manage_task_restricted_actions,
     api_task_denial,
     task_permission_flags,
@@ -131,6 +132,9 @@ def _drawer_detail_payload(task: Task) -> dict[str, Any]:
     permissions = task_permission_flags(task)
     permissions = {
         "can_edit": bool(permissions["can_delete"]),
+        # `can_edit` é autoria (autor/admin). Mudar a situação e anexar seguem o
+        # rank no projeto: a MESMA função que recusa essas escritas.
+        "can_edit_project": _can_edit_task(g.user, task),
         "can_finalize": bool(permissions["can_finalize"]),
         "can_delete": bool(permissions["can_delete"]),
     }
@@ -147,7 +151,7 @@ def api_tarefa_detalhe(task_id: int) -> Response | tuple[Response, int]:
 
     Inclui campos editáveis, status/prioridade/tipo/responsável, contexto de
     etapa/projeto, comentários, anexos e ``permissions`` ``{can_edit,
-    can_finalize, can_delete}`` derivados server-side. 404 (inexistente), 403
+    can_edit_project, can_finalize, can_delete}`` derivados server-side. 404 (inexistente), 403
     (fora de escopo), 401 JSON sem sessão.
 
     Args:

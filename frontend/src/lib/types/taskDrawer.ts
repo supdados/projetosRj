@@ -17,7 +17,10 @@ import type { BoardCard } from '$lib/types/board';
 
 /** Bloco autoritativo de permissões do drawer (derivado server-side). */
 export interface TaskDrawerPermissions {
+	/** Autor da tarefa ou admin (descrição, prioridade, tipo, responsáveis, excluir anexo). */
 	can_edit: boolean;
+	/** Escreve na tarefa: editor do projeto (situação, anexar), ou autor/admin na avulsa. */
+	can_edit_project: boolean;
 	can_finalize: boolean;
 	can_delete: boolean;
 }

@@ -200,6 +200,7 @@ export interface StageTaskCard {
 		can_finalize: boolean;
 		can_delete: boolean;
 		is_author: boolean;
+		can_edit_project: boolean;
 	};
 }
 
