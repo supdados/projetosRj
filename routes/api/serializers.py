@@ -1071,10 +1071,10 @@ def serialize_cronograma_projeto(row: dict[str, Any]) -> dict[str, Any]:
     """Serializa uma linha do Gantt da coleção (``CronogramaProjeto``).
 
     Recebe a linha pronta de
-    ``services.project_collections.colecao_cronograma_rows`` (2 queries fixas;
-    sem consulta a banco aqui) — inclusive a faixa ``barra`` de cada etapa, que
-    é decisão do backend. ``sem_data`` conta as etapas omitidas por não terem
-    nenhuma data.
+    ``services.project_collections.colecao_cronograma_rows`` (queries fixas; sem
+    consulta a banco aqui) — inclusive a faixa ``barra`` e a ``posicao`` de cada
+    etapa, que são decisão do backend. ``sem_data`` conta as etapas omitidas por
+    não terem nenhuma data.
 
     Args:
         row: ``dict`` com ``id``/``nome``/``orgao_sigla``/``sem_data``/``etapas``.
@@ -1094,6 +1094,7 @@ def serialize_cronograma_projeto(row: dict[str, Any]) -> dict[str, Any]:
 def _serialize_cronograma_etapa(etapa: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": etapa["id"],
+        "posicao": etapa["posicao"],
         "nome": etapa["nome"],
         "data_inicio": _iso_or_none(etapa["data_inicio"]),
         "data_fim": _iso_or_none(etapa["data_fim"]),

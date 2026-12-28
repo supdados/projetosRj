@@ -9,7 +9,8 @@
 	 * 3. "Próximos prazos": etapas abertas no prazo, o prazo mais perto primeiro
 	 *    (5 à vista).
 	 *
-	 * Cada etapa mostra o projeto e o prazo e abre o detalhe dela
+	 * Cada etapa mostra o código e o nome ("3.19 - nome", como na aba Etapas do
+	 * projeto), o projeto e o prazo, e abre o detalhe dela
 	 * (`/projetos/<id>?etapa=<id>`). As listas vêm do cronograma da coleção;
 	 * enquanto ele carrega, só o andamento aparece.
 	 *
@@ -60,7 +61,11 @@
 	<div class="cartao" id={controla}>
 		{#each todas ? etapas : etapas.slice(0, aVista) as etapa (etapa.id)}
 			{@const prazo = prazoDaEtapaDoResumo(etapa, hojeIso)}
-			<LinhaLista rotulo={etapa.nome} href={`${base}/projetos/${etapa.projetoId}?etapa=${etapa.id}`}>
+			<LinhaLista
+				rotulo={etapa.nome}
+				codigo={etapa.codigo}
+				href={`${base}/projetos/${etapa.projetoId}?etapa=${etapa.id}`}
+			>
 				{#snippet icone()}<IconeSituacao tipo="etapa" situacao={etapa.situacao} />{/snippet}
 				{#snippet detalhe()}
 					{etapa.projetoNome}{#if prazo}{' · '}<span class:perigo={prazo.perigo}>{prazo.texto}</span>{/if}

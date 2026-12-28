@@ -80,6 +80,7 @@ from services.collection_shares import (
     auditar_item_colecao,
     auditar_item_se_compartilhada,
 )
+from services.etapa_positions import build_etapa_position_map
 from time_utils import utc_now
 
 MAX_COLECOES_CUSTOM = 20
@@ -491,11 +492,13 @@ def colecao_project_rows(
 def colecao_cronograma_rows(
     colecao: ProjectCollection, viewer: User
 ) -> list[dict[str, Any]]:
-    """Linhas do Gantt da coleção (tela 3c) em 2 queries fixas.
+    """Linhas do Gantt da coleção (tela 3c) em número fixo de queries.
 
     Um item por projeto VISÍVEL ao viewer, na ordem da coleção, com as etapas de
     workflow datadas e a faixa (``barra``) já classificada. Etapa sem nenhuma
-    data não vira barra: entra só no contador ``sem_data`` do projeto. Exemplo:
+    data não vira barra: entra só no contador ``sem_data`` do projeto. A
+    ``posicao`` conta TODAS as etapas do projeto (reuniões e sem data
+    inclusive), para o código "projeto.posição" ser o do Detalhe. Exemplo:
     ``linhas = colecao_cronograma_rows(colecao, g.user)``.
     """
     projetos = [
@@ -505,8 +508,12 @@ def colecao_cronograma_rows(
     por_id = {projeto["id"]: projeto for projeto in projetos}
     # hoje_utc(): mesmo relógio UTC do critério de atraso, não o do processo.
     hoje = hoje_utc()
+    posicoes = build_etapa_position_map(por_id)
     for etapa in _cronograma_etapas(list(por_id)):
-        _acumular_etapa_no_cronograma(por_id[etapa.project_id], etapa, hoje)
+        # .get: etapa criada entre as duas consultas sai sem posição, não em erro.
+        _acumular_etapa_no_cronograma(
+            por_id[etapa.project_id], etapa, posicoes.get(etapa.id), hoje
+        )
     return projetos
 
 
@@ -522,7 +529,7 @@ def _cronograma_projeto_dict(row: Any) -> dict[str, Any]:
 
 
 def _acumular_etapa_no_cronograma(
-    projeto: dict[str, Any], etapa: Etapa, hoje: datetime.date
+    projeto: dict[str, Any], etapa: Etapa, posicao: int | None, hoje: datetime.date
 ) -> None:
     if etapa.data_inicio is None and etapa.data_fim is None:
         projeto["sem_data"] += 1
@@ -530,6 +537,7 @@ def _acumular_etapa_no_cronograma(
     projeto["etapas"].append(
         {
             "id": etapa.id,
+            "posicao": posicao,
             "nome": etapa.descricao,
             "data_inicio": etapa.data_inicio,
             "data_fim": etapa.data_fim,

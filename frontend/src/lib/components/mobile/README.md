@@ -427,7 +427,8 @@ cache: fica só "Pendentes ›".
   `faixasDoAndamento` (concluídas · vigentes · atrasadas · não iniciadas, cores da capa),
   `percentualConcluido`, `etapasAtrasadasDaColecao` / `proximosPrazosDaColecao` (do cronograma da
   coleção), `prazoDaEtapaDoResumo` ("venceu há 12 dias" em vermelho / "até 15/12") e a aba lembrada
-  por coleção (`abaLembradaDaColecao`).
+  por coleção (`abaLembradaDaColecao`). O `codigo` da etapa ("3.19") usa a `posicao` que o servidor
+  manda, a mesma da aba Etapas; nunca o lugar na lista, que não tem reuniões nem etapas sem data.
 - `$lib/utils/etapasMobile` → `textoDoVencimento(fimIso, hojeIso)`: "Venceu há 12 dias", o texto ÚNICO de
   prazo vencido no celular (Etapas, Resumo, detalhe da etapa, Pendentes e coleção; 28/12/2026). Nunca
   "Venceu em dd/mm".

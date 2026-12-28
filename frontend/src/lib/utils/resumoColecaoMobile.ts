@@ -64,6 +64,8 @@ export function percentualConcluido(etapas: EtapasDaColecao): number | null {
 /** Etapa de algum projeto da coleção, numa lista do Resumo. */
 export interface EtapaDoResumo {
 	id: number;
+	/** "3.19", o mesmo da aba Etapas do projeto; `null` se o servidor não mandou a posição. */
+	codigo: string | null;
 	nome: string;
 	projetoId: number;
 	projetoNome: string;
@@ -85,6 +87,7 @@ function etapasDoCronograma(cronograma: CollectionCronogramaData, barras: readon
 			.filter((etapa) => barras.includes(etapa.barra))
 			.map((etapa) => ({
 				id: etapa.id,
+				codigo: etapa.posicao ? `${projeto.id}.${etapa.posicao}` : null,
 				nome: etapa.nome?.trim() || 'Etapa sem nome',
 				projetoId: projeto.id,
 				projetoNome: projeto.nome?.trim() || 'Projeto sem nome',

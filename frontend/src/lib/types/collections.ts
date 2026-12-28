@@ -221,6 +221,8 @@ export type BarraEtapa = 'concluida' | 'execucao' | 'vencida' | 'prevista';
  */
 export interface CronogramaEtapa {
 	id: number;
+	/** Lugar (1-based) entre TODAS as etapas do projeto, como no Detalhe; ausente = servidor antigo. */
+	posicao?: number | null;
 	nome: string;
 	/** ISO YYYY-MM-DD; `null` só teoricamente — etapa sem data não entra no array. */
 	data_inicio: string | null;

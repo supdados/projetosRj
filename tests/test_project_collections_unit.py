@@ -37,6 +37,8 @@ from models import (
     UserOrgao,
     db,
 )
+from routes.api.etapa_payload import project_etapas_payload
+from routes.api.serializers import serialize_cronograma_projeto
 from services.authorization import (
     PAPEL_LEITOR,
     PAPEL_RANK,
@@ -1505,6 +1507,50 @@ def test_cronograma_ignora_reuniao_google(app, cenario, dono):
         projeto = colecao_cronograma_rows(colecao, dono)[0]
         assert len(projeto["etapas"]) == 1
         assert projeto["sem_data"] == 0
+
+
+def test_cronograma_posicao_conta_etapas_que_ele_deixa_de_fora(app, cenario, dono):
+    """O código "projeto.posição" do celular é o da aba Etapas do Detalhe.
+
+    Sem data e reunião no meio, ``ordem`` repetida e com buraco: contar pela
+    lista do cronograma daria 1, 2, 3.
+    """
+    with app.test_request_context("/"):
+        project_id = cenario["visivel_id"]
+        colecao = _add_colecao(dono.id, "Cronograma")
+        _add_item(colecao.id, project_id, ordem=0)
+        primeira = _add_etapa(project_id, done=False, ordem=0)
+        _add_etapa(project_id, done=False, ordem=1, data_inicio=None, data_fim=None)
+        terceira = _add_etapa(project_id, done=False, ordem=2)
+        _add_etapa(project_id, done=False, ordem=2, entry_type="google_meeting")
+        quinta = _add_etapa(project_id, done=False, ordem=9)
+        db.session.commit()
+
+        etapas = colecao_cronograma_rows(colecao, dono)[0]["etapas"]
+        assert {etapa["id"]: etapa["posicao"] for etapa in etapas} == {
+            primeira.id: 1,
+            terceira.id: 3,
+            quinta.id: 5,
+        }
+        detalhe = project_etapas_payload(db.session.get(Project, project_id))
+        no_detalhe = {item["id"]: lugar for lugar, item in enumerate(detalhe, 1)}
+        assert all(no_detalhe[e["id"]] == e["posicao"] for e in etapas)
+
+
+def test_cronograma_serializado_leva_a_posicao_da_etapa():
+    etapa = {
+        "id": 8101,
+        "posicao": 19,
+        "nome": "Homologação",
+        "data_inicio": datetime.date(2026, 8, 1),
+        "data_fim": None,
+        "barra": BARRA_EXECUCAO,
+    }
+    linha = {"id": 3, "nome": "P", "orgao_sigla": None, "sem_data": 0}
+
+    assert serialize_cronograma_projeto({**linha, "etapas": [etapa]})["etapas"] == [
+        {**etapa, "data_inicio": "2026-08-01"}
+    ]
 
 
 def test_cronograma_traz_so_projeto_visivel_na_ordem_da_colecao(

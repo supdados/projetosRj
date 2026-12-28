@@ -89,6 +89,29 @@ describe('listas do cronograma', () => {
 	});
 });
 
+describe('código da etapa', () => {
+	const comPosicoes = (posicoes: Readonly<Record<number, number | null>>): CollectionCronogramaData => ({
+		projetos: cronograma.projetos.map((projeto) => ({
+			...projeto,
+			etapas: projeto.etapas.map((etapa) => ({ ...etapa, posicao: posicoes[etapa.id] }))
+		}))
+	});
+
+	it('"projeto.posição" com a posição do servidor, não o lugar na lista', () => {
+		const dados = comPosicoes({ 30: 19, 31: 21, 100: 4, 101: 7 });
+		expect(etapasAtrasadasDaColecao(dados).map((e) => e.codigo)).toEqual(['10.4', '3.19']);
+		expect(proximosPrazosDaColecao(dados).map((e) => e.codigo)).toEqual(['10.7', '3.21']);
+	});
+
+	it('servidor antigo, sem a posição: etapa sem código', () => {
+		expect(etapasAtrasadasDaColecao(cronograma).map((e) => e.codigo)).toEqual([null, null]);
+		expect(etapasAtrasadasDaColecao(comPosicoes({ 30: null, 100: null })).map((e) => e.codigo)).toEqual([
+			null,
+			null
+		]);
+	});
+});
+
 describe('aba lembrada', () => {
 	it('abre no Resumo e lembra a aba por coleção', () => {
 		expect(abaLembradaDaColecao(7)).toBe('resumo');
