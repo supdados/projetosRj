@@ -11,6 +11,9 @@
 	 * quê: `acoesDaEtapa`). Excluída a etapa, a tela vai para a aba Etapas
 	 * (`saidaDaEtapaExcluida`); falha sai no aviso do app, como no desktop.
 	 *
+	 * Cada gravação termina num aviso só: "Etapa excluída" ou, na edição, o de
+	 * `avisoDaEdicao` (com o início mudado, depois da resposta da cascata).
+	 *
 	 * As outras etapas (posição e o código "114.3" da confirmação) vêm do
 	 * detalhe do projeto em cache no momento do toque: o detalhe da etapa só
 	 * recebe a própria etapa.
@@ -36,6 +39,7 @@
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
 	import {
+		AVISO_DE_ETAPA_EXCLUIDA,
 		ROTULOS_DAS_ACOES_DA_ETAPA,
 		itensDaFolha,
 		confirmacaoDeExcluirEtapa,
@@ -44,10 +48,12 @@
 	} from '$lib/utils/acoesDoDetalheMobile';
 	import {
 		CONFIRMACAO_DA_CASCATA,
+		avisoDaEdicao,
 		gravarEdicaoDaEtapa,
 		rascunhoDaEtapa,
 		type ApiDaEdicaoDaEtapa,
-		type RascunhoDaEtapa
+		type RascunhoDaEtapa,
+		type RespostaDaCascata
 	} from '$lib/utils/edicaoEtapaMobile';
 	import { codigosDasEtapas, etapasDoFluxo } from '$lib/utils/etapasMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
@@ -135,6 +141,7 @@
 				gravou = true;
 			});
 			vista = null;
+			avisarEdicao(dias, 'pendente');
 			await onRecarregar();
 			oferecerCascata(dias);
 		} catch (falha) {
@@ -145,6 +152,11 @@
 		}
 	}
 
+	function avisarEdicao(dias: number, resposta: RespostaDaCascata): void {
+		const texto = avisoDaEdicao(dias, resposta);
+		if (texto !== null) avisoMobile.mostrar({ texto });
+	}
+
 	/** Como o desktop: só quando o início andou (`daysDiff` do servidor). */
 	function oferecerCascata(dias: number): void {
 		if (dias === 0) return;
@@ -152,12 +164,18 @@
 		vista = 'cascata';
 	}
 
+	/** "Manter como está": as outras etapas ficam, mas esta já foi gravada. */
+	function dispensarCascata(): void {
+		vista = null;
+		avisarEdicao(diasDaCascata, 'manter');
+	}
+
 	async function aplicarCascata(): Promise<void> {
 		vista = null;
 		try {
 			await cascadeDates(projetoId, { etapa_id: etapa.id, days_diff: diasDaCascata });
 			await onRecarregar();
-			avisoMobile.mostrar({ texto: 'Datas subsequentes atualizadas.' });
+			avisarEdicao(diasDaCascata, 'atualizar');
 		} catch (falha) {
 			if (!semSessao(falha)) flash.danger(mensagemDoErro(falha, 'Não foi possível concluir a ação.'));
 		}
@@ -183,6 +201,7 @@
 		// Recarrega antes de sair: a aba Etapas já chega sem a etapa excluída.
 		await onRecarregar().catch(() => undefined);
 		sairDaEtapaExcluida();
+		avisoMobile.mostrar({ texto: AVISO_DE_ETAPA_EXCLUIDA });
 	}
 
 	function sairDaEtapaExcluida(): void {
@@ -232,5 +251,5 @@
 	rotuloConfirmar={CONFIRMACAO_DA_CASCATA.rotuloConfirmar}
 	rotuloCancelar={CONFIRMACAO_DA_CASCATA.rotuloCancelar}
 	onConfirmar={aplicarCascata}
-	onCancelar={() => (vista = null)}
+	onCancelar={dispensarCascata}
 />

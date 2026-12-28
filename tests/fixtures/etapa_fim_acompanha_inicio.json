@@ -1,0 +1,107 @@
+[
+  {
+    "caso": "adiar uma semana útil inteira",
+    "inicio": "2026-12-01",
+    "fim": "2026-12-04",
+    "novo_inicio": "2026-12-08",
+    "fim_gravado": "2026-12-11"
+  },
+  {
+    "caso": "adiar atravessando o fim de semana",
+    "inicio": "2026-12-03",
+    "fim": "2026-12-10",
+    "novo_inicio": "2026-12-07",
+    "fim_gravado": "2026-12-14"
+  },
+  {
+    "caso": "adiar para além do prazo antigo",
+    "inicio": "2026-12-01",
+    "fim": "2026-12-04",
+    "novo_inicio": "2026-12-21",
+    "fim_gravado": "2026-12-24"
+  },
+  {
+    "caso": "adiantar dentro da semana",
+    "inicio": "2026-12-10",
+    "fim": "2026-12-18",
+    "novo_inicio": "2026-12-08",
+    "fim_gravado": "2026-12-16"
+  },
+  {
+    "caso": "adiantar atravessando o fim de semana",
+    "inicio": "2026-12-07",
+    "fim": "2026-12-08",
+    "novo_inicio": "2026-12-03",
+    "fim_gravado": "2026-12-04"
+  },
+  {
+    "caso": "adiantar várias semanas, virando o ano",
+    "inicio": "2027-01-11",
+    "fim": "2027-01-15",
+    "novo_inicio": "2026-12-16",
+    "fim_gravado": "2026-12-22"
+  },
+  {
+    "caso": "início novo no sábado vale segunda-feira",
+    "inicio": "2026-12-01",
+    "fim": "2026-12-04",
+    "novo_inicio": "2026-12-05",
+    "fim_gravado": "2026-12-10"
+  },
+  {
+    "caso": "início novo no domingo vale segunda-feira",
+    "inicio": "2026-12-10",
+    "fim": "2026-12-15",
+    "novo_inicio": "2026-12-06",
+    "fim_gravado": "2026-12-10"
+  },
+  {
+    "caso": "início antigo num sábado",
+    "inicio": "2026-01-10",
+    "fim": "2026-01-15",
+    "novo_inicio": "2026-01-19",
+    "fim_gravado": "2026-01-23"
+  },
+  {
+    "caso": "fim antigo num sábado, adiar",
+    "inicio": "2026-12-01",
+    "fim": "2026-12-05",
+    "novo_inicio": "2026-12-02",
+    "fim_gravado": "2026-12-07"
+  },
+  {
+    "caso": "fim antigo num domingo, adiantar",
+    "inicio": "2026-12-02",
+    "fim": "2026-12-06",
+    "novo_inicio": "2026-12-01",
+    "fim_gravado": "2026-12-04"
+  },
+  {
+    "caso": "início cai no mesmo dia útil e o fim sai do sábado",
+    "inicio": "2026-12-07",
+    "fim": "2026-12-12",
+    "novo_inicio": "2026-12-05",
+    "fim_gravado": "2026-12-14"
+  },
+  {
+    "caso": "etapa de um dia só",
+    "inicio": "2026-12-04",
+    "fim": "2026-12-04",
+    "novo_inicio": "2026-12-07",
+    "fim_gravado": "2026-12-07"
+  },
+  {
+    "caso": "etapa sem fim",
+    "inicio": "2026-12-01",
+    "fim": null,
+    "novo_inicio": "2026-12-08",
+    "fim_gravado": null
+  },
+  {
+    "caso": "etapa sem início: o fim não anda",
+    "inicio": null,
+    "fim": "2026-12-18",
+    "novo_inicio": "2026-12-08",
+    "fim_gravado": "2026-12-18"
+  }
+]

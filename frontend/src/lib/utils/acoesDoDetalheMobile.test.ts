@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	AVISO_DE_DESARQUIVADA,
+	AVISO_DE_ETAPA_EXCLUIDA,
+	AVISO_DE_TAREFA_ATUALIZADA,
+	AVISO_DE_TAREFA_EXCLUIDA,
 	CONFIRMACAO_DE_EXCLUIR_TAREFA,
 	ERRO_AO_DESARQUIVAR,
 	ROTULOS_DAS_ACOES_DA_ETAPA,
@@ -36,26 +39,48 @@ describe('acoesDaEtapa', () => {
 });
 
 describe('acoesDaTarefa', () => {
+	const AUTOR = { can_edit: true, can_edit_project: true, can_delete: true };
+	const OUTRO_EDITOR = { can_edit: false, can_edit_project: true, can_delete: false };
+	const LEITOR = { can_edit: false, can_edit_project: false, can_delete: false };
+
 	it('autor ou admin vê as duas ações', () => {
-		expect(acoesDaTarefa({ can_edit: true, can_delete: true })).toEqual(['editar', 'excluir']);
+		expect(acoesDaTarefa(AUTOR)).toEqual(['editar', 'excluir']);
 	});
 
 	it('cada ação segue a sua permissão', () => {
-		expect(acoesDaTarefa({ can_edit: true, can_delete: false })).toEqual(['editar']);
-		expect(acoesDaTarefa({ can_edit: false, can_delete: true })).toEqual(['excluir']);
+		expect(acoesDaTarefa({ ...AUTOR, can_delete: false })).toEqual(['editar']);
+		expect(acoesDaTarefa({ ...AUTOR, can_edit: false })).toEqual(['excluir']);
 	});
 
 	it('sem permissão, nenhuma ação (o "⋯" some)', () => {
-		expect(acoesDaTarefa({ can_edit: false, can_delete: false })).toEqual([]);
+		expect(acoesDaTarefa(OUTRO_EDITOR)).toEqual([]);
 	});
 
-	it('arquivada: "Desarquivar tarefa" para todos, primeiro; Excluir segue por último', () => {
-		expect(acoesDaTarefa({ can_edit: false, can_delete: false }, true)).toEqual(['desarquivar']);
-		expect(acoesDaTarefa({ can_edit: true, can_delete: true }, true)).toEqual([
-			'desarquivar',
-			'editar',
-			'excluir'
-		]);
+	it('arquivada: "Desarquivar tarefa" primeiro, para o autor; Excluir segue por último', () => {
+		expect(acoesDaTarefa(AUTOR, true)).toEqual(['desarquivar', 'editar', 'excluir']);
+	});
+
+	it('arquivada: quem o servidor recusa não vê "Desarquivar tarefa"', () => {
+		expect(acoesDaTarefa(OUTRO_EDITOR, true)).toEqual([]);
+		expect(acoesDaTarefa(LEITOR, true)).toEqual([]);
+		// Autor que virou leitor do projeto: o servidor também recusa.
+		expect(acoesDaTarefa({ ...AUTOR, can_edit_project: false }, true)).not.toContain('desarquivar');
+	});
+});
+
+describe('avisos de excluir e editar', () => {
+	it('sem ponto no fim, e cada um sai no seu sucesso', () => {
+		expect(AVISO_DE_ETAPA_EXCLUIDA).toBe('Etapa excluída');
+		expect(AVISO_DE_TAREFA_EXCLUIDA).toBe('Tarefa excluída');
+		expect(AVISO_DE_TAREFA_ATUALIZADA).toBe('Tarefa atualizada');
+		const fonte = (caminho: string): string =>
+			readFileSync(new URL(`../components/${caminho}`, import.meta.url), 'utf8');
+		const daTarefa = fonte('tarefa-mobile/TarefaAcoesMobile.svelte');
+		expect(daTarefa).toMatch(/onExcluida\(\);\s*avisoMobile\.mostrar\(\{ texto: AVISO_DE_TAREFA_EXCLUIDA/);
+		expect(daTarefa).toMatch(/if \(erro\) return;\s*vista = null;\s*avisoMobile\.mostrar\(\{ texto: AVISO_DE_TAREFA_ATUALIZADA/);
+		expect(fonte('projeto-mobile/EtapaAcoesMobile.svelte')).toMatch(
+			/sairDaEtapaExcluida\(\);\s*avisoMobile\.mostrar\(\{ texto: AVISO_DE_ETAPA_EXCLUIDA/
+		);
 	});
 });
 

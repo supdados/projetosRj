@@ -3,7 +3,7 @@
  * bater com `services/etapas_dates` do backend, senão o preview mente.
  */
 import { describe, it, expect } from 'vitest';
-import { addBusinessDays, nextBusinessDay } from './businessDays';
+import { addBusinessDays, businessDaysBetween, nextBusinessDay } from './businessDays';
 
 const iso = (date: Date): string => date.toISOString().slice(0, 10);
 
@@ -44,9 +44,30 @@ describe('addBusinessDays', () => {
 		expect(iso(addBusinessDays(new Date('2026-07-20T00:00:00Z'), 10))).toBe('2026-08-03');
 	});
 
+	it('negativo volta, pulando o fim de semana', () => {
+		// segunda 27 - 1 dia útil = sexta 24; - 6 = sexta 17
+		expect(iso(addBusinessDays(new Date('2026-07-27T00:00:00Z'), -1))).toBe('2026-07-24');
+		expect(iso(addBusinessDays(new Date('2026-07-27T00:00:00Z'), -6))).toBe('2026-07-17');
+	});
+
 	it('não muta a data recebida', () => {
 		const base = new Date('2026-07-20T00:00:00Z');
 		addBusinessDays(base, 5);
 		expect(iso(base)).toBe('2026-07-20');
+	});
+});
+
+describe('businessDaysBetween', () => {
+	const entre = (de: string, ate: string): number =>
+		businessDaysBetween(new Date(`${de}T00:00:00Z`), new Date(`${ate}T00:00:00Z`));
+
+	it('conta só dias úteis, sem o de partida', () => {
+		expect(entre('2026-07-24', '2026-07-24')).toBe(0);
+		expect(entre('2026-07-24', '2026-07-27')).toBe(1);
+		expect(entre('2026-07-20', '2026-08-03')).toBe(10);
+	});
+
+	it('para trás é negativo', () => {
+		expect(entre('2026-07-27', '2026-07-24')).toBe(-1);
 	});
 });

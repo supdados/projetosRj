@@ -11,16 +11,18 @@
  *
  * Tarefa (drawer do desktop): Editar descrição com `can_edit` e Excluir com
  * `can_delete` (os dois = autor ou admin, decididos pelo backend). Tarefa
- * ARQUIVADA ganha "Desarquivar tarefa" para todos, como o botão "Desarquivar"
- * da gaveta "Tarefas arquivadas" do desktop (`ArchivedTasksDrawer`): quem não
- * é o autor nem admin recebe a recusa do servidor.
+ * ARQUIVADA ganha "Desarquivar tarefa" só para quem o servidor aceita: o
+ * autor ou um admin que edite o projeto (`podeDesarquivar`). O botão da gaveta
+ * "Tarefas arquivadas" do desktop (`ArchivedTasksDrawer`) segue para todos.
  *
  * Exemplo:
  *   acoesDaEtapa({ done: false, is_google_meeting: false }, true) // → ['editar', 'excluir']
- *   acoesDaTarefa({ can_edit: false, can_delete: false })        // → []
- *   acoesDaTarefa({ can_edit: false, can_delete: false }, true)  // → ['desarquivar']
+ *   const autor = { can_edit: true, can_edit_project: true, can_delete: true };
+ *   acoesDaTarefa(autor)       // → ['editar', 'excluir']
+ *   acoesDaTarefa(autor, true) // → ['desarquivar', 'editar', 'excluir']
  */
 
+import { podeDesarquivar } from './permissaoDaTarefa';
 import { buscaDaVista, lerVista } from './projetoMobileVista';
 
 export type AcaoDoDetalhe = 'editar' | 'excluir';
@@ -63,6 +65,11 @@ export const ROTULOS_DAS_ACOES_DA_TAREFA: Readonly<Record<AcaoDaTarefa, string>>
 export const AVISO_DE_DESARQUIVADA = 'Tarefa desarquivada.';
 export const ERRO_AO_DESARQUIVAR = 'Não foi possível desarquivar a tarefa.';
 
+/** Avisos do celular depois de excluir ou editar (o desktop não avisa). */
+export const AVISO_DE_ETAPA_EXCLUIDA = 'Etapa excluída';
+export const AVISO_DE_TAREFA_EXCLUIDA = 'Tarefa excluída';
+export const AVISO_DE_TAREFA_ATUALIZADA = 'Tarefa atualizada';
+
 /** Pergunta do drawer do desktop, partida em título e explicação. */
 export const CONFIRMACAO_DE_EXCLUIR_TAREFA: Readonly<TextoDaConfirmacao> = {
 	titulo: 'Excluir esta tarefa?',
@@ -92,11 +99,11 @@ export function acoesPelasPermissoes(permissoes: {
 
 /** Desarquivar vem primeiro (é o que a arquivada pede); Excluir segue por último. */
 export function acoesDaTarefa(
-	permissoes: { can_edit: boolean; can_delete: boolean },
+	permissoes: { can_edit: boolean; can_edit_project: boolean; can_delete: boolean },
 	arquivada = false
 ): AcaoDaTarefa[] {
 	const acoes = acoesPelasPermissoes(permissoes);
-	return arquivada ? ['desarquivar', ...acoes] : acoes;
+	return arquivada && podeDesarquivar(permissoes) ? ['desarquivar', ...acoes] : acoes;
 }
 
 /**

@@ -5,10 +5,11 @@
  * Só vai ao servidor o que mudou; o comentário fica de fora (o detalhe já o
  * edita na própria linha).
  *
- * Datas: o formulário mostra Início e Fim juntos, então grava o que está na
- * tela. Mudar o início no servidor empurra o fim junto (dias úteis); se o fim
- * da tela for outro, ele é gravado em seguida. Os dias que o início andou
- * voltam para a tela oferecer levar as etapas seguintes (cascata do desktop).
+ * Datas: mudar o início leva o fim junto pelos mesmos dias úteis, na tela
+ * (`fimComInicioNovo`) e no servidor, com a mesma conta. O que está na tela é
+ * o que se grava: se a pessoa ajustou o fim, ele vai em seguida. Os dias que
+ * o início andou voltam para a tela oferecer levar as etapas seguintes
+ * (cascata do desktop).
  *
  * Exemplo:
  *   const dias = await gravarEdicaoDaEtapa(api, { projetoId: 114, etapaId: 9, idsDoFluxo },
@@ -16,6 +17,7 @@
  */
 
 import { mesmasAreas } from './areasDaEtapaMobile';
+import { addBusinessDays, businessDaysBetween, nextBusinessDay } from './businessDays';
 import { ordemComNovaEtapa } from './etapasMobile';
 import type { TextoDaConfirmacao } from './acoesDoDetalheMobile';
 import type {
@@ -75,6 +77,59 @@ export const CONFIRMACAO_DA_CASCATA: Readonly<TextoDaConfirmacao> = {
 	rotuloConfirmar: 'Atualizar datas',
 	rotuloCancelar: 'Manter como está'
 };
+
+/** Aviso único do fim da edição (com a pergunta da cascata, só depois da resposta). */
+export const AVISO_DE_ETAPA_ATUALIZADA = 'Etapa atualizada';
+export const AVISO_DA_CASCATA = 'Datas subsequentes atualizadas.';
+
+/** Resposta à pergunta "Atualizar datas subsequentes?"; `pendente` = ainda sem resposta. */
+export type RespostaDaCascata = 'pendente' | 'manter' | 'atualizar';
+
+/**
+ * O aviso de uma edição já gravada, um só: sem o início ter andado, sai logo;
+ * com ele, espera a resposta da pergunta (`null` enquanto não há o que avisar).
+ *
+ * Exemplo: `avisoDaEdicao(0, 'pendente')` → `'Etapa atualizada'`;
+ *          `avisoDaEdicao(5, 'pendente')` → `null`
+ */
+export function avisoDaEdicao(dias: number, resposta: RespostaDaCascata): string | null {
+	if (dias !== 0 && resposta === 'pendente') return null;
+	return resposta === 'atualizar' ? AVISO_DA_CASCATA : AVISO_DE_ETAPA_ATUALIZADA;
+}
+
+/** Par de datas a partir do qual o fim anda: o gravado ou, ajustado o fim, o da tela. */
+export type AncoraDoFim = Pick<RascunhoDaEtapa, 'inicio' | 'fim'>;
+
+const dataUtc = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
+const isoDaData = (data: Date): string => data.toISOString().slice(0, 10);
+
+/**
+ * Fim da etapa quando o início passa a ser `inicio`: anda os mesmos dias úteis,
+ * como o servidor grava (`_update_data_inicio`; início em fim de semana vale a
+ * segunda-feira). Sem início ou sem fim na âncora, o fim não anda.
+ *
+ * Exemplo: `fimComInicioNovo({ inicio: '2026-12-01', fim: '2026-12-04' }, '2026-12-08')`
+ *          → `'2026-12-11'`
+ */
+export function fimComInicioNovo(ancora: AncoraDoFim, inicio: string): string | null {
+	if (ancora.inicio === null || ancora.fim === null || inicio === ancora.inicio) return ancora.fim;
+	const dias = businessDaysBetween(dataUtc(ancora.inicio), nextBusinessDay(dataUtc(inicio)));
+	return isoDaData(nextBusinessDay(addBusinessDays(dataUtc(ancora.fim), dias)));
+}
+
+/**
+ * Âncora depois de a pessoa escolher o fim à mão: a duração da tela passa a
+ * valer nas próximas mudanças do início. Início novo em fim de semana entra
+ * como a segunda-feira que o servidor vai gravar.
+ */
+export function ancoraDoFimAjustado(
+	base: AncoraDoFim,
+	inicio: string | null,
+	fim: string
+): AncoraDoFim {
+	if (inicio === null || inicio === base.inicio) return { inicio, fim };
+	return { inicio: isoDaData(nextBusinessDay(dataUtc(inicio))), fim };
+}
 
 /** Etapa anterior na ordem do fluxo (a "Posição" de hoje); `null` = é a primeira. */
 export function etapaAnteriorNoFluxo(idsDoFluxo: readonly number[], etapaId: number): number | null {

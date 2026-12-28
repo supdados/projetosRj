@@ -29,10 +29,12 @@
 		campo: CampoDaData;
 		inicio: string | null;
 		fim: string | null;
+		/** Mudar o início leva o fim junto: nenhum início fica fora do alcance. */
+		fimAcompanha?: boolean;
 		onEscolher: (iso: string) => void;
 	}
 
-	let { campo, inicio, fim, onEscolher }: Props = $props();
+	let { campo, inicio, fim, fimAcompanha = false, onEscolher }: Props = $props();
 
 	/** Abre no mês da data que está sendo escolhida (ou da outra, ou de hoje). */
 	function mesInicial(): MesDoCalendario {
@@ -79,7 +81,7 @@
 					<span class="casa"></span>
 				{:else}
 					{@const marca = marcaDoDia(iso, inicio, fim)}
-					{@const desativado = diaDesativado(iso, campo, inicio, fim)}
+					{@const desativado = diaDesativado(iso, campo, inicio, fim, fimAcompanha)}
 					<span
 						class="casa"
 						class:faixa-cheia={marca === 'entre'}

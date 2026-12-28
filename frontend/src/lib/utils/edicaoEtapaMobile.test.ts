@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+	ancoraDoFimAjustado,
+	avisoDaEdicao,
 	etapaAnteriorNoFluxo,
+	fimComInicioNovo,
 	gravarEdicaoDaEtapa,
 	mudancasDaEtapa,
 	rascunhoDaEtapa,
@@ -112,11 +116,20 @@ describe('gravarEdicaoDaEtapa', () => {
 		expect(dias).toBe(0);
 	});
 
-	it('mudar só o início: o fim empurrado pelo servidor volta ao da tela', async () => {
-		const api = new ApiDaEdicaoFalsa(BASE, '2026-12-09');
-		const dias = await gravarEdicaoDaEtapa(api, ALVO, BASE, { ...BASE, inicio: '2026-12-03' }, () => {});
-		expect(api.chamadas).toEqual(['data_inicio=2026-12-03', 'data_fim=2026-12-05']);
+	it('mudar só o início: o fim da tela já é o que o servidor grava, sem regravar', async () => {
+		const api = new ApiDaEdicaoFalsa(BASE, '2026-12-08');
+		const inicio = '2026-12-03';
+		const rascunho = { ...BASE, inicio, fim: fimComInicioNovo(BASE, inicio) };
+		const dias = await gravarEdicaoDaEtapa(api, ALVO, BASE, rascunho, () => {});
+		expect(api.chamadas).toEqual(['data_inicio=2026-12-03']);
 		expect(dias).toBe(2);
+	});
+
+	it('fim ajustado à mão depois do início: vai em seguida, por cima do empurrado', async () => {
+		const api = new ApiDaEdicaoFalsa(BASE, '2026-12-08');
+		const rascunho = { ...BASE, inicio: '2026-12-03', fim: '2026-12-05' };
+		await gravarEdicaoDaEtapa(api, ALVO, BASE, rascunho, () => {});
+		expect(api.chamadas).toEqual(['data_inicio=2026-12-03', 'data_fim=2026-12-05']);
 	});
 
 	it('sem início gravado, o fim vai antes (o início novo passa do fim antigo)', async () => {
@@ -142,5 +155,61 @@ describe('gravarEdicaoDaEtapa', () => {
 			gravarEdicaoDaEtapa(api, ALVO, BASE, rascunho, (salvo) => salvas.push(salvo))
 		).rejects.toThrow('Recusou data_fim');
 		expect(salvas.at(-1)).toEqual({ ...BASE, nome: 'Testes' });
+	});
+});
+
+/** Os mesmos casos que `tests/routes/test_etapa_fim_acompanha_inicio.py` confere no servidor. */
+interface CasoDoFim {
+	caso: string;
+	inicio: string | null;
+	fim: string | null;
+	novo_inicio: string;
+	fim_gravado: string | null;
+}
+const CASOS: CasoDoFim[] = JSON.parse(
+	readFileSync(
+		new URL('../../../../tests/fixtures/etapa_fim_acompanha_inicio.json', import.meta.url),
+		'utf8'
+	)
+);
+
+describe('fimComInicioNovo', () => {
+	it.each(CASOS)('$caso: o mesmo fim que o servidor grava', (caso) => {
+		expect(fimComInicioNovo(caso, caso.novo_inicio)).toBe(caso.fim_gravado);
+	});
+
+	it('voltar ao início de antes devolve o fim de antes, sem ajustar o fim de semana', () => {
+		expect(fimComInicioNovo(BASE, '2026-12-01')).toBe('2026-12-05');
+	});
+});
+
+describe('ancoraDoFimAjustado', () => {
+	it('fim ajustado à mão: a nova duração anda com o início', () => {
+		const ancora = ancoraDoFimAjustado(BASE, '2026-12-08', '2026-12-09');
+		expect(fimComInicioNovo(ancora, '2026-12-10')).toBe('2026-12-11');
+	});
+
+	it('início em fim de semana entra como a segunda-feira que o servidor grava', () => {
+		expect(ancoraDoFimAjustado(BASE, '2026-12-12', '2026-12-16')).toEqual({
+			inicio: '2026-12-14',
+			fim: '2026-12-16'
+		});
+	});
+
+	it('início que não mudou fica como está gravado, mesmo num sábado', () => {
+		const base = { inicio: '2026-12-05', fim: '2026-12-10' };
+		expect(ancoraDoFimAjustado(base, '2026-12-05', '2026-12-11').inicio).toBe('2026-12-05');
+	});
+});
+
+describe('avisoDaEdicao', () => {
+	it('sem o início andar, sai logo "Etapa atualizada"', () => {
+		expect(avisoDaEdicao(0, 'pendente')).toBe('Etapa atualizada');
+	});
+
+	it('com a pergunta da cascata, um aviso só, depois da resposta', () => {
+		expect(avisoDaEdicao(5, 'pendente')).toBeNull();
+		expect(avisoDaEdicao(5, 'manter')).toBe('Etapa atualizada');
+		expect(avisoDaEdicao(-2, 'atualizar')).toBe('Datas subsequentes atualizadas.');
 	});
 });

@@ -41,6 +41,14 @@ function ehAutorQueEdita(permissoes: { can_edit: boolean; can_edit_project: bool
 	return permissoes.can_edit && editaOProjeto(permissoes);
 }
 
+/** Desarquivar a tarefa: só o autor ou um administrador que edite o projeto. */
+export function podeDesarquivar(permissoes: {
+	can_edit: boolean;
+	can_edit_project: boolean;
+}): boolean {
+	return ehAutorQueEdita(permissoes);
+}
+
 /**
  * Ligar a tarefa a uma etapa: só quando ela ainda não tem uma, e só o autor ou
  * um administrador (como o "Associar etapa" do desktop) que edite o projeto.
