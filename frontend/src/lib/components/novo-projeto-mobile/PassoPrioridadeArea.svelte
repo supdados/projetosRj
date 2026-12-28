@@ -5,9 +5,8 @@
 	 *
 	 * - PRIORIDADE: as 4 opções em linhas com o ícone de prioridade do app e o
 	 *   check (Baixa já vem marcada);
-	 * - ÁREA RESPONSÁVEL: com uma área só, ela aparece travada ("Definida pelo
-	 *   seu perfil"); sem nenhuma, "Nenhuma área atribuída"; com várias,
-	 *   "Selecionar área" abre a árvore COMPLETA das áreas em que a pessoa pode
+	 * - ÁREA RESPONSÁVEL: com uma área só, ela aparece travada (cadeado); sem
+	 *   nenhuma, "Nenhuma área atribuída"; com várias, "Selecionar área" abre a árvore COMPLETA das áreas em que a pessoa pode
 	 *   criar projetos (`orgaos_assignable_options`), com busca quando a lista é
 	 *   longa — a mesma folha de área do Início.
 	 *
@@ -68,11 +67,7 @@
 	{/snippet}
 </CampoDoCadastro>
 
-<CampoDoCadastro
-	titulo="Área responsável"
-	erro={erroArea}
-	nota={unica ? 'Definida pelo seu perfil' : null}
->
+<CampoDoCadastro titulo="Área responsável" erro={erroArea}>
 	{#snippet children()}
 		{#if areas.length === 0}
 			<LinhaDoCadastro texto="Nenhuma área atribuída" desativada />

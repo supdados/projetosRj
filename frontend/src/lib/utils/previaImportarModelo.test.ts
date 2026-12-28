@@ -23,6 +23,11 @@ describe('etapasDaPrevia', () => {
 		]);
 	});
 
+	it('numera a partir de 1 mesmo o modelo gravado a partir de 0', () => {
+		const doZero = MODELO.map((etapa) => ({ ...etapa, order: etapa.order - 1 }));
+		expect(etapasDaPrevia(doZero, '2026-12-11').map((linha) => linha.order)).toEqual([1, 2, 3]);
+	});
+
 	it('início no fim de semana passa para a segunda', () => {
 		expect(etapasDaPrevia([MODELO[0]], '2026-12-12')[0].startLabel).toBe('14/12/2026');
 	});

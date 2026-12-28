@@ -19,8 +19,6 @@
 
 	interface Props {
 		titulo?: string;
-		/** Complemento em caixa normal depois do rótulo ("selecione um ou mais"). */
-		complemento?: string;
 		nota?: string | null;
 		aviso?: string | null;
 		erro?: string | null;
@@ -28,7 +26,7 @@
 		children: Snippet<[string]>;
 	}
 
-	let { titulo, complemento, nota = null, aviso = null, erro = null, acao, children }: Props = $props();
+	let { titulo, nota = null, aviso = null, erro = null, acao, children }: Props = $props();
 
 	const idDoRotulo = $props.id();
 </script>
@@ -36,9 +34,7 @@
 <section class="campo" aria-labelledby={titulo ? idDoRotulo : undefined}>
 	{#if titulo}
 		<div class="topo">
-			<h3 id={idDoRotulo} class="rotulo">
-				{titulo}{#if complemento}<span class="complemento">{` · ${complemento}`}</span>{/if}
-			</h3>
+			<h3 id={idDoRotulo} class="rotulo">{titulo}</h3>
 			{#if acao}
 				<button type="button" class="acao" onclick={acao.aoTocar}>{acao.rotulo}</button>
 			{/if}
@@ -76,11 +72,6 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		color: var(--ds-color-neutral-600);
-	}
-	.complemento {
-		font-weight: 400;
-		letter-spacing: 0;
-		text-transform: none;
 	}
 	.acao {
 		flex: none;
