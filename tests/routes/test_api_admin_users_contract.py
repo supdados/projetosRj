@@ -10,8 +10,13 @@ não-admin e ``client_admin``). NUNCA deve vazar ``password_hash``/``govbr_sub``
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
+
+import pytest
+
+from tests.govbr_link_fakes import CPF, OUTRO_CPF, definir_vinculo, ler_vinculo
 
 
 def _assert_ok_envelope(payload: Any) -> dict[str, Any]:
@@ -638,3 +643,38 @@ def test_guard_unico_admin_conta_apenas_ativos(app, client_admin, seed_data):
         ).count()
         assert active_admins == 1
         assert admin_id is not None
+
+
+# ---------------------------------------------------------------------------
+# Auditoria da remoção do CPF gov.br pela edição
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "cpf, sub, novo_cpf, registra",
+    [
+        (CPF, None, "", True),
+        (CPF, None, OUTRO_CPF, True),
+        (None, "sub-antigo", "", True),
+        (CPF, None, CPF, False),
+        (None, None, CPF, False),
+    ],
+    ids=["apaga", "troca", "sub_sem_cpf", "mantem", "cadastra"],
+)
+def test_update_registra_a_remocao_do_cpf(
+    app, client_admin, seed_data, caplog, cpf, sub, novo_cpf, registra
+):
+    user_id = seed_data["editable_user_id"]
+    with app.app_context():
+        definir_vinculo(user_id, cpf=cpf, sub=sub)
+
+    with caplog.at_level(logging.INFO):
+        response = client_admin.put(
+            f"/api/admin/usuarios/{user_id}",
+            json={"name": "Nome", "cpf_govbr": novo_cpf},
+        )
+
+    assert response.status_code == 200
+    assert ler_vinculo(app, user_id) == (novo_cpf or None, None)
+    assert ("event=govbr_unlinked_by_admin" in caplog.text) is registra
+    assert CPF not in caplog.text

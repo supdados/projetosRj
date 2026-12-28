@@ -81,7 +81,11 @@ def _resposta_sessao_expirada() -> Response | tuple[Response, int]:
 
     e_api = request.path.startswith("/api/") or wants_json()
     # Só GET vira next: reenviar o usuário a uma URL de POST daria 405 após o login.
-    proximo = request.url if request.method == "GET" else None
+    # O callback do gov.br fica de fora: a URL dele leva code e state.
+    pode_voltar = (
+        request.method == "GET" and request.endpoint != "main.login_govbr_callback"
+    )
+    proximo = request.url if pode_voltar else None
     session.clear()
     g.user = None
     if e_api:

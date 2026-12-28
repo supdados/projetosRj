@@ -2,11 +2,15 @@
 
 Substitui o fluxo Jinja de ``/profile/change-password`` (agora KEEP-ENDPOINT:
 redirect 302 → ``/conta/ajustes``). Escopo do autoatendimento: nome de exibição,
-vínculo de CPF gov.br (adicionar/remover) e troca de senha. O ``username`` NUNCA
-é editável aqui — fica com o admin via ``/api/admin/usuarios``.
+vínculo gov.br (iniciar/remover) e troca de senha. O ``username`` NUNCA é
+editável aqui — fica com o admin via ``/api/admin/usuarios``.
+
+O vínculo exige entrar no gov.br: nenhuma rota daqui aceita CPF do cliente. Com
+o CPF digitado, dava para vincular o de outra pessoa e receber o primeiro login
+dela.
 
 Estados do vínculo gov.br expostos ao cliente (``GET /api/conta``):
-    - ``nenhum``: sem CPF vinculado — a SPA oferece o campo de vínculo.
+    - ``nenhum``: sem CPF vinculado — a SPA oferece o botão de vínculo.
     - ``cpf_pendente``: CPF cadastrado mas nunca houve login gov.br
       (``govbr_sub`` vazio) — a SPA mostra só os 3 primeiros dígitos + ``*``.
     - ``vinculado``: já logou pelo gov.br (``govbr_sub`` presente) — a SPA
@@ -17,23 +21,24 @@ gov.br pode nunca ter definido uma senha local, e exigir a atual deixaria essas
 contas sem caminho de autoatendimento. A barreira continua sendo a sessão
 autenticada (``api_login_required``) mais o rate limit de 5/min.
 
-Reusa a régua única de força (``services/password_policy``), ``normalize_cpf``
-(``services/govbr_oidc``), os métodos de hash do modelo e o log estruturado de
-auditoria (``_log_auth_event``, OWASP A09). Resposta no envelope canônico; rate
+Reusa a régua única de força (``services/password_policy``), os métodos de hash
+do modelo e o log estruturado de auditoria (``_log_auth_event``, OWASP A09). Resposta no envelope canônico; rate
 limit 5/min nas mutações espelhando o legado.
 """
 
 from __future__ import annotations
 
-from flask import Response, g, request
+from flask import Response, current_app, g, request, session
 
 from extensions import limiter
 from models import User, db
-from services.govbr_oidc import normalize_cpf
+from services.govbr_link import audit_identity
+from services.govbr_oidc import GovBrOIDCError, is_govbr_oidc_enabled, mask_cpf
 from services.password_policy import validate_password_strength
 
 from ..auth import _log_auth_event
 from ..blueprint import main_bp
+from ..govbr_link import begin_govbr_link
 from ..orgao_scope import get_user_primary_orgao
 from .envelope import fail, fail_internal, ok
 from .negotiation import api_login_required
@@ -43,14 +48,6 @@ GOVBR_CPF_PENDENTE = "cpf_pendente"
 GOVBR_VINCULADO = "vinculado"
 
 
-def _mascarar_cpf(cpf: str) -> str:
-    """Mascara o CPF para exibição: 3 primeiros dígitos + ``*`` no resto.
-
-    Exemplo: ``_mascarar_cpf("12345678901")`` → ``"123********"``.
-    """
-    return f"{cpf[:3]}{'*' * (len(cpf) - 3)}"
-
-
 def _estado_govbr(user: User) -> dict[str, str | None]:
     """Estado do vínculo gov.br do usuário no shape do ``GET /api/conta``."""
     if user.govbr_sub:
@@ -58,7 +55,7 @@ def _estado_govbr(user: User) -> dict[str, str | None]:
     if user.cpf_govbr:
         return {
             "status": GOVBR_CPF_PENDENTE,
-            "cpf_mascarado": _mascarar_cpf(user.cpf_govbr),
+            "cpf_mascarado": mask_cpf(user.cpf_govbr),
         }
     return {"status": GOVBR_NENHUM, "cpf_mascarado": None}
 
@@ -75,6 +72,7 @@ def _payload_conta(user: User) -> dict[str, object]:
         "username": user.username,
         "orgao_sigla": _sigla_orgao_primario(user),
         "govbr": _estado_govbr(user),
+        "govbr_habilitado": is_govbr_oidc_enabled(current_app.config),
     }
 
 
@@ -84,8 +82,8 @@ def api_conta() -> Response | tuple[Response, int]:
     """Dados da própria conta para a tela de Ajustes.
 
     Returns:
-        200 ``ok({name, username, orgao_sigla, govbr: {status, cpf_mascarado}})``;
-        401 sem sessão. ``orgao_sigla`` é a sigla do órgão-âncora
+        200 ``ok({name, username, orgao_sigla, govbr: {status, cpf_mascarado},
+        govbr_habilitado})``; 401 sem sessão. ``orgao_sigla`` é a sigla do órgão-âncora
         (``get_user_primary_orgao``) ou ``None`` sem vínculo. O CPF completo
         NUNCA sai daqui — só a máscara (3 dígitos).
     """
@@ -119,43 +117,33 @@ def api_conta_trocar_nome() -> Response | tuple[Response, int]:
     return ok({"name": g.user.name})
 
 
-@main_bp.route("/api/conta/govbr", methods=["POST"])
-@api_login_required
-@limiter.limit("5 per minute")
-def api_conta_vincular_govbr() -> Response | tuple[Response, int]:
-    """Vincula um CPF gov.br à conta (só quando não há vínculo algum).
+def _account_rate_key() -> str:
+    """Chave de limite por conta: atrás do proxy, o IP é um só para todo mundo."""
+    return f"conta:{session.get('user_id')}"
 
-    Body: ``{"cpf": str}`` (com ou sem pontuação; 11 dígitos).
+
+@main_bp.route("/api/conta/govbr/iniciar", methods=["POST"])
+@api_login_required
+@limiter.limit("5 per minute", key_func=_account_rate_key)
+def api_conta_iniciar_vinculo_govbr() -> Response | tuple[Response, int]:
+    """Começa o vínculo gov.br: devolve o endereço onde a pessoa vai entrar.
+
+    Não lê o corpo: o CPF e o ``sub`` vêm do gov.br, no retorno a
+    ``/auth/govbr/callback`` (``routes/govbr_link.py``).
 
     Returns:
-        200 ``ok({govbr})`` com o estado novo (``cpf_pendente``);
-        400 ``fail(code="validation")`` para CPF ausente/malformado, vínculo já
-        existente ou CPF indisponível (já usado por outra conta — mensagem
-        genérica, sem confirmar a existência de outro usuário); 401 sem sessão.
+        200 ``ok({url})``; 503 ``fail(code="govbr_indisponivel")`` com o gov.br
+        desligado na configuração; 401 sem sessão.
     """
-    if g.user.cpf_govbr or g.user.govbr_sub:
-        return fail("Já existe um vínculo gov.br nesta conta. Remova-o primeiro.")
-
-    payload = request.get_json(silent=True) or {}
     try:
-        cpf = normalize_cpf(payload.get("cpf"))
-    except ValueError as exc:
-        return fail(f"CPF inválido: {exc}")
-    if not cpf:
-        return fail("Informe o CPF a vincular.")
-
-    em_uso = User.query.filter(User.cpf_govbr == cpf, User.id != g.user.id).first()
-    if em_uso is not None:
-        return fail("CPF indisponível para vínculo.")
-
-    try:
-        g.user.cpf_govbr = cpf
-        db.session.commit()
-    except Exception as exc:
-        db.session.rollback()
-        return fail_internal(exc, "vincular CPF gov.br")
-    _log_auth_event("govbr_cpf_linked", user=g.user, provider="local")
-    return ok({"govbr": _estado_govbr(g.user)})
+        url = begin_govbr_link(g.user.id)
+    except GovBrOIDCError:
+        return fail(
+            "Acesso gov.br indisponível no momento.",
+            status=503,
+            code="govbr_indisponivel",
+        )
+    return ok({"url": url})
 
 
 @main_bp.route("/api/conta/govbr/remover", methods=["POST"])
@@ -179,7 +167,7 @@ def api_conta_remover_govbr() -> Response | tuple[Response, int]:
     except Exception as exc:
         db.session.rollback()
         return fail_internal(exc, "remover vínculo gov.br")
-    _log_auth_event("govbr_cpf_unlinked", user=g.user, provider="local")
+    _log_auth_event("govbr_cpf_unlinked", user=audit_identity(g.user))
     return ok({"govbr": _estado_govbr(g.user)})
 
 

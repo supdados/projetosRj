@@ -13,8 +13,10 @@ from services import govbr_oidc
 from services.govbr_oidc import (
     GovBrOIDCError,
     _get_jwks_client,
+    build_authorization_url,
     decode_jwt_payload,
     format_cpf,
+    mask_cpf,
     normalize_cpf,
 )
 
@@ -250,3 +252,31 @@ def test_get_govbr_oidc_settings_populates_endpoints():
 def test_get_govbr_oidc_settings_when_disabled_raises():
     with pytest.raises(GovBrOIDCError):
         govbr_oidc.get_govbr_oidc_settings({"GOVBR_OIDC_ENABLED": False})
+
+
+# ---------------------------------------------------------------------------
+# build_authorization_url / mask_cpf
+# ---------------------------------------------------------------------------
+
+
+def test_authorization_url_do_login_nao_muda():
+    url = build_authorization_url(_make_config(), state="s", nonce="n")
+
+    assert url == (
+        "https://idp.example.com/auth/realms/my-realm/protocol/openid-connect/auth"
+        "?response_type=code&client_id=my-client"
+        "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
+        "&scope=openid+profile+email&state=s&nonce=n"
+    )
+
+
+def test_authorization_url_com_autenticacao_nova():
+    config = _make_config()
+    login = build_authorization_url(config, state="s", nonce="n")
+    vinculo = build_authorization_url(config, state="s", nonce="n", force_login=True)
+
+    assert vinculo == f"{login}&prompt=login&max_age=0"
+
+
+def test_mask_cpf_mostra_so_tres_digitos():
+    assert mask_cpf("12345678901") == "123********"

@@ -16,12 +16,15 @@ Por que o conftest padrão não cobre:
   fixture próprio com CSRF ativo, que é o comportamento real de produção.
 """
 
+import time
+
 import pytest
 from sqlalchemy.pool import NullPool
 
 from app import create_app
 from catalogs.objectives import sync_goal_catalog_to_db
 from models import db
+from tests.govbr_link_fakes import criar_conta, ligar_govbr
 
 # ── Fixture com CSRF ativo ────────────────────────────────────────────────────
 
@@ -98,6 +101,7 @@ _ENDPOINTS_SEM_JSON = [
     "/api/tarefas/1/excluir",
     "/api/comentarios/1/delete",
     "/api/anexos/1/delete",
+    "/api/conta/govbr/iniciar",
 ]
 
 # Endpoints que sempre recebem Content-Type: application/json (referência)
@@ -199,3 +203,19 @@ def test_falha_csrf_em_api_responde_envelope_com_code_csrf(csrf_client):
     assert body is not None, "Falha de CSRF sob /api/* deve responder JSON, não HTML"
     assert body["ok"] is False
     assert body["error"]["code"] == "csrf"
+
+
+def test_iniciar_vinculo_govbr_sem_token_nao_cria_pedido(csrf_app, csrf_client):
+    """Outro site não pode disparar o vínculo na sessão de quem está logado."""
+    ligar_govbr(csrf_app)
+    with csrf_app.app_context():
+        user_id = criar_conta("alvo.csrf")
+    with csrf_client.session_transaction() as sessao:
+        sessao["user_id"], sessao["login_at"] = user_id, time.time()
+
+    resp = csrf_client.post("/api/conta/govbr/iniciar")
+
+    assert resp.status_code == 400
+    assert resp.get_json()["error"]["code"] == "csrf"
+    with csrf_client.session_transaction() as sessao:
+        assert "govbr_link" not in sessao

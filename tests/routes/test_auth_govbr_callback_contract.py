@@ -9,14 +9,17 @@ grava expiração de token na sessão.
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
+import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
 import routes.auth as auth_routes
 from models import User, db
+from time_utils import utc_now
 
 TOKENS_OK: dict[str, Any] = {"access_token": "access-1", "id_token": "id-token-1"}
 
@@ -624,5 +627,114 @@ def test_logout_expira_cookie_legado_de_refresh(
     assert response.status_code == 302
     cookies = _cookies_govbr_refresh(response)
     assert len(cookies) == 1
-    assert "govbr_refresh_token=;" in cookies[0] or 'govbr_refresh_token="";' in cookies[0]
+    assert (
+        "govbr_refresh_token=;" in cookies[0] or 'govbr_refresh_token="";' in cookies[0]
+    )
     assert "Max-Age=0" in cookies[0] or "Expires=Thu, 01 Jan 1970" in cookies[0]
+
+
+# ---------------------------------------------------------------------------
+# CPF pendente em disputa e convivência com o vínculo pedido em Ajustes
+# ---------------------------------------------------------------------------
+
+
+def _entrar_com_cpf(client: FlaskClient, monkeypatch: Any, cpf: str) -> str:
+    """Faz o login gov.br de quem tem este CPF e devolve o Location."""
+    claims = {"preferred_username": cpf, "sub": "sub-disputa"}
+    _instalar_idp_fake(
+        monkeypatch,
+        tokens=TOKENS_OK,
+        id_payload={"nonce": "nonce-x", **claims},
+        userinfo=claims,
+    )
+    _preparar_sessao(client)
+    response = client.get("/auth/govbr/callback?code=ok&state=state-x")
+    assert response.status_code == 302
+    return response.headers["Location"]
+
+
+@pytest.mark.parametrize("username_da_vitima", ["52998224725", "529.982.247-25"])
+def test_login_recusa_cpf_pendente_que_e_username_de_outra_conta(
+    app: Flask,
+    client: FlaskClient,
+    monkeypatch: Any,
+    caplog: Any,
+    username_da_vitima: str,
+) -> None:
+    """Regressão: a vítima caía na conta de quem digitou o CPF dela."""
+    _enable_govbr(app)
+    intrusa = _criar_usuario_govbr(app, username="intrusa", cpf="52998224725")
+    vitima = _criar_usuario_govbr(app, username=username_da_vitima)
+
+    with caplog.at_level(logging.INFO):
+        destino = _entrar_com_cpf(client, monkeypatch, "52998224725")
+
+    assert destino.endswith("/login")
+    assert _sessao_user_id(client) is None
+    assert "event=govbr_login_refused_cpf_em_disputa" in caplog.text
+    assert "52998224725" not in caplog.text
+    with app.app_context():
+        assert db.session.get(User, intrusa).govbr_sub is None
+        assert db.session.get(User, vitima).govbr_sub is None
+
+
+def test_login_ignora_conta_removida_na_disputa(
+    app: Flask, client: FlaskClient, monkeypatch: Any
+) -> None:
+    _enable_govbr(app)
+    user_id = _criar_usuario_govbr(app, username="ativa", cpf="52998224725")
+    removida = _criar_usuario_govbr(app, username="52998224725")
+    with app.app_context():
+        db.session.get(User, removida).deleted_at = utc_now()
+        db.session.commit()
+
+    _entrar_com_cpf(client, monkeypatch, "52998224725")
+
+    assert _sessao_user_id(client) == user_id
+
+
+def test_login_de_quem_ja_tem_vinculo_ignora_a_disputa(
+    app: Flask, client: FlaskClient, monkeypatch: Any
+) -> None:
+    _enable_govbr(app)
+    user_id = _criar_usuario_govbr(
+        app, username="vinculada", cpf="52998224725", sub="sub-disputa"
+    )
+    _criar_usuario_govbr(app, username="529.982.247-25")
+
+    _entrar_com_cpf(client, monkeypatch, "52998224725")
+
+    assert _sessao_user_id(client) == user_id
+
+
+def test_segunda_aba_de_login_nao_vira_recusa_de_vinculo(
+    app: Flask, client: FlaskClient, monkeypatch: Any, caplog: Any
+) -> None:
+    """Duas abas de login: a primeira volta depois de a segunda já ter entrado."""
+    _enable_govbr(app)
+    user_id = _criar_usuario_govbr(app, username="duas.abas", cpf="52998224725")
+    client.get("/login/govbr")
+    with client.session_transaction() as session:
+        state_da_primeira = session["govbr_auth_state"]
+    _entrar_com_cpf(client, monkeypatch, "52998224725")
+
+    with caplog.at_level(logging.INFO):
+        response = client.get(f"/auth/govbr/callback?code=ok&state={state_da_primeira}")
+
+    assert response.headers["Location"].endswith("/login")
+    assert "govbr_link_refused" not in caplog.text
+    assert _sessao_user_id(client) == user_id
+
+
+def test_iniciar_login_descarta_vinculo_pendente(
+    app: Flask, client: FlaskClient
+) -> None:
+    _enable_govbr(app)
+    with client.session_transaction() as session:
+        session["govbr_link"] = {"state": "s"}
+
+    client.get("/login/govbr")
+
+    with client.session_transaction() as session:
+        assert "govbr_link" not in session
+        assert "govbr_auth_state" in session
