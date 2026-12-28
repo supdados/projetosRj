@@ -17,13 +17,15 @@
 	 * projeto do celular (`novo-projeto-mobile/`); as escolhas abrem folhas por
 	 * cima (`EditarProjetoEscolhas`). A folha só entrega o rascunho: quem abriu
 	 * grava (`utils/edicaoProjetoMobile`) e devolve `enviando`/`erro`. "Salvar"
-	 * acende com título e alguma mudança.
+	 * acende com título e alguma mudança; "Cancelar" com algo não salvo pergunta
+	 * "Descartar alterações?".
 	 *
 	 * Exemplo:
 	 *   <EditarProjetoFolha open={editar} projeto={dados.project} opcoes={dados.options}
 	 *     enviando={salvando} erro={erroDaEdicao} onCancelar={fechar} onSalvar={salvar} />
 	 */
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
+	import ConfirmacaoMobile from '$lib/components/mobile/ConfirmacaoMobile.svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import CampoDoCadastro from '$lib/components/novo-projeto-mobile/CampoDoCadastro.svelte';
@@ -46,6 +48,7 @@
 		rascunhoDoProjeto,
 		rotuloDaOpcao,
 		siglaDaArea,
+		temAlgoNaoSalvo,
 		type RascunhoDoProjeto
 	} from '$lib/utils/edicaoProjetoMobile';
 	import type { ProjectDetail, ProjectDetailOptions } from '$lib/types/projectDetail';
@@ -67,6 +70,9 @@
 	let original = $state.raw<RascunhoDoProjeto>(rascunhoDoProjeto(untrack(() => projeto)));
 	let rascunho = $state<RascunhoDoProjeto>(rascunhoDoProjeto(untrack(() => projeto)));
 	let folha = $state<FolhaDaEdicao | null>(null);
+	/** Dígitos do SEI ainda não adicionados à lista. */
+	let digitosSei = $state('');
+	let perguntando = $state(false);
 	let objetivos = $state<ObjetivoCatalogo[]>([]);
 	const estadoDaCascata = $state(estadoInicialDaCascata());
 	const cascata = new CascataEegd(
@@ -102,6 +108,8 @@
 		original = rascunhoDoProjeto(projeto);
 		rascunho = rascunhoDoProjeto(projeto);
 		folha = null;
+		digitosSei = '';
+		perguntando = false;
 		const { objetivoId, resultadoId, indicadoresIds } = original;
 		void cascata.restaurar(objetivoId ? String(objetivoId) : '', resultadoId ? String(resultadoId) : '', indicadoresIds);
 		void carregarObjetivos();
@@ -145,6 +153,18 @@
 	function salvar(): void {
 		if (podeSalvar && !enviando) onSalvar(original, atual);
 	}
+
+	function cancelar(): void {
+		if (enviando) return;
+		if (digitosSei !== '' || temAlgoNaoSalvo(original, atual)) perguntando = true;
+		else onCancelar();
+	}
+
+	/** A pergunta fecha antes da folha: sem animação as duas sairiam juntas. */
+	function descartar(): void {
+		flushSync(() => (perguntando = false));
+		onCancelar();
+	}
 </script>
 
 <FolhaPagina
@@ -153,7 +173,7 @@
 	rotuloConfirmar="Salvar"
 	podeConfirmar={podeSalvar}
 	{enviando}
-	{onCancelar}
+	onCancelar={cancelar}
 	onConfirmar={salvar}
 >
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -241,6 +261,7 @@
 					processos={rascunho.processosSei}
 					{idDoRotulo}
 					onMudar={(lista) => (rascunho.processosSei = lista)}
+					bind:digitos={digitosSei}
 				/>
 			{/snippet}
 		</CampoDoCadastro>
@@ -280,6 +301,16 @@
 	onEscolher={escolher}
 	onArea={(areaId) => (rascunho.areaId = areaId)}
 	onFechar={() => (folha = null)}
+/>
+
+<ConfirmacaoMobile
+	open={open && perguntando}
+	titulo="Descartar alterações?"
+	rotuloConfirmar="Descartar"
+	rotuloCancelar="Continuar editando"
+	perigo
+	onConfirmar={descartar}
+	onCancelar={() => (perguntando = false)}
 />
 
 <style>

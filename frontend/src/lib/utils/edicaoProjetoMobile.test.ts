@@ -9,6 +9,7 @@ import {
 	rascunhoDoProjeto,
 	rotuloDaOpcao,
 	siglaDaArea,
+	temAlgoNaoSalvo,
 	type RascunhoDoProjeto
 } from './edicaoProjetoMobile';
 
@@ -134,6 +135,30 @@ describe('podeSalvarProjeto', () => {
 	it('apaga sem mudança ou com o título vazio', () => {
 		expect(podeSalvarProjeto(original(), original())).toBe(false);
 		expect(podeSalvarProjeto(original(), { ...original(), titulo: '', observacao: 'Nova' })).toBe(false);
+	});
+});
+
+describe('temAlgoNaoSalvo (o "Cancelar" pergunta antes de descartar)', () => {
+	const com = (mudancas: Partial<RascunhoDoProjeto>): boolean =>
+		temAlgoNaoSalvo(original(), { ...original(), ...mudancas });
+	const gravado = original().personalizados[0];
+
+	it('não pergunta sem mudança de verdade', () => {
+		expect(com({})).toBe(false);
+		expect(com({ descricao: ' Portal do conselho ' })).toBe(false);
+		expect(com({ indicadoresIds: [14, 13] })).toBe(false);
+		expect(com({ personalizados: [gravado, { label: '', url: ' ' }] })).toBe(false);
+	});
+
+	it('pergunta com qualquer campo mudado', () => {
+		expect(com({ prioridade: 'alta' })).toBe(true);
+		expect(com({ indicadoresIds: [13] })).toBe(true);
+	});
+
+	it('pergunta também pelo que o "Salvar" não gravaria', () => {
+		expect(com({ titulo: '' })).toBe(true);
+		expect(com({ personalizados: [gravado, { label: '', url: 'https://novo' }] })).toBe(true);
+		expect(com({ personalizados: [gravado, { label: 'Novo', url: '' }] })).toBe(true);
 	});
 });
 

@@ -11,7 +11,8 @@
 	 * Nunca uma folha sobre outra: escolher uma ação fecha a folha de ações e a
 	 * próxima (folha ou confirmação) só abre quando ela sumiu (`aoSumir`).
 	 * Concluir não pergunta nada (como no desktop): a linha vira "Concluindo..."
-	 * e a folha fecha com o resultado; a recusa do backend vem na mensagem dele.
+	 * e a folha fecha com o resultado, com confete junto do aviso (sem som); a
+	 * recusa do backend vem na mensagem dele.
 	 * Excluir leva de volta à lista de Projetos. `abrirRelacionados` abre a mesma
 	 * folha de Projetos relacionados pela linha do Resumo.
 	 *
@@ -28,6 +29,7 @@
 	import RelacionadosFolha from './RelacionadosFolha.svelte';
 	import { concludeProject, updateProjectInline } from '$lib/api/projectDetail';
 	import { deleteProject } from '$lib/api/projects';
+	import { soltarConfeteDoProjeto } from '$lib/celebration/projetoConcluido';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
 	import { invalidateAssigneeCandidates } from '$lib/utils/assigneeCandidates';
@@ -134,8 +136,9 @@
 		try {
 			await concludeProject(projetoId);
 			onFechar();
-			// O desktop celebra com "Objetivo concluído"; aqui vira o aviso do rodapé.
+			// O texto da celebração do desktop vira o aviso do rodapé; do resto, só o confete.
 			avisoMobile.mostrar({ texto: 'Objetivo concluído' });
+			soltarConfeteDoProjeto();
 			await onRecarregar();
 		} catch (falha) {
 			onFechar();
@@ -162,11 +165,12 @@
 	async function excluir(): Promise<void> {
 		if (excluindo) return;
 		excluindo = true;
+		const nome = titulo;
 		try {
 			await deleteProject(projetoId);
 			pergunta = null;
 			await goto(`${base}/projetos`);
-			avisoMobile.mostrar({ texto: 'Projeto excluído' });
+			avisoMobile.mostrar({ texto: nome, fim: 'excluído' });
 		} catch (falha) {
 			pergunta = null;
 			if (!semSessao(falha)) flash.danger(mensagemDoErro(falha, 'Não foi possível concluir a ação.'));
