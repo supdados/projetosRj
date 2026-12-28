@@ -130,6 +130,14 @@ def format_cpf(cpf_digits):
     return f"{cpf[0:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:11]}"
 
 
+def mask_cpf(cpf: str) -> str:
+    """Mascara o CPF para exibição e log: 3 primeiros dígitos + ``*`` no resto.
+
+    Exemplo: ``mask_cpf("12345678901")`` → ``"123********"``.
+    """
+    return f"{cpf[:3]}{'*' * (len(cpf) - 3)}"
+
+
 _jwks_client_cache = {}
 _JWKS_CACHE_TTL = 3600
 
@@ -193,7 +201,13 @@ def _decode_jwt_verified(token, config):
     return payload
 
 
-def build_authorization_url(config, *, state, nonce):
+def build_authorization_url(config, *, state, nonce, force_login: bool = False):
+    """URL de autorização no provedor.
+
+    ``force_login`` pede autenticação nova (``prompt=login``) e ``max_age=0``,
+    que obriga o provedor a devolver ``auth_time`` no ID token (OIDC Core §2).
+    O login comum não usa: a URL dele continua a de sempre.
+    """
     settings = get_govbr_oidc_settings(config)
     params = {
         "response_type": "code",
@@ -203,6 +217,8 @@ def build_authorization_url(config, *, state, nonce):
         "state": state,
         "nonce": nonce,
     }
+    if force_login:
+        params |= {"prompt": "login", "max_age": "0"}
     return f"{settings.authorization_endpoint}?{urlencode(params)}"
 
 

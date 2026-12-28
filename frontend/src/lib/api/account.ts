@@ -1,9 +1,9 @@
 /**
  * Acesso tipado às ações da própria conta do usuário logado (tela Ajustes).
  *
- *   GET  /api/conta               -> { name, username, orgao_sigla, govbr }
+ *   GET  /api/conta               -> { name, username, orgao_sigla, govbr, govbr_habilitado }
  *   POST /api/conta/nome          -> { name }
- *   POST /api/conta/govbr         -> { govbr }   (vincular CPF)
+ *   POST /api/conta/govbr/iniciar -> { url }     (endereço do gov.br para vincular)
  *   POST /api/conta/govbr/remover -> { govbr }   (remover vínculo)
  *   POST /api/conta/senha         -> { changed: true }
  *
@@ -33,6 +33,8 @@ export interface ContaData {
 	/** Sigla do órgão do usuário; null quando não há órgão vinculado. */
 	orgao_sigla: string | null;
 	govbr: GovbrVinculo;
+	/** False com o gov.br desligado na configuração: não há como vincular. */
+	govbr_habilitado: boolean;
 }
 
 /** Corpo do POST de troca de senha (nomes iguais aos do backend). */
@@ -56,13 +58,13 @@ export async function trocarNome(name: string, signal?: AbortSignal): Promise<st
 	return data.name;
 }
 
-/** Vincula um CPF gov.br à conta. Resolve com o estado novo do vínculo. */
-export async function vincularGovbr(
-	cpf: string,
-	signal?: AbortSignal
-): Promise<GovbrVinculo> {
-	const data = await post<{ govbr: GovbrVinculo }>('/api/conta/govbr', { cpf }, signal);
-	return data.govbr;
+/**
+ * Começa o vínculo gov.br. Resolve com o endereço do gov.br, para onde a tela
+ * navega; o resultado volta em `/conta/ajustes?govbr=<codigo>`.
+ */
+export async function iniciarVinculoGovbr(signal?: AbortSignal): Promise<string> {
+	const data = await post<{ url: string }>('/api/conta/govbr/iniciar', {}, signal);
+	return data.url;
 }
 
 /** Remove o vínculo gov.br (CPF e login gov.br). Resolve com o estado novo. */

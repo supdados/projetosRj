@@ -6,25 +6,28 @@
 	 * cards de ação à direita (nome de exibição, vínculo gov.br, senha).
 	 * O username NUNCA é editável aqui (fica com o admin).
 	 *
-	 * Estados do vínculo gov.br (`GET /api/conta`): `nenhum` mostra o campo de
-	 * CPF; `cpf_pendente` mostra a máscara (3 dígitos + `*`) com botão remover;
-	 * `vinculado` mostra o chip "Vinculado" com botão remover — nenhum dígito.
+	 * Estados do vínculo gov.br (`GET /api/conta`): `nenhum` mostra o botão de
+	 * vincular; `cpf_pendente` mostra a máscara (3 dígitos + `*`) com vincular e
+	 * remover; `vinculado` mostra o chip "Vinculado" com botão remover — nenhum
+	 * dígito. Vincular leva ao gov.br e o resultado volta em `?govbr=<codigo>`.
 	 *
 	 * A troca de senha não pede a senha atual (decisão de produto): o corpo é só
 	 * `{ nova_senha, confirmacao }`. Consome `$lib/api/account` (o `client.ts`
 	 * injeta o X-CSRFToken). Réguas de validação são do backend: a mensagem do
 	 * envelope `fail` é exibida como está.
 	 */
+	import { replaceState } from '$app/navigation';
 	import Button from '$lib/components/Button.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
 	import {
 		fetchConta,
 		trocarNome,
-		vincularGovbr,
+		iniciarVinculoGovbr,
 		removerGovbr,
 		trocarSenha,
 		type GovbrVinculo
 	} from '$lib/api/account';
+	import { avisoDoVinculo, PARAM_VINCULO } from '$lib/utils/vinculoGovbr';
 	import { ApiClientError } from '$lib/api/client';
 	import { flash } from '$lib/stores/flash';
 
@@ -39,7 +42,9 @@
 	let erroNome = $state('');
 
 	let govbr = $state<GovbrVinculo>({ status: 'nenhum', cpf_mascarado: null });
-	let cpf = $state('');
+	let govbrHabilitado = $state(false);
+	let indoAoGovbr = $state(false);
+	let esperaDaSaida: ReturnType<typeof setTimeout> | undefined;
 	let salvandoGovbr = $state(false);
 	let erroGovbr = $state('');
 
@@ -47,6 +52,9 @@
 	let confirmacao = $state('');
 	let salvandoSenha = $state(false);
 	let erroSenha = $state('');
+
+	/** Tempo para a página sair rumo ao gov.br antes de liberar os botões. */
+	const ESPERA_DA_SAIDA_MS = 5000;
 
 	const inputClass =
 		'h-10 w-full rounded-lg border border-border-subtle bg-surface-muted px-3 text-sm text-text-primary transition-colors duration-fast placeholder:text-text-muted hover:border-border-strong hover:bg-surface focus:border-brand focus:bg-surface focus:outline-none disabled:opacity-60';
@@ -82,7 +90,9 @@
 				username = conta.username;
 				orgaoSigla = conta.orgao_sigla;
 				govbr = conta.govbr;
+				govbrHabilitado = conta.govbr_habilitado;
 				carregando = false;
+				mostrarResultadoDoVinculo();
 			})
 			.catch((err) => {
 				if (controller.signal.aborted) return;
@@ -117,26 +127,51 @@
 		}
 	}
 
-	async function submeterCpf(event: SubmitEvent): Promise<void> {
-		event.preventDefault();
-		if (salvandoGovbr) return;
-		erroGovbr = cpf.trim() ? '' : 'Informe o CPF a vincular.';
-		if (erroGovbr) return;
+	/** Mostra o resultado que voltou do gov.br e o tira do endereço. */
+	function mostrarResultadoDoVinculo(): void {
+		const url = new URL(window.location.href);
+		if (!url.searchParams.has(PARAM_VINCULO)) return;
+		const aviso = avisoDoVinculo(url.searchParams.get(PARAM_VINCULO), govbr.status);
+		url.searchParams.delete(PARAM_VINCULO);
+		replaceState(url, {});
 
-		salvandoGovbr = true;
+		if (aviso?.tom === 'sucesso') flash.success(aviso.texto);
+		else if (aviso?.tom === 'info') flash.info(aviso.texto);
+		else erroGovbr = aviso?.texto ?? '';
+	}
+
+	async function vincular(): Promise<void> {
+		if (indoAoGovbr || salvandoGovbr) return;
+		indoAoGovbr = true;
+		erroGovbr = '';
 		try {
-			govbr = await vincularGovbr(cpf.trim());
-			cpf = '';
-			flash.success('CPF gov.br vinculado.');
+			window.location.assign(await iniciarVinculoGovbr());
+			// Parar o carregamento (Esc) não gera evento: sem isto, o cartão fica travado.
+			esperaDaSaida = setTimeout(() => (indoAoGovbr = false), ESPERA_DA_SAIDA_MS);
 		} catch (err) {
-			erroGovbr = mensagemDe(err, 'Falha ao vincular o CPF.');
-		} finally {
-			salvandoGovbr = false;
+			// Fora do envelope (ex.: limite de uso em HTML), a mensagem é do parser.
+			const fallback = 'Não foi possível abrir o gov.br. Tente de novo.';
+			erroGovbr = err instanceof ApiClientError ? mensagemDe(err, fallback) : fallback;
+			indoAoGovbr = false;
+		}
+	}
+
+	/** "Voltar" devolve a tela congelada: botão travado e vínculo de antes da ida. */
+	async function atualizarAoVoltar(event: PageTransitionEvent): Promise<void> {
+		if (!event.persisted) return;
+		clearTimeout(esperaDaSaida);
+		indoAoGovbr = false;
+		try {
+			const conta = await fetchConta();
+			govbr = conta.govbr;
+			govbrHabilitado = conta.govbr_habilitado;
+		} catch (err) {
+			erroGovbr = mensagemDe(err, 'Falha ao carregar a conta.');
 		}
 	}
 
 	async function removerVinculo(): Promise<void> {
-		if (salvandoGovbr) return;
+		if (salvandoGovbr || indoAoGovbr) return;
 		salvandoGovbr = true;
 		erroGovbr = '';
 		try {
@@ -179,6 +214,8 @@
 		}
 	}
 </script>
+
+<svelte:window onpageshow={atualizarAoVoltar} />
 
 <svelte:head>
 	<title>ProjetosRJ — Ajustes</title>
@@ -255,37 +292,34 @@
 								Conta vinculada — você pode entrar pelo gov.br.
 							{:else if govbr.status === 'cpf_pendente'}
 								CPF {govbr.cpf_mascarado} aguardando o primeiro login gov.br.
+							{:else if govbrHabilitado}
+								Vincule sua conta para entrar pelo gov.br.
 							{:else}
-								Vincule seu CPF para entrar pelo gov.br.
+								Acesso gov.br indisponível no momento.
 							{/if}
 						</p>
 					</div>
 					{#if erroGovbr}
 						<StateBanner tone="danger" title={erroGovbr} />
 					{/if}
-					{#if govbr.status === 'nenhum'}
-						<form class="mt-auto flex items-center gap-3" onsubmit={submeterCpf} novalidate>
-							<input
-								id="conta-cpf"
-								type="text"
-								required
-								inputmode="numeric"
-								aria-label="CPF gov.br"
-								placeholder="Somente números (11 dígitos)"
-								disabled={salvandoGovbr}
-								autocomplete="off"
-								bind:value={cpf}
-								class="{inputClass} flex-1"
-							/>
-							<div class="shrink-0">
-								<Button type="submit" variant="secondary" size="sm" disabled={salvandoGovbr}>
-									{salvandoGovbr ? 'Vinculando…' : 'Vincular'}
-								</Button>
-							</div>
-						</form>
-					{:else}
-						<div class="mt-auto flex justify-center">
-							<Button variant="danger" size="sm" disabled={salvandoGovbr} onclick={removerVinculo}>
+					<div class="mt-auto flex flex-wrap justify-center gap-2">
+						{#if govbrHabilitado && govbr.status !== 'vinculado'}
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={indoAoGovbr || salvandoGovbr}
+								onclick={vincular}
+							>
+								{indoAoGovbr ? 'Abrindo o gov.br…' : 'Vincular minha conta gov.br'}
+							</Button>
+						{/if}
+						{#if govbr.status !== 'nenhum'}
+							<Button
+								variant="danger"
+								size="sm"
+								disabled={indoAoGovbr || salvandoGovbr}
+								onclick={removerVinculo}
+							>
 								{#if salvandoGovbr}
 									Removendo…
 								{:else if govbr.status === 'vinculado'}
@@ -294,8 +328,8 @@
 									Remover CPF
 								{/if}
 							</Button>
-						</div>
-					{/if}
+						{/if}
+					</div>
 				</div>
 			</div>
 

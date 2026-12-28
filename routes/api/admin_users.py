@@ -41,6 +41,7 @@ from services.admin_grant_policy import (
     resolve_admin_flag,
 )
 from services.authorization import PAPEL_GESTOR, PAPEL_RANK
+from services.govbr_link import audit_identity
 from services.password_policy import validate_password_strength
 from time_utils import utc_now
 
@@ -49,6 +50,7 @@ from ..admin_users import (
     _parse_cpf_govbr,
     _parse_selected_orgaos,
 )
+from ..auth import _log_auth_event
 from ..blueprint import main_bp
 from ..pagination import clamp_page
 from .envelope import fail, ok
@@ -329,8 +331,8 @@ def api_admin_usuarios_update(user_id: int) -> Response | tuple[Response, int]:
     admin_denial = apply_admin_flag(g.user, user, requested_admin)
     if admin_denial:
         return fail(admin_denial, status=403, code="forbidden")
+    old_cpf, old_sub = user.cpf_govbr, user.govbr_sub
     if should_update_cpf:
-        old_cpf = user.cpf_govbr
         user.cpf_govbr = cpf_govbr
         if not cpf_govbr or (old_cpf and old_cpf != cpf_govbr):
             user.govbr_sub = None
@@ -343,7 +345,11 @@ def api_admin_usuarios_update(user_id: int) -> Response | tuple[Response, int]:
             return fail(password_error, status=422, code="validation")
         user.set_password(new_password)
 
+    cpf_removed = bool(old_cpf) and old_cpf != user.cpf_govbr
+    sub_removed = bool(old_sub) and not user.govbr_sub
     db.session.commit()
+    if cpf_removed or sub_removed:
+        _log_auth_event("govbr_unlinked_by_admin", user=audit_identity(user))
     return ok({"usuario": serialize_admin_user(user)})
 
 
@@ -369,6 +375,7 @@ def api_admin_usuarios_remove_cpf(user_id: int) -> Response | tuple[Response, in
     user.cpf_govbr = None
     user.govbr_sub = None
     db.session.commit()
+    _log_auth_event("govbr_unlinked_by_admin", user=audit_identity(user))
     return ok({"usuario": serialize_admin_user(user)})
 
 

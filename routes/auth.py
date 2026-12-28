@@ -28,10 +28,16 @@ from services.govbr_oidc import (
     is_govbr_oidc_enabled,
     normalize_cpf,
 )
+from services.govbr_link import audit_identity, login_cpf_is_disputed
 
 from flask_limiter.util import get_remote_address
 
 from extensions import limiter
+from routes.govbr_link import (
+    discard_pending_link,
+    finish_govbr_link,
+    is_link_callback,
+)
 
 from .blueprint import main_bp
 from .decorators import login_required
@@ -112,7 +118,12 @@ def _log_auth_event(event, *, user=None, username=None, provider="local"):
     Loga em formato estruturado (key=value) com identidade, provedor e IP de
     origem; nunca inclui senha nem token. ``event`` é um dos rótulos:
     ``login_success`` | ``login_failure`` | ``account_locked`` | ``logout`` |
-    ``password_changed``.
+    ``password_changed`` | ``govbr_linked`` | ``govbr_link_unchanged`` |
+    ``govbr_link_refused_<motivo>`` | ``govbr_cpf_unlinked`` |
+    ``govbr_unlinked_by_admin`` | ``govbr_login_refused_cpf_em_disputa``.
+
+    Os eventos ``govbr_*`` recebem ``audit_identity(user)``: o ``username`` de
+    contas antigas é o próprio CPF.
 
     Exemplo:
         >>> _log_auth_event("login_success", user=user, provider="govbr")
@@ -312,6 +323,7 @@ def login_govbr():
 
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
+    discard_pending_link()
     session["govbr_auth_state"] = state
     session["govbr_auth_nonce"] = nonce
     if runtime_redirect_uri:
@@ -339,6 +351,9 @@ def login_govbr():
 @main_bp.route("/auth/govbr/callback", methods=["GET"])
 @limiter.limit("30 per minute")
 def login_govbr_callback():
+    if is_link_callback():
+        return finish_govbr_link(audit=_log_auth_event)
+
     if not is_govbr_oidc_enabled(current_app.config):
         flash("Login gov.br indisponível no momento.", "warning")
         return redirect(url_for("main.login_page"))
@@ -449,6 +464,20 @@ def login_govbr_callback():
             )
             return redirect(url_for("main.login_page"))
 
+        # CPF pendente pode ter sido digitado por outra pessoa (vínculo antigo).
+        # Com outro cadastro usando o CPF como username, não dá para escolher um.
+        if not matched_by_username and login_cpf_is_disputed(user.id, cpf):
+            _log_auth_event(
+                "govbr_login_refused_cpf_em_disputa",
+                user=audit_identity(user),
+                provider="govbr",
+            )
+            flash(
+                "Há mais de um cadastro com este CPF. Procure o administrador.",
+                "danger",
+            )
+            return redirect(url_for("main.login_page"))
+
     try:
         changed = False
         if is_first_link and matched_by_username and cpf and not user.cpf_govbr:
@@ -481,9 +510,10 @@ def login_govbr_callback():
 @login_required
 def logout():
     logout_url = None
+    # O id_token basta: ele só está na sessão se o gov.br foi aberto por aqui, no
+    # login ou no vínculo pedido por quem entrou com senha.
     if (
         current_app.config.get("GOVBR_OIDC_FEDERATED_LOGOUT_ENABLED")
-        and session.get("auth_provider") == "govbr"
         and session.get("govbr_id_token")
         and is_govbr_oidc_enabled(current_app.config)
     ):

@@ -10,6 +10,7 @@ import pytest
 
 from extensions import limiter
 from models import User, UserOrgao, db
+from tests.govbr_link_fakes import ligar_govbr
 
 CPF_VALIDO = "52998224725"
 # `seed_data` vincula `user_auditoria` só a este órgão — é o primário esperado.
@@ -94,47 +95,20 @@ def test_trocar_nome_vazio_responde_400(client_user, seed_data):
     assert response.get_json()["error"]["code"] == "validation"
 
 
-def test_vincular_cpf_normaliza_pontuacao(app, client_user, seed_data):
-    response = client_user.post("/api/conta/govbr", json={"cpf": "529.982.247-25"})
-
-    assert response.status_code == 200
-    govbr = response.get_json()["data"]["govbr"]
-    assert govbr == {"status": "cpf_pendente", "cpf_mascarado": "529********"}
-    assert _get_user(app, seed_data).cpf_govbr == CPF_VALIDO
-
-
-def test_vincular_cpf_malformado_responde_400(client_user, seed_data):
-    response = client_user.post("/api/conta/govbr", json={"cpf": "123"})
-
-    assert response.status_code == 400
-    assert response.get_json()["error"]["code"] == "validation"
-
-
-def test_vincular_com_vinculo_existente_responde_400(app, client_user, seed_data):
-    with app.app_context():
-        user = db.session.get(User, seed_data["user_id"])
-        user.cpf_govbr = CPF_VALIDO
-        db.session.commit()
-
-    response = client_user.post("/api/conta/govbr", json={"cpf": "11144477735"})
-
-    assert response.status_code == 400
-    assert _get_user(app, seed_data).cpf_govbr == CPF_VALIDO
-
-
-def test_vincular_cpf_de_outra_conta_responde_400_generico(app, client_user, seed_data):
-    with app.app_context():
-        outro = User(username="outro.dono", name="Outro Dono")
-        outro.set_password("senhaForte123")
-        outro.cpf_govbr = CPF_VALIDO
-        db.session.add(outro)
-        db.session.commit()
-
+def test_vincular_por_cpf_digitado_nao_existe_mais(app, client_user, seed_data):
+    """Regressão: com o CPF digitado, dava para vincular o de outra pessoa."""
     response = client_user.post("/api/conta/govbr", json={"cpf": CPF_VALIDO})
 
-    assert response.status_code == 400
-    mensagem = response.get_json()["error"]["message"]
-    assert "outro" not in mensagem.lower()
+    assert response.status_code in (404, 405)
+    assert _get_user(app, seed_data).cpf_govbr is None
+
+
+def test_get_conta_informa_se_o_govbr_esta_habilitado(app, client_user):
+    assert client_user.get("/api/conta").get_json()["data"]["govbr_habilitado"] is False
+
+    ligar_govbr(app)
+
+    assert client_user.get("/api/conta").get_json()["data"]["govbr_habilitado"] is True
 
 
 def test_remover_vinculo_limpa_cpf_e_sub(app, client_user, seed_data):
@@ -166,5 +140,5 @@ def test_remover_sem_vinculo_responde_400(client_user, seed_data):
 def test_endpoints_de_conta_exigem_sessao(client):
     assert client.get("/api/conta").status_code == 401
     assert client.post("/api/conta/nome", json={"name": "x"}).status_code == 401
-    assert client.post("/api/conta/govbr", json={"cpf": CPF_VALIDO}).status_code == 401
+    assert client.post("/api/conta/govbr/iniciar").status_code == 401
     assert client.post("/api/conta/govbr/remover").status_code == 401

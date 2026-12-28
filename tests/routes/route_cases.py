@@ -108,13 +108,13 @@ ROUTE_CASES = [
         "requires_admin": False,
     },
     {
-        "id": "api_conta_govbr_post",
+        "id": "api_conta_govbr_iniciar_post",
         "method": "POST",
-        "rule": "/api/conta/govbr",
-        "path": "/api/conta/govbr",
+        "rule": "/api/conta/govbr/iniciar",
+        "path": "/api/conta/govbr/iniciar",
         "role": "user",
-        "json": {"cpf": "52998224725"},
-        "expected_status": 200,
+        # O gov.br fica desligado nos testes (conftest).
+        "expected_status": 503,
         "requires_login": True,
         "requires_admin": False,
     },
