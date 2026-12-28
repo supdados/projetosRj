@@ -161,11 +161,11 @@
 		--sobe: 50px;
 		height: calc(110.8px + var(--cresce));
 	}
+	/* Nos lugares do palco (`utils/palcoDoInicio`): objeto no eixo dele, número na coluna. */
 	.espera {
+		position: relative;
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		gap: 40px;
 	}
 	.esqueleto {
 		display: block;
@@ -173,12 +173,15 @@
 		background: var(--ds-color-neutral-100);
 	}
 	.esqueleto.objeto {
-		width: 68px;
-		height: 78px;
+		width: 64px;
+		height: 74px;
+		margin-left: calc(24.5% - 32px);
 	}
 	.esqueleto.numero {
-		width: 92px;
-		height: 38px;
+		position: absolute;
+		left: 44%;
+		width: 104px;
+		height: 46px;
 	}
 	.erro {
 		display: flex;

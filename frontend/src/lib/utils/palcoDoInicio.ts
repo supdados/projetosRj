@@ -1,21 +1,30 @@
 /**
  * Medidas do palco do Início no celular (`inicio/InicioPalco`): um objeto e um
- * número por página, entre as duas setas.
+ * número por página, entre as duas setas. O número é o que se lê primeiro: fica
+ * grande, com a coluna quase no meio do cartão, e o objeto acompanha à esquerda.
  *
- * Exemplo: `medidasDoPalco(362, 146).fonte` → 46
+ * Exemplo: `medidasDoPalco(353, 172).fonte` → 56
  */
 
 /** Beirada reservada à seta: nem objeto nem número entram nela. */
 const BEIRADA = 28;
 /** Largura do alvo de toque da seta. */
 const ALVO_DA_SETA = 44;
+/** Onde começa a coluna do número, em parte da largura. A mesma nas quatro páginas. */
+const COLUNA = 0.44;
+/** Corpo do número em parte da largura: "8.888" (2,72 × o corpo) cabe até a seta. */
+const CORPO = 0.159;
+const CORPO_MINIMO = 40;
+const CORPO_MAXIMO = 60;
+/** Respiro entre o objeto aberto e o número. */
+const VAO = 10;
 /** Altura do objeto quando a tela tem folga. */
-const OBJETO = 92;
+const OBJETO = 78;
 /** O que as folhas da pasta sobem além dela (~12), mais o respiro sob o título. */
 const FOLGA_NO_ALTO = 32;
 /** Respiro entre o objeto e o fim do cartão: o mínimo e o de tela com folga. */
 const PE_MINIMO = 18;
-const PE_MAXIMO = 34;
+const PE_MAXIMO = 40;
 
 /** Larguras dos objetos ABERTOS, em múltiplos do tamanho de cada um. */
 const LEQUE_AMARELA = 1.31;
@@ -46,19 +55,21 @@ function limitar(valor: number, minimo: number, maximo: number): number {
 }
 
 /**
- * A coluna do número cabe "8.888"; o objeto fica no centro do resto, contado
- * pelos limites dele aberto, para as folhas não cobrirem nem a seta nem o número.
- * Em tela sem folga a cena encolhe e os objetos encolhem junto.
+ * A coluna do número é fixa, para ele não pular entre as páginas, e cabe "8.888".
+ * Os objetos dividem o mesmo eixo no espaço à esquerda, contado pelos limites deles
+ * ABERTOS, para as folhas não cobrirem nem a seta nem o número. Os tamanhos se
+ * compensam: as pastas, que abrem em leque, são menores que a ampulheta e a
+ * prancheta. Em tela sem folga a cena encolhe e os objetos encolhem junto.
  */
 export function medidasDoPalco(largura: number, altura: number): MedidasDoPalco {
-	const fonte = Math.round(limitar(largura * 0.127, 34, 46));
-	const coluna = largura - BEIRADA - fonte * 2.8;
-	const espaco = coluna - BEIRADA;
+	const fonte = Math.round(limitar(largura * CORPO, CORPO_MINIMO, CORPO_MAXIMO));
+	const coluna = Math.round(largura * COLUNA);
+	const espaco = coluna - VAO - BEIRADA;
 	const pe = Math.round(limitar((altura - OBJETO) * 0.42, PE_MINIMO, PE_MAXIMO));
-	const objeto = Math.floor(limitar(altura - pe - FOLGA_NO_ALTO, 64, OBJETO));
-	const amarela = Math.floor(limitar((espaco - 4) / LEQUE_AMARELA, 64, objeto));
-	const azul = Math.floor(limitar((espaco - 4) / LEQUE_AZUL, 50, objeto - 8));
-	const ampulheta = Math.floor((objeto * 0.92) / PROPORCAO_AMPULHETA);
+	const objeto = Math.floor(limitar(altura - pe - FOLGA_NO_ALTO, 56, Math.min(OBJETO, espaco * 0.82)));
+	const amarela = Math.floor(Math.min(espaco / LEQUE_AMARELA, objeto * 0.96));
+	const azul = Math.floor(Math.min(espaco / LEQUE_AZUL, objeto * 0.76));
+	const ampulheta = Math.floor(objeto / PROPORCAO_AMPULHETA);
 	const centro = BEIRADA + espaco / 2;
 	return {
 		fonte,

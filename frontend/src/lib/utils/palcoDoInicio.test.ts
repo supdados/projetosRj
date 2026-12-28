@@ -1,36 +1,78 @@
 import { describe, expect, it } from 'vitest';
 import { medidasDoPalco, passoDaSeta } from './palcoDoInicio';
 
+/** Larguras do palco nos celulares de 320, 375, 393 e 430 (a tela menos as margens). */
+const LARGURAS = [280, 335, 353, 390];
+const SETA = 28;
+/** Medidas no Chrome com a fonte do sistema (28/12/2026), em múltiplos do corpo. */
+const LARGURA_DO_NUMERO: Record<string, number> = { '8': 0.63, '88': 1.25, '888': 1.87, '8.888': 2.72 };
+/** Rótulo mais comprido ("Concluídos"), em 16 px. */
+const LARGURA_DO_ROTULO = 82;
+
+type Medidas = ReturnType<typeof medidasDoPalco>;
+
+/** Limites de cada objeto ABERTO, na ordem das páginas. */
+function limitesAbertos({ x, amarela, ampulheta, prancheta, azul }: Medidas): [number, number][] {
+	const eixo = x[3] + azul * 0.485;
+	return [
+		[x[0], x[0] + amarela * 1.31],
+		[x[1], x[1] + ampulheta],
+		[x[2], x[2] + prancheta * 0.86],
+		[eixo - azul * 1.015, eixo + azul * 1.015]
+	];
+}
+
 describe('medidasDoPalco', () => {
 	it('com folga, usa os tamanhos aprovados', () => {
-		const medidas = medidasDoPalco(362, 172);
-		expect(medidas.fonte).toBe(46);
-		expect(medidas.amarela).toBe(92);
-		expect(medidas.prancheta).toBe(92);
-		expect(medidas.ampulheta).toBe(55);
+		const medidas = medidasDoPalco(353, 172);
+		expect(medidas).toMatchObject({
+			fonte: 56,
+			coluna: 155,
+			amarela: 74,
+			ampulheta: 50,
+			prancheta: 78,
+			azul: 57
+		});
 	});
 
 	it.each([
 		[280, 124.8],
 		[335, 124.8],
-		[362, 124.8],
-		[362, 135],
+		[353, 124.8],
+		[353, 135],
 		[390, 172]
 	])('em %d × %d cabe na altura e não encosta no título', (largura, altura) => {
 		const { pe, amarela, prancheta } = medidasDoPalco(largura, altura);
 		expect(Math.max(amarela, prancheta) + pe + 32).toBeLessThanOrEqual(altura);
 	});
 
-	it.each([280, 335, 362, 390])('em %d de largura a pasta aberta não cobre seta nem número', (largura) => {
-		const { x, amarela, coluna } = medidasDoPalco(largura, 172);
-		expect(x[0]).toBeGreaterThanOrEqual(28);
-		expect(x[0] + amarela * 1.31).toBeLessThanOrEqual(coluna);
+	describe.each(LARGURAS)('em %d de largura', (largura) => {
+		const medidas = medidasDoPalco(largura, 172);
+
+		it.each(Object.keys(LARGURA_DO_NUMERO))('"%s" não encosta na seta', (numero) => {
+			const texto = Math.max(medidas.fonte * LARGURA_DO_NUMERO[numero], LARGURA_DO_ROTULO);
+			expect(medidas.coluna + texto).toBeLessThanOrEqual(largura - SETA - 4);
+		});
+
+		it('nenhum objeto aberto cobre a seta nem encosta no número', () => {
+			for (const [esquerda, direita] of limitesAbertos(medidas)) {
+				expect(esquerda).toBeGreaterThanOrEqual(SETA - 0.5);
+				expect(direita).toBeLessThanOrEqual(medidas.coluna - 9);
+			}
+		});
+
+		it('os objetos dividem o mesmo eixo e nenhum passa da altura da prancheta', () => {
+			const eixos = limitesAbertos(medidas).map(([esquerda, direita]) => (esquerda + direita) / 2);
+			expect(Math.max(...eixos) - Math.min(...eixos)).toBeLessThan(0.01);
+			expect(medidas.amarela).toBeLessThanOrEqual(medidas.prancheta);
+			expect(medidas.azul).toBeLessThanOrEqual(medidas.prancheta);
+		});
 	});
 });
 
 it('a cena mais alta vira respiro, não objeto maior', () => {
-	const normal = medidasDoPalco(362, 150);
-	const folgada = medidasDoPalco(362, 172);
+	const normal = medidasDoPalco(353, 150);
+	const folgada = medidasDoPalco(353, 172);
 	expect(folgada.prancheta).toBe(normal.prancheta);
 	expect(folgada.pe).toBeGreaterThan(normal.pe);
 });

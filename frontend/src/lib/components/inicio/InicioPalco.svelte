@@ -447,7 +447,7 @@
 	}
 	.numero {
 		font-size: var(--fonte);
-		line-height: 1.08;
+		line-height: 1;
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		font-variant-numeric: tabular-nums;
@@ -456,7 +456,7 @@
 		color: var(--ds-color-danger-600);
 	}
 	.rotulo {
-		font-size: 15px;
+		font-size: 16px;
 		line-height: 20px;
 		color: var(--ds-color-neutral-600);
 	}
