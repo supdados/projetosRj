@@ -6,7 +6,8 @@
 	 *   - prioridade/tipo/status/responsável: chip editável (SelectMenu unstyled,
 	 *     clica, abre o dropdown, escolhe) — salva direto via API e revalida a lista;
 	 *   - comentários: painel inline expansível sob a linha (CommentsPanel + store
-	 *     por linha, lazy); anexos: o ícone abre o seletor de arquivo direto.
+	 *     por linha, lazy); anexos: o ícone abre o seletor de arquivo direto. Quem
+	 *     só lê o projeto vê o clipe apenas quando já há anexos para abrir.
 	 * O clique na descrição (texto) abre o TaskDrawer (ou edita inline quando
 	 * `nestedInDrawer`).
 	 */
@@ -35,6 +36,7 @@
 	import { flash } from '$lib/stores/flash';
 	import { confirmAction } from '$lib/stores/confirm';
 	import { confirmDeleteAttachment } from '$lib/utils/attachmentDelete';
+	import { mostraClipeDeAnexo, podeAnexar } from '$lib/utils/permissaoDaTarefa';
 	import AssigneePicker from '$lib/components/AssigneePicker.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
 	import InlineCommentsTree from '$lib/components/InlineCommentsTree.svelte';
@@ -252,6 +254,8 @@
 
 	const commentsCount = $derived($inlineStore.detail?.comentarios.length ?? task.comments_count);
 	const anexosCount = $derived($inlineStore.detail?.anexos.length ?? task.anexos_count);
+	const canAttach = $derived(podeAnexar(task.permissions));
+	const showsAnexo = $derived(mostraClipeDeAnexo(task.permissions, anexosCount));
 
 	async function ensureDetail(): Promise<void> {
 		if (get(inlineStore).detail?.id === task.id) return;
@@ -471,26 +475,35 @@
 			>
 				{#if loadingComments}<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>{:else}<AppIcon id="comentario" size={16} />{/if}<span class="min-w-[0.7rem] text-left tabular-nums">{#if commentsCount > 0}{commentsCount}{/if}</span>
 			</button>
-			<button
-				type="button"
-				onclick={() => void onAnexoClick()}
-				disabled={uploading}
-				title={anexosCount === 0 ? 'Anexar arquivo' : 'Ver anexos'}
-				aria-label={anexosCount === 0
-					? 'Anexar arquivo'
-					: `Ver anexos (${anexosCount})`}
-				class="inline-flex items-center gap-0.5 rounded-md px-1 py-1 text-xs font-semibold text-text-muted transition-colors duration-fast hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
-			>
-				{#if uploading}<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>{:else}<AppIcon id="anexo" size={16} />{/if}<span class="min-w-[0.7rem] text-left tabular-nums">{#if anexosCount > 0}{anexosCount}{/if}</span>
-			</button>
-			<input
-				bind:this={fileInput}
-				type="file"
-				class="sr-only"
-				onchange={onAnexoChange}
-				aria-hidden="true"
-				tabindex="-1"
-			/>
+			{#if showsAnexo}
+				<button
+					type="button"
+					onclick={() => void onAnexoClick()}
+					disabled={uploading}
+					title={anexosCount === 0 ? 'Anexar arquivo' : 'Ver anexos'}
+					aria-label={anexosCount === 0
+						? 'Anexar arquivo'
+						: `Ver anexos (${anexosCount})`}
+					class="inline-flex items-center gap-0.5 rounded-md px-1 py-1 text-xs font-semibold text-text-muted transition-colors duration-fast hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
+				>
+					{#if uploading}<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>{:else}<AppIcon id="anexo" size={16} />{/if}<span class="min-w-[0.7rem] text-left tabular-nums">{#if anexosCount > 0}{anexosCount}{/if}</span>
+				</button>
+			{:else}
+				<!-- Guarda o lugar do clipe: comentários e excluir seguem alinhados entre as linhas. -->
+				<span class="inline-flex gap-0.5 px-1 text-xs" aria-hidden="true"
+					><span class="w-4"></span><span class="min-w-[0.7rem]"></span></span
+				>
+			{/if}
+			{#if canAttach}
+				<input
+					bind:this={fileInput}
+					type="file"
+					class="sr-only"
+					onchange={onAnexoChange}
+					aria-hidden="true"
+					tabindex="-1"
+				/>
+			{/if}
 			<button
 				type="button"
 				onclick={() => void askDelete()}
@@ -534,7 +547,7 @@
 		<AttachmentLightbox
 			anexos={$inlineStore.detail?.anexos ?? []}
 			onClose={() => (galleryOpen = false)}
-			onAdd={pickAttachment}
+			onAdd={canAttach ? pickAttachment : undefined}
 			onDelete={canDeleteAnexo ? (anexo) => void askDeleteAnexo(anexo) : undefined}
 		/>
 	{/if}

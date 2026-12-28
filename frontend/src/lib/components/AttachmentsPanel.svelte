@@ -11,11 +11,15 @@
 	 *   - clique abre o PREVIEW MODAL inline (imagem / pdf em iframe / fallback) com
 	 *     ações "Abrir em nova aba" e "Baixar" — antes só abria nova aba;
 	 *   - drag-and-drop de arquivo na zona de upload (drop → mesmo fluxo do input).
+	 *
+	 * Enviar é de qualquer editor do projeto (`podeAnexar`); excluir, só do autor
+	 * da tarefa ou de um administrador (`permissions.can_edit`).
 	 */
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import FeedbackIcon from '$lib/components/FeedbackIcon.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import { confirmDeleteAttachment } from '$lib/utils/attachmentDelete';
+	import { podeAnexar } from '$lib/utils/permissaoDaTarefa';
 	import type { TaskDrawerStore } from '$lib/stores/taskDrawer';
 	import type { TaskAttachment } from '$lib/types/taskDrawer';
 
@@ -39,7 +43,8 @@
 	let preview = $state<TaskAttachment | null>(null);
 
 	const anexos = $derived($store.detail?.anexos ?? []);
-	const canManage = $derived($store.detail?.permissions.can_edit ?? false);
+	const canDelete = $derived($store.detail?.permissions.can_edit ?? false);
+	const canAttach = $derived(podeAnexar($store.detail?.permissions));
 
 	/** PDFs ganham preview em iframe; imagens viram <img>; o resto cai no fallback. */
 	const previewIsPdf = $derived(
@@ -75,7 +80,7 @@
 	}
 
 	function onDragOver(event: DragEvent): void {
-		if (!canManage || uploading) return;
+		if (!canAttach || uploading) return;
 		event.preventDefault();
 		dragActive = true;
 	}
@@ -85,7 +90,7 @@
 	}
 
 	async function onDrop(event: DragEvent): Promise<void> {
-		if (!canManage || uploading) return;
+		if (!canAttach || uploading) return;
 		event.preventDefault();
 		dragActive = false;
 		await uploadFile(event.dataTransfer?.files?.[0]);
@@ -174,7 +179,7 @@
 							<span class="truncate text-xs text-text-muted">{anexo.uploaded_by}</span>
 						</span>
 					{/if}
-					{#if canManage}
+					{#if canDelete}
 						<button
 							type="button"
 							onclick={() => void remove(anexo)}
@@ -189,7 +194,7 @@
 		</ul>
 	{/if}
 
-	{#if canManage}
+	{#if canAttach}
 		<div class="flex flex-col gap-1">
 			<label
 				for={`${idPrefix}-anexo-input`}

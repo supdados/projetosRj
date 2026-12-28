@@ -86,16 +86,18 @@ export function semanasDoMes(mes: MesDoCalendario): (string | null)[][] {
 
 /**
  * Dia fora do alcance: escolhendo o FIM, os dias antes do início; escolhendo o
- * INÍCIO, os dias depois do fim (o backend recusa fim antes do início).
+ * INÍCIO, os dias depois do fim (o backend recusa fim antes do início), menos
+ * quando o fim anda junto (`fimAcompanha`, em Editar etapa): aí todo início vale.
  */
 export function diaDesativado(
 	iso: string,
 	campo: CampoDaData,
 	inicio: string | null,
-	fim: string | null
+	fim: string | null,
+	fimAcompanha = false
 ): boolean {
 	if (campo === 'fim') return inicio !== null && iso < inicio;
-	return fim !== null && iso > fim;
+	return !fimAcompanha && fim !== null && iso > fim;
 }
 
 /** Marca do dia no período [início, fim]. */

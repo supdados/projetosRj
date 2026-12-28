@@ -8,7 +8,8 @@
 	 * (`TarefaCartaoDetalhes`); o cartão de anexos e a seção de comentários,
 	 * que termina na linha "Adicionar comentário +" (abre a folha de página de
 	 * escrever). No rodapé, sozinho como na etapa, o botão do próximo passo
-	 * (Iniciar / Pedir validação / Finalizar; some sem passo). O container
+	 * (Iniciar / Pedir validação / Finalizar; some sem passo). Quem só lê o
+	 * projeto vê a situação como texto e não tem rodapé. O container
 	 * esconde a barra de abas enquanto esta tela está aberta.
 	 *
 	 * O pé do cabeçalho abre a etapa da tarefa (`onAbrirEtapa`) ou, sem etapa,
@@ -27,8 +28,8 @@
 	 * (`onVoltar`). Tocar num comentário ou anexo
 	 * com ação permitida abre a folha dele (`TarefaItensAcoes`).
 	 *
-	 * "Adicionar anexo" só para quem edita a tarefa (`podeAdicionarAnexo`, a
-	 * trava do `AttachmentsPanel` do drawer do desktop).
+	 * "Adicionar anexo" para qualquer editor do projeto (`podeAnexar`, a mesma
+	 * regra do `AttachmentsPanel` do drawer do desktop).
 	 *
 	 * Tela própria: margem lateral e respiro do topo (safe area) vêm daqui.
 	 * `onMudou` avisa quem mostra a lista (situação, prioridade, tipo,
@@ -53,7 +54,8 @@
 	import { createTaskDrawerStore } from '$lib/stores/taskDrawer';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { acoesDaTarefa } from '$lib/utils/acoesDoDetalheMobile';
-	import { acoesDoAnexo, podeAdicionarAnexo } from '$lib/utils/acoesComentarioAnexoMobile';
+	import { acoesDoAnexo } from '$lib/utils/acoesComentarioAnexoMobile';
+	import { podeAnexar, podeMudarSituacao } from '$lib/utils/permissaoDaTarefa';
 	import { codigoDaEtapaNoProjeto, type EtapaNaTabela } from '$lib/utils/topoDoDetalheMobile';
 	import {
 		ACEITA_NO_ANEXO,
@@ -107,9 +109,11 @@
 	const detalhe = $derived($store.detail);
 	const acoes = $derived(detalhe ? acoesDaTarefa(detalhe.permissions, detalhe.is_archived) : []);
 	const anexoTemAcoes = $derived(detalhe ? acoesDoAnexo(detalhe.permissions).length > 0 : false);
-	const podeAnexar = $derived(detalhe ? podeAdicionarAnexo(detalhe.permissions) : false);
+	const mudaSituacao = $derived(podeMudarSituacao(detalhe?.permissions));
 	const passo = $derived(
-		detalhe ? proximoPassoDaTarefa(detalhe.status, detalhe.permissions.can_finalize) : null
+		detalhe && mudaSituacao
+			? proximoPassoDaTarefa(detalhe.status, detalhe.permissions.can_finalize)
+			: null
 	);
 	const codigoDaEtapa = $derived(
 		detalhe?.etapa ? codigoDaEtapaNoProjeto(projetoId, etapasDoProjeto, detalhe.etapa.id) : null
@@ -220,7 +224,7 @@
 		{codigoDaEtapa}
 		{onVoltar}
 		onAcoes={acoes.length > 0 ? () => (acoesAbertas = true) : undefined}
-		onSituacao={abrirSituacao}
+		onSituacao={mudaSituacao ? abrirSituacao : undefined}
 		onPe={(detalhe?.etapa ? onAbrirEtapa : onAbrirProjeto) ? abrirContexto : undefined}
 	/>
 
@@ -238,7 +242,7 @@
 				anexos={detalhe.anexos}
 				enviando={anexando}
 				erro={erroDoAnexo}
-				onAdicionar={podeAnexar ? escolherArquivo : undefined}
+				onAdicionar={podeAnexar(detalhe.permissions) ? escolherArquivo : undefined}
 				onEscolher={anexoTemAcoes ? (anexo) => acoesDosItens?.escolherAnexo(anexo) : undefined}
 			/>
 		</div>

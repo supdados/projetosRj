@@ -264,6 +264,7 @@ def _build_visible_tasks_query(
     include_relations=True,
     orgao_filter_id=None,
     apenas_orgao=False,
+    responsavel_id: int | None = None,
 ):
     from routes.orgao_scope import expand_orgao_filter_ids
     from services.authorization import project_visibility_criterion
@@ -327,6 +328,10 @@ def _build_visible_tasks_query(
     if responsavel_filter:
         pattern = f"%{_escape_like_pattern(responsavel_filter)}%"
         query = query.filter(task_assignee_criterion(pattern, escape="\\"))
+
+    # Pela PESSOA (não pelo nome): "Ana" não traz as tarefas de "Ana Paula".
+    if responsavel_id is not None:
+        query = query.filter(Task.assignees.any(TaskAssignee.user_id == responsavel_id))
 
     query = query.filter(Task.is_archived.is_(bool(include_archived)))
 

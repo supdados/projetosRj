@@ -14,7 +14,9 @@
 	 *
 	 * Modo edição (`edicao`, "Editar etapa" do "⋯" do detalhe): os mesmos
 	 * campos já preenchidos, menos o comentário (o detalhe o edita na própria
-	 * linha), e "Salvar" no lugar de "Adicionar", aceso quando algo mudou. A
+	 * linha), e "Salvar" no lugar de "Adicionar", aceso quando algo mudou. Mudar
+	 * o início leva o fim junto pelos mesmos dias úteis (`fimComInicioNovo`), e
+	 * o fim ainda pode ser ajustado. A
 	 * folha só entrega o rascunho: quem abriu grava (`utils/edicaoEtapaMobile`)
 	 * e devolve `enviando`/`erro`. `etapas` chega sem a etapa editada.
 	 */
@@ -28,7 +30,13 @@
 	import { flash } from '$lib/stores/flash';
 	import { dataNoChip, hojeIsoLocal, type CampoDaData } from '$lib/utils/calendarioMobile';
 	import { ordemComNovaEtapa } from '$lib/utils/etapasMobile';
-	import { mudancasDaEtapa, type RascunhoDaEtapa } from '$lib/utils/edicaoEtapaMobile';
+	import {
+		ancoraDoFimAjustado,
+		fimComInicioNovo,
+		mudancasDaEtapa,
+		type AncoraDoFim,
+		type RascunhoDaEtapa
+	} from '$lib/utils/edicaoEtapaMobile';
 	import { siglasDasAreas } from '$lib/utils/areasDaEtapaMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { EtapaResponsavelArea } from '$lib/types/projectDetail';
@@ -68,6 +76,8 @@
 	let nome = $state('');
 	let inicio = $state<string | null>(null);
 	let fim = $state<string | null>(null);
+	/** De onde o fim anda quando o início muda; `null` = não anda (Nova etapa). */
+	let ancora = $state<AncoraDoFim | null>(null);
 	let areas = $state<EtapaResponsavelArea[]>([]);
 	let depoisDe = $state<number | null>(null);
 	let comentario = $state('');
@@ -76,6 +86,7 @@
 	let enviando = $state(false);
 	let erro = $state<string | null>(null);
 
+	const fimAcompanha = $derived(ancora !== null && ancora.inicio !== null);
 	const ultimaId = $derived(etapas.at(-1)?.id ?? null);
 	const rascunho = $derived<RascunhoDaEtapa>({ nome, inicio, fim, areas, depoisDe });
 	const podeConfirmar = $derived(
@@ -111,6 +122,7 @@
 		nome = original?.nome ?? '';
 		inicio = original ? original.inicio : hojeIsoLocal();
 		fim = original?.fim ?? null;
+		ancora = original ? { inicio: original.inicio, fim: original.fim } : null;
 		areas = original ? [...original.areas] : [];
 		depoisDe = original ? original.depoisDe : (etapas.at(-1)?.id ?? null);
 	}
@@ -140,8 +152,18 @@
 	}
 
 	function escolherData(iso: string): void {
-		if (calendario === 'inicio') inicio = iso;
-		else fim = iso;
+		if (calendario === 'inicio') escolherInicio(iso);
+		else escolherFim(iso);
+	}
+
+	function escolherInicio(iso: string): void {
+		inicio = iso;
+		if (ancora) fim = fimComInicioNovo(ancora, iso);
+	}
+
+	function escolherFim(iso: string): void {
+		fim = iso;
+		if (edicao) ancora = ancoraDoFimAjustado(edicao.original, inicio, iso);
 	}
 
 	/** Grava a posição pedida; a etapa já existe no fim se esta parte falhar. */
@@ -225,7 +247,7 @@
 		</div>
 		{#if calendario === 'inicio'}
 			<div class="calendario">
-				<CalendarioPeriodo campo="inicio" {inicio} {fim} onEscolher={escolherData} />
+				<CalendarioPeriodo campo="inicio" {inicio} {fim} {fimAcompanha} onEscolher={escolherData} />
 			</div>
 		{/if}
 		<div class="linha-data" class:ultima={calendario !== 'fim'}>

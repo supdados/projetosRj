@@ -15,6 +15,15 @@
 
 import type { OrgaoOption } from './pendentes';
 
+/**
+ * Permissões do card nas listas. `can_edit_project` (escreve na tarefa: editor
+ * do projeto, ou autor/admin na avulsa) só vem no hub e nas tarefas da etapa.
+ */
+export interface TaskCardPermissions {
+	can_finalize: boolean;
+	can_edit_project?: boolean;
+}
+
 /** Modo de listagem (`?modo=`): janela visível das tarefas do hub. */
 export type TaskHubModo = 'ativas' | 'arquivadas' | 'finalizadas';
 
@@ -54,6 +63,7 @@ export interface TaskCard {
 	comments_count: number;
 	/** Nº de anexos (indicador na linha da lista). */
 	anexos_count: number;
+	permissions?: TaskCardPermissions;
 }
 
 /** Grupo de tarefas de um projeto (serialize_hub_group). */
@@ -118,6 +128,8 @@ export interface TaskHubQuery extends TaskHubFilterValues {
 	page?: number;
 	/** `?todas=1`: todos os grupos numa página só (página Tarefas do celular). */
 	todas?: boolean;
+	/** Só as tarefas desta pessoa (`responsavel` procura pelo nome, por trecho). */
+	responsavel_id?: number;
 }
 
 /**

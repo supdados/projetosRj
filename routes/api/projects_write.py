@@ -50,6 +50,7 @@ from services.authorization import (
     PAPEL_LEITOR,
     project_access_verdict,
     require_project_rank,
+    user_can_edit_project,
 )
 from services.project_completion import ProjectCompletionError, complete_project
 from services.project_creation import (
@@ -338,12 +339,15 @@ def api_catalogo_objetivos() -> Response | tuple[Response, int]:
     return ok(get_objetivos_choices())
 
 
-def _stage_task_card(task: Task) -> dict[str, Any]:
+def _stage_task_card(task: Task, *, can_edit_project: bool) -> dict[str, Any]:
     """Card de tarefa de etapa com ``can_delete``/``is_author`` (úteis ao quick-add).
 
+    ``can_edit_project`` chega pronto: as tarefas da etapa são de um projeto só.
     Contadores (``comments_count``/``anexos_count``) já vêm do card canônico.
     """
-    return serialize_task_card(task, with_manage_permissions=True)
+    return serialize_task_card(
+        task, with_manage_permissions=True, can_edit_project=can_edit_project
+    )
 
 
 @main_bp.route(
@@ -389,9 +393,13 @@ def api_etapa_tarefas(
     )
     tarefas.sort(key=lambda task: task_priority_sort_rank(task.prioridade))
     done = sum(1 for t in tarefas if t.status == "finalizada")
+    can_edit_project = user_can_edit_project(g.user, project)
     return ok(
         {
-            "tarefas": [_stage_task_card(task) for task in tarefas],
+            "tarefas": [
+                _stage_task_card(task, can_edit_project=can_edit_project)
+                for task in tarefas
+            ],
             "total": len(tarefas),
             "done": done,
         }

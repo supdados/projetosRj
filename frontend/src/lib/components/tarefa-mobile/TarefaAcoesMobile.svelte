@@ -8,8 +8,8 @@
 	 * Mesmas permissões e endpoints do desktop: Editar descrição com
 	 * `can_edit` (`POST /api/tarefas/<id>/campos`) e Excluir tarefa com
 	 * `can_delete` (`POST /api/tarefas/<id>/excluir`), ver `acoesDaTarefa`.
-	 * Excluída, a tela volta para a de origem (`onExcluida`) e a lista é
-	 * avisada (`onMudou`); a falha sai no aviso do app, como no quadro do
+	 * Excluída, a tela volta para a de origem (`onExcluida`), a lista é
+	 * avisada (`onMudou`) e sai "Tarefa excluída"; editada, "Tarefa atualizada"; a falha sai no aviso do app, como no quadro do
 	 * desktop. Na tarefa arquivada, "Desarquivar tarefa" (`POST
 	 * /api/tarefas/<id>/desarquivar`, pela store: o detalhe volta como "Não
 	 * iniciada") sem pergunta, como o botão da gaveta de arquivadas do desktop:
@@ -30,6 +30,8 @@
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import {
 		AVISO_DE_DESARQUIVADA,
+		AVISO_DE_TAREFA_ATUALIZADA,
+		AVISO_DE_TAREFA_EXCLUIDA,
 		CONFIRMACAO_DE_EXCLUIR_TAREFA,
 		ERRO_AO_DESARQUIVAR,
 		ROTULOS_DAS_ACOES_DA_TAREFA,
@@ -107,6 +109,7 @@
 		salvando = false;
 		if (erro) return;
 		vista = null;
+		avisoMobile.mostrar({ texto: AVISO_DE_TAREFA_ATUALIZADA });
 		onMudou();
 	}
 
@@ -123,6 +126,7 @@
 		}
 		onMudou();
 		onExcluida();
+		avisoMobile.mostrar({ texto: AVISO_DE_TAREFA_EXCLUIDA });
 	}
 </script>
 

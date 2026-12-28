@@ -44,6 +44,11 @@ describe('diaDesativado', () => {
 		expect(diaDesativado('2026-12-19', 'inicio', '2026-12-07', '2026-12-18')).toBe(true);
 		expect(diaDesativado('2026-12-19', 'inicio', '2026-12-07', null)).toBe(false);
 	});
+
+	it('com o fim andando junto, dá para adiar o início para além do prazo', () => {
+		expect(diaDesativado('2026-12-19', 'inicio', '2026-12-07', '2026-12-18', true)).toBe(false);
+		expect(diaDesativado('2026-12-06', 'fim', '2026-12-07', '2026-12-18', true)).toBe(true);
+	});
 });
 
 describe('marcaDoDia', () => {
