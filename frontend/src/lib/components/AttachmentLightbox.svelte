@@ -10,15 +10,19 @@
 	 */
 	import type { TaskAttachment } from '$lib/types/taskDrawer';
 	import { focusTrap } from '$lib/actions/focusTrap';
+	import { confirmRequest } from '$lib/stores/confirm';
+	import AppIcon from '$lib/components/AppIcon.svelte';
 
 	interface Props {
 		anexos: TaskAttachment[];
 		onClose: () => void;
 		/** Abre o seletor de arquivo para anexar mais (opcional). */
 		onAdd?: () => void;
+		/** Exclui o anexo em exibição; ausente = sem permissão, sem botão. */
+		onDelete?: (anexo: TaskAttachment) => void;
 	}
 
-	let { anexos, onClose, onAdd }: Props = $props();
+	let { anexos, onClose, onAdd, onDelete }: Props = $props();
 
 	// Abre no primeiro anexo (ordem de anexo).
 	let index = $state(0);
@@ -57,6 +61,8 @@
 	// dispensa um toast não lido (`FlashToasts` só ignora Esc já consumido).
 	function onKeydown(event: KeyboardEvent): void {
 		if (event.defaultPrevented) return;
+		// Com a confirmação de exclusão por cima, Esc e setas são dela.
+		if ($confirmRequest) return;
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			onClose();
@@ -152,6 +158,15 @@
 				{/if}
 			</div>
 			<div class="flex shrink-0 items-center gap-2">
+				{#if onDelete}
+					<button
+						type="button"
+						onclick={() => onDelete(current)}
+						class="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors duration-fast hover:bg-surface-muted hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+					>
+						<AppIcon id="exclusao" size={14} />Excluir
+					</button>
+				{/if}
 				{#if onAdd}
 					<button
 						type="button"
