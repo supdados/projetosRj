@@ -7,6 +7,7 @@
  * celular junta as mudanças num pedido só ao tocar "Salvar". O endpoint aceita
  * vários campos de uma vez (`apply_project_inline_changes`), então só entra no
  * corpo o que a pessoa mudou — o histórico do projeto registra as mesmas linhas.
+ * O que o servidor recusa fica na folha: `utils/gravacaoParcialProjeto`.
  *
  * Normalização igual à do desktop:
  * - texto é aparado e vazio vira `null` (`saveProjectField`), exceto o título,

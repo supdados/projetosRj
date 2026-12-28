@@ -49,17 +49,28 @@ def parse_custom_links_payload(raw: object) -> list[dict[str, str | None]]:
     return [_coerce_link_entry(entry) for entry in raw]
 
 
+def _normalize_link_item(item: dict[str, str]) -> dict[str, str]:
+    label = normalize_link_label(item.get("label", ""))
+    url = normalize_link_url(item.get("url"))
+    if url is None:
+        raise LinkValidationError(
+            f"Link {label!r} sem URL (esperado: http(s)://dominio)."
+        )
+    return {"label": label, "url": url}
+
+
 def _normalize_link_items(items: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Valida e normaliza cada par ``{label, url}``, cortando em 3 itens."""
+    """Valida e normaliza cada par ``{label, url}``, cortando em 3 itens.
+
+    O erro sai com ``indice`` = posição do link recusado na lista recebida.
+    """
     result: list[dict[str, str]] = []
-    for item in items[:CUSTOM_LINK_MAX_PER_PROJECT]:
-        label = normalize_link_label(item.get("label", ""))
-        url = normalize_link_url(item.get("url"))
-        if url is None:
-            raise LinkValidationError(
-                f"Link {label!r} sem URL (esperado: http(s)://dominio)."
-            )
-        result.append({"label": label, "url": url})
+    for indice, item in enumerate(items[:CUSTOM_LINK_MAX_PER_PROJECT]):
+        try:
+            result.append(_normalize_link_item(item))
+        except LinkValidationError as exc:
+            exc.indice = indice
+            raise
     return result
 
 

@@ -15,16 +15,20 @@
 	 *
 	 * O período não aparece: é derivado das etapas. As peças são as do Novo
 	 * projeto do celular (`novo-projeto-mobile/`); as escolhas abrem folhas por
-	 * cima (`EditarProjetoEscolhas`). A folha só entrega o rascunho: quem abriu
-	 * grava (`utils/edicaoProjetoMobile`) e devolve `enviando`/`erro`. "Salvar"
-	 * acende com título e alguma mudança; "Cancelar" com algo não salvo pergunta
-	 * "Descartar alterações?".
+	 * cima (`EditarProjetoEscolhas`). A folha só entrega o que mudou: quem abriu
+	 * grava e devolve `enviando`/`erro`. "Salvar" acende com título e alguma
+	 * mudança; "Cancelar" com algo não salvo pergunta "Descartar alterações?".
+	 *
+	 * Quando o servidor recusa parte dos campos, `onSalvar` devolve a resposta: o
+	 * resto já foi gravado, e a folha segue aberta com a mensagem no campo recusado
+	 * (`utils/gravacaoParcialProjeto`).
 	 *
 	 * Exemplo:
 	 *   <EditarProjetoFolha open={editar} projeto={dados.project} opcoes={dados.options}
 	 *     enviando={salvando} erro={erroDaEdicao} onCancelar={fechar} onSalvar={salvar} />
 	 */
-	import { flushSync, untrack } from 'svelte';
+	import { flushSync, tick, untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import ConfirmacaoMobile from '$lib/components/mobile/ConfirmacaoMobile.svelte';
 	import FolhaPagina from '$lib/components/mobile/FolhaPagina.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
@@ -44,6 +48,7 @@
 		TEXTOS_DOS_LINKS_DO_DETALHE,
 		VAZIOS_DO_PROJETO,
 		areasDoProjeto,
+		mudancasDoProjeto,
 		podeSalvarProjeto,
 		rascunhoDoProjeto,
 		rotuloDaOpcao,
@@ -51,7 +56,18 @@
 		temAlgoNaoSalvo,
 		type RascunhoDoProjeto
 	} from '$lib/utils/edicaoProjetoMobile';
-	import type { ProjectDetail, ProjectDetailOptions } from '$lib/types/projectDetail';
+	import {
+		depoisDaGravacaoParcial,
+		errosDaEdicao,
+		recusasDaGravacao,
+		type RecusaDaGravacao
+	} from '$lib/utils/gravacaoParcialProjeto';
+	import type {
+		ProjectDetail,
+		ProjectDetailOptions,
+		ProjectInlineParcialResult,
+		ProjectInlinePayload
+	} from '$lib/types/projectDetail';
 
 	interface Props {
 		open: boolean;
@@ -59,10 +75,11 @@
 		opcoes: ProjectDetailOptions;
 		/** Salvando: a ação não reage de novo. */
 		enviando: boolean;
-		/** Recusa do backend, mostrada no topo da folha. */
+		/** Recusa do pedido inteiro, mostrada no topo da folha. */
 		erro: string | null;
 		onCancelar: () => void;
-		onSalvar: (original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto) => void;
+		/** Devolve a resposta quando algum campo foi recusado; senão, `null`. */
+		onSalvar: (corpo: ProjectInlinePayload) => Promise<ProjectInlineParcialResult | null>;
 	}
 
 	let { open, projeto, opcoes, enviando, erro, onCancelar, onSalvar }: Props = $props();
@@ -72,7 +89,9 @@
 	let folha = $state<FolhaDaEdicao | null>(null);
 	/** Dígitos do SEI ainda não adicionados à lista. */
 	let digitosSei = $state('');
+	let recusas = $state.raw<RecusaDaGravacao[]>([]);
 	let perguntando = $state(false);
+	let camposEl = $state<HTMLDivElement | null>(null);
 	let objetivos = $state<ObjetivoCatalogo[]>([]);
 	const estadoDaCascata = $state(estadoInicialDaCascata());
 	const cascata = new CascataEegd(
@@ -97,6 +116,8 @@
 		indicadoresIds: estadoDaCascata.indicadoresMarcados
 	});
 	const podeSalvar = $derived(podeSalvarProjeto(original, atual));
+	const erros = $derived(errosDaEdicao(recusas, mudancasDoProjeto(original, atual), rascunho.personalizados));
+	const erroNoTopo = $derived(erro ?? erros.topo);
 
 	// Cada abertura parte do projeto como está agora (só `open` dispara).
 	$effect(() => {
@@ -109,6 +130,7 @@
 		rascunho = rascunhoDoProjeto(projeto);
 		folha = null;
 		digitosSei = '';
+		recusas = [];
 		perguntando = false;
 		const { objetivoId, resultadoId, indicadoresIds } = original;
 		void cascata.restaurar(objetivoId ? String(objetivoId) : '', resultadoId ? String(resultadoId) : '', indicadoresIds);
@@ -150,8 +172,36 @@
 		(evento.currentTarget as HTMLTextAreaElement).blur();
 	}
 
-	function salvar(): void {
-		if (podeSalvar && !enviando) onSalvar(original, atual);
+	async function salvar(): Promise<void> {
+		if (!podeSalvar || enviando) return;
+		const enviado = $state.snapshot(atual);
+		const corpo = mudancasDoProjeto(original, enviado);
+		recusas = [];
+		const resposta = await onSalvar(corpo);
+		if (resposta) seguirEditando(corpo, enviado, resposta);
+		await tick();
+		mostrarPrimeiroErro();
+	}
+
+	/**
+	 * O que entrou vira o ponto de partida. A EEGD da tela vive na cascata e já
+	 * mostra o que foi enviado, gravado ou recusado: não precisa ser refeita.
+	 */
+	function seguirEditando(
+		corpo: ProjectInlinePayload,
+		enviado: RascunhoDoProjeto,
+		{ project, recusados }: ProjectInlineParcialResult
+	): void {
+		const agora = $state.snapshot(atual);
+		({ original, rascunho } = depoisDaGravacaoParcial({ gravado: project, enviado, agora, recusados }));
+		recusas = recusasDaGravacao(corpo, recusados);
+	}
+
+	function mostrarPrimeiroErro(): void {
+		camposEl?.querySelector('[role="alert"]')?.scrollIntoView({
+			block: 'center',
+			behavior: prefersReducedMotion.current ? 'auto' : 'smooth'
+		});
 	}
 
 	function cancelar(): void {
@@ -174,11 +224,11 @@
 	podeConfirmar={podeSalvar}
 	{enviando}
 	onCancelar={cancelar}
-	onConfirmar={salvar}
+	onConfirmar={() => void salvar()}
 >
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="campos" onkeydown={enterFechaTeclado}>
-		{#if erro}<p class="erro" role="alert">{erro}</p>{/if}
+	<div class="campos" bind:this={camposEl} onkeydown={enterFechaTeclado}>
+		{#if erroNoTopo}<p class="erro" role="alert">{erroNoTopo}</p>{/if}
 
 		<div class="cartao">
 			<label class="sr-only" for="editar-projeto-titulo">Título do projeto</label>
@@ -232,7 +282,7 @@
 		</div>
 
 		<h3 class="grupo">Informações Adicionais</h3>
-		<CampoDoCadastro titulo="Área responsável">
+		<CampoDoCadastro titulo="Área responsável" erro={erros.campos.orgao_id}>
 			{#snippet children()}
 				<LinhaDoCadastro
 					texto={sigla || VAZIOS_DO_PROJETO.campo}
@@ -255,7 +305,7 @@
 				/>
 			{/snippet}
 		</CampoDoCadastro>
-		<CampoDoCadastro titulo="Processo SEI">
+		<CampoDoCadastro titulo="Processo SEI" erro={erros.campos.sei_processes}>
 			{#snippet children(idDoRotulo)}
 				<ProcessosSeiMobile
 					processos={rascunho.processosSei}
@@ -267,6 +317,7 @@
 		</CampoDoCadastro>
 
 		<h3 class="grupo">EEGD - Estratégia Estadual de Governo Digital</h3>
+		{#if erros.campos.eegd}<p class="erro da-eegd" role="alert">{erros.campos.eegd}</p>{/if}
 		<SecaoObjetivosMobile {objetivos} {cascata} podeRemover={false} />
 
 		<h3 class="grupo">Links e Observação</h3>
@@ -276,6 +327,12 @@
 			bind:produto={rascunho.produto}
 			bind:personalizados={rascunho.personalizados}
 			textos={TEXTOS_DOS_LINKS_DO_DETALHE}
+			erros={{
+				github: erros.campos.github_link,
+				documentacao: erros.campos.documentation_link,
+				produto: erros.campos.product_link,
+				personalizados: erros.personalizados
+			}}
 		/>
 		<CampoDoCadastro titulo="Observação">
 			{#snippet children(idDoRotulo)}
@@ -325,6 +382,9 @@
 		color: var(--ds-color-danger-700);
 		font-size: 15px;
 		line-height: 20px;
+	}
+	.erro.da-eegd {
+		margin: 0 0 12px;
 	}
 	.cartao {
 		margin-top: 12px;

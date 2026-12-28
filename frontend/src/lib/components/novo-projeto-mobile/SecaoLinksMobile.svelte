@@ -7,7 +7,7 @@
 	 *
 	 * `textos` troca os rótulos: no "Editar projeto" valem os do detalhe do
 	 * desktop (`TEXTOS_DOS_LINKS_DO_DETALHE`: "Github", "Adicionar link"…, sem a
-	 * contagem de preenchidos).
+	 * contagem de preenchidos). `erros` traz a recusa do servidor para o campo dela.
 	 *
 	 * Exemplo:
 	 *   <SecaoLinksMobile bind:github bind:documentacao bind:produto bind:personalizados />
@@ -23,12 +23,21 @@
 	} from '$lib/utils/cadastroProjeto';
 	import type { LinkPersonalizado } from './tipos';
 
+	interface ErrosDosLinks {
+		github?: string;
+		documentacao?: string;
+		produto?: string;
+		/** Um por link personalizado, na mesma ordem. */
+		personalizados: readonly (string | null)[];
+	}
+
 	interface Props {
 		github: string;
 		documentacao: string;
 		produto: string;
 		personalizados: LinkPersonalizado[];
 		textos?: TextosDosLinks;
+		erros?: ErrosDosLinks;
 	}
 
 	let {
@@ -36,7 +45,8 @@
 		documentacao = $bindable(),
 		produto = $bindable(),
 		personalizados = $bindable(),
-		textos = TEXTOS_DOS_LINKS_DO_CADASTRO
+		textos = TEXTOS_DOS_LINKS_DO_CADASTRO,
+		erros = { personalizados: [] }
 	}: Props = $props();
 
 	let listaEl = $state<HTMLDivElement | null>(null);
@@ -63,8 +73,13 @@
 	}
 </script>
 
-{#snippet endereco(titulo: string, placeholder: string, valor: string, mudar: (novo: string) => void)}
-	<CampoDoCadastro {titulo}>
+{#snippet endereco(
+	{ titulo, placeholder }: { titulo: string; placeholder: string },
+	valor: string,
+	erro: string | undefined,
+	mudar: (novo: string) => void
+)}
+	<CampoDoCadastro {titulo} {erro}>
 		{#snippet children(idDoRotulo)}
 			<input
 				class="entrada"
@@ -76,6 +91,7 @@
 				enterkeyhint="done"
 				{placeholder}
 				aria-labelledby={idDoRotulo}
+				aria-invalid={erro ? true : undefined}
 				value={valor}
 				oninput={(evento) => mudar(evento.currentTarget.value)}
 			/>
@@ -83,15 +99,16 @@
 	</CampoDoCadastro>
 {/snippet}
 
-{@render endereco(textos.github.titulo, textos.github.placeholder, github, (novo) => (github = novo))}
-{@render endereco(textos.documentacao.titulo, textos.documentacao.placeholder, documentacao, (novo) => (documentacao = novo))}
-{@render endereco(textos.produto.titulo, textos.produto.placeholder, produto, (novo) => (produto = novo))}
+{@render endereco(textos.github, github, erros.github, (novo) => (github = novo))}
+{@render endereco(textos.documentacao, documentacao, erros.documentacao, (novo) => (documentacao = novo))}
+{@render endereco(textos.produto, produto, erros.produto, (novo) => (produto = novo))}
 
 <div bind:this={listaEl} class:com-itens={personalizados.length > 0}>
 	{#each personalizados as link, indice (link)}
 		<CampoDoCadastro
 			titulo={link.label.trim() || textos.personalizado}
 			acao={{ rotulo: 'Remover link', aoTocar: () => remover(indice) }}
+			erro={erros.personalizados[indice]}
 		>
 			{#snippet children()}
 				<input
@@ -116,6 +133,7 @@
 					bind:value={link.url}
 					placeholder="https://..."
 					aria-label="URL do link personalizado"
+					aria-invalid={erros.personalizados[indice] ? true : undefined}
 					enterkeyhint="done"
 				/>
 			{/snippet}

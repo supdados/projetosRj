@@ -2,8 +2,8 @@
 	/**
 	 * Tudo o que sai do "⋯" do detalhe do projeto no celular: a folha de ações
 	 * (`ProjetoAcoesFolha`), o "Editar projeto" (`EditarProjetoFolha`, gravado
-	 * pelo `/inline` do desktop só com o que mudou e com o aviso "Projeto
-	 * atualizado"), as folhas Compartilhar e Projetos relacionados, as
+	 * pelo `/inline` só com o que mudou: tudo certo, fecha com o aviso "Projeto
+	 * atualizado"; campo recusado, a folha segue aberta nele), as folhas Compartilhar e Projetos relacionados, as
 	 * confirmações de Reabrir e Excluir, o pedido de "Importar modelo" (a folha é
 	 * da tela, que também a abre pelo vazio de Etapas) e as chamadas de Concluir,
 	 * Reabrir e Excluir, com as MESMAS APIs, regras e textos do desktop.
@@ -27,19 +27,14 @@
 	import EditarProjetoFolha from './EditarProjetoFolha.svelte';
 	import CompartilharProjetoFolha from './CompartilharProjetoFolha.svelte';
 	import RelacionadosFolha from './RelacionadosFolha.svelte';
-	import { concludeProject, updateProjectInline } from '$lib/api/projectDetail';
+	import { concludeProject, updateProjectInline, updateProjectInlineParcial } from '$lib/api/projectDetail';
 	import { deleteProject } from '$lib/api/projects';
 	import { soltarConfeteDoProjeto } from '$lib/celebration/projetoConcluido';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
 	import { invalidateAssigneeCandidates } from '$lib/utils/assigneeCandidates';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
-	import {
-		AVISO_PROJETO_ATUALIZADO,
-		FALHA_AO_ATUALIZAR_PROJETO,
-		mudancasDoProjeto,
-		type RascunhoDoProjeto
-	} from '$lib/utils/edicaoProjetoMobile';
+	import { AVISO_PROJETO_ATUALIZADO, FALHA_AO_ATUALIZAR_PROJETO } from '$lib/utils/edicaoProjetoMobile';
 	import {
 		acoesDoProjeto,
 		concluirLiberado,
@@ -49,7 +44,11 @@
 		tomDaRecusaDeConcluir,
 		type AcaoDoProjeto
 	} from '$lib/utils/acoesProjetoMobile';
-	import type { ProjectDetailData } from '$lib/types/projectDetail';
+	import type {
+		ProjectDetailData,
+		ProjectInlineParcialResult,
+		ProjectInlinePayload
+	} from '$lib/types/projectDetail';
 
 	interface Props {
 		/** A folha do "⋯" está aberta. */
@@ -108,14 +107,21 @@
 		else if (seguinte) pergunta = seguinte;
 	}
 
-	/** Um pedido só, com o que mudou; a recusa do backend fica no topo da folha. */
-	async function salvarEdicao(original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto): Promise<void> {
-		const corpo = mudancasDoProjeto(original, rascunho);
-		if (salvando || Object.keys(corpo).length === 0) return;
+	/**
+	 * Um pedido só, com o que mudou. Com campo recusado, devolve a resposta (a
+	 * folha segue aberta); a recusa do pedido inteiro fica no topo da folha.
+	 */
+	async function salvarEdicao(corpo: ProjectInlinePayload): Promise<ProjectInlineParcialResult | null> {
+		if (salvando) return null;
 		salvando = true;
 		erroDaEdicao = null;
 		try {
-			await updateProjectInline(projetoId, corpo);
+			const resposta = await updateProjectInlineParcial(projetoId, corpo);
+			if (resposta.recusados.length > 0) {
+				// A tela de trás já mostra o que entrou, sem segurar a correção.
+				void onRecarregar();
+				return resposta;
+			}
 			folha = null;
 			avisoMobile.mostrar({ texto: AVISO_PROJETO_ATUALIZADO });
 			await onRecarregar();
@@ -124,6 +130,7 @@
 		} finally {
 			salvando = false;
 		}
+		return null;
 	}
 
 	function cancelarEdicao(): void {

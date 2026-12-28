@@ -31,15 +31,21 @@ describe('ProjetoAcoesMobile', () => {
 	const fonte = fonteDe('../components/projeto-mobile/ProjetoAcoesMobile.svelte');
 
 	function montar() {
-		return handlers(fonte, ['concluir', 'excluir'], {
+		return handlers(fonte, ['concluir', 'excluir', 'salvarEdicao'], {
 			projetoId: 7,
 			titulo: 'Portal de Transparência',
 			base: '',
 			concluindo: false,
 			excluindo: false,
+			salvando: false,
 			pergunta: 'excluir' as string | null,
+			folha: 'editar' as string | null,
+			erroDaEdicao: null as string | null,
+			AVISO_PROJETO_ATUALIZADO: 'Projeto atualizado',
+			FALHA_AO_ATUALIZAR_PROJETO: 'Erro',
 			concludeProject: vi.fn(async () => ({})),
 			deleteProject: vi.fn(async () => ({})),
+			updateProjectInlineParcial: vi.fn(),
 			soltarConfeteDoProjeto: vi.fn(),
 			avisoMobile: { mostrar: vi.fn() },
 			flash: { show: vi.fn(), danger: vi.fn() },
@@ -70,6 +76,25 @@ describe('ProjetoAcoesMobile', () => {
 		const tela = montar();
 		await chamar(tela, 'excluir');
 		expect(tela.avisoMobile.mostrar).toHaveBeenCalledWith({ texto: 'Portal de Transparência', fim: 'excluído' });
+	});
+
+	it('campo recusado: a folha continua aberta e recebe a resposta, sem aviso de sucesso', async () => {
+		const tela = montar();
+		const resposta = { project: {}, changed: [], recusados: [{ campo: 'github_link', mensagem: 'x', indice: null }] };
+		tela.updateProjectInlineParcial.mockResolvedValueOnce(resposta);
+		expect(await chamar(tela, 'salvarEdicao', { titulo: 'Novo' })).toBe(resposta);
+		expect(tela.folha).toBe('editar');
+		expect(tela.salvando).toBe(false);
+		expect(tela.avisoMobile.mostrar).not.toHaveBeenCalled();
+		expect(tela.onRecarregar).toHaveBeenCalledOnce();
+	});
+
+	it('tudo certo: fecha com "Projeto atualizado"', async () => {
+		const tela = montar();
+		tela.updateProjectInlineParcial.mockResolvedValueOnce({ project: {}, changed: [], recusados: [] });
+		expect(await chamar(tela, 'salvarEdicao', { titulo: 'Novo' })).toBeNull();
+		expect(tela.folha).toBeNull();
+		expect(tela.avisoMobile.mostrar).toHaveBeenCalledWith({ texto: 'Projeto atualizado' });
 	});
 });
 

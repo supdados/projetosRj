@@ -246,6 +246,19 @@ export interface ProjectInlineResult {
 	changed: string[];
 }
 
+/** Campo que o servidor recusou numa gravação parcial (`eegd` = a cascata inteira). */
+export interface CampoRecusado {
+	campo: string;
+	mensagem: string;
+	/** Posição do link recusado na lista enviada (só `custom_links`). */
+	indice: number | null;
+}
+
+/** Resposta de POST /api/projetos/<id>/inline?parcial=1. */
+export interface ProjectInlineParcialResult extends ProjectInlineResult {
+	recusados: CampoRecusado[];
+}
+
 /** Corpo de POST /api/projetos/<id>/etapas (adicionar etapa). */
 export interface EtapaAddPayload {
 	descricao: string;
