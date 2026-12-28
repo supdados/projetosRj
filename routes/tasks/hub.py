@@ -404,6 +404,7 @@ def build_task_hub_context(
     include_archived=False,
     page=1,
     per_page=None,
+    responsavel_id: int | None = None,
 ):
     """Monta os dados do Hub de Tarefas em modo lista (sem kanban).
 
@@ -422,6 +423,7 @@ def build_task_hub_context(
         tipo_filter: Filtro de tipo de pedido (ou "").
         status_filter: Filtro de status da tarefa (ou "").
         responsavel_filter: Filtro de responsável (substring, normalizado).
+        responsavel_id: Só as tarefas atribuídas a este usuário (``None`` = todas).
         search_filter: Busca livre por substring na descrição da tarefa ou no
             título do projeto (ou "").
         selected_orgao_id: ID de órgão já validado para o usuário (ou ``None``).
@@ -449,6 +451,7 @@ def build_task_hub_context(
         "search_filter": search_filter,
         "orgao_filter_id": selected_orgao_id,
         "apenas_orgao": apenas_orgao,
+        "responsavel_id": responsavel_id,
     }
     if per_page is None:
         groups, total_groups, total_items = _load_all_groups(**filters)

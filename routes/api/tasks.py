@@ -170,6 +170,20 @@ def _hub_groups_per_page(raw_todas: str | None) -> int | None:
     return HUB_GROUPS_PER_PAGE
 
 
+def _parse_responsavel_id(raw_id: str | None) -> tuple[int | None, bool]:
+    """Lê ``?responsavel_id=`` como ``(id, inválido)``; ausente = sem filtro.
+
+    Exemplo: ``_parse_responsavel_id("7")`` -> ``(7, False)``;
+    ``_parse_responsavel_id("ana")`` -> ``(None, True)``.
+    """
+    value = (raw_id or "").strip()
+    if not value:
+        return None, False
+    if not (value.isascii() and value.isdigit()):
+        return None, True
+    return int(value), False
+
+
 @main_bp.route("/api/tarefas", methods=["GET"])
 @api_login_required
 def api_tarefas() -> Response | tuple[Response, int]:
@@ -180,7 +194,8 @@ def api_tarefas() -> Response | tuple[Response, int]:
     é sanitizado para o usuário corrente; um valor inválido (fora do escopo)
     resulta em 422 JSON (``validation``) em vez do redirect 302 do fluxo Jinja.
     Os parâmetros ``?project=``, ``?prioridade=``, ``?tipo=`` e ``?responsavel=``
-    espelham os filtros do hub; ``?search=`` busca por substring na descrição da
+    espelham os filtros do hub; ``?responsavel=`` procura pelo nome (trecho) e
+    ``?responsavel_id=`` (o Início do celular) pela pessoa; ``?search=`` busca por substring na descrição da
     tarefa ou no título do projeto; ``?modo=`` alterna entre ``ativas`` (default),
     ``arquivadas`` e ``finalizadas``. ``?page=`` pagina por GRUPO de projeto
     (``HUB_GROUPS_PER_PAGE`` grupos/página; metadados em ``pagination``);
@@ -189,7 +204,8 @@ def api_tarefas() -> Response | tuple[Response, int]:
 
     Returns:
         Envelope ``{"ok": true, "data": {...}}`` com HTTP 200; ou
-        ``fail(..., 422, "validation")`` quando o filtro de órgão é inválido.
+        ``fail(..., 422, "validation")`` quando o filtro de órgão ou o
+        ``responsavel_id`` é inválido.
         ``api_login_required`` devolve 401 JSON quando não há sessão.
     """
     filter_values = _read_task_filter_values(request.args)
@@ -199,6 +215,15 @@ def api_tarefas() -> Response | tuple[Response, int]:
     if invalid_orgao_filter:
         return fail(
             "Filtro de órgão inválido para o usuário.",
+            status=422,
+            code="validation",
+        )
+
+    raw_responsavel_id = request.args.get("responsavel_id")
+    responsavel_id, invalid_responsavel_id = _parse_responsavel_id(raw_responsavel_id)
+    if invalid_responsavel_id:
+        return fail(
+            f"responsavel_id inválido: {raw_responsavel_id!r} (esperado inteiro).",
             status=422,
             code="validation",
         )
@@ -220,5 +245,6 @@ def api_tarefas() -> Response | tuple[Response, int]:
         include_archived=include_archived,
         page=request.args.get("page", 1, type=int),
         per_page=_hub_groups_per_page(request.args.get("todas")),
+        responsavel_id=responsavel_id,
     )
     return ok(_serialize_task_hub_context(context))

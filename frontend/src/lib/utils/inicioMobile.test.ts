@@ -12,8 +12,7 @@ import {
 	iniciaisDoNome,
 	nomeDeResponsavel,
 	primeiroNome,
-	situacaoDosVigentes,
-	tarefasAbertas
+	situacaoDosVigentes
 } from './inicioMobile';
 import type { EscolhasDePendentes } from './pendentesMobile';
 
@@ -86,16 +85,6 @@ describe('links das caixas de vigentes', () => {
 		expect(hrefProjetosVigentes('')).toBe('/projetos');
 		expect(hrefProjetosComAtraso('')).toBe('/projetos?atraso=atrasado');
 		expect(hrefProjetosComAtraso('/app')).toBe('/app/projetos?atraso=atrasado');
-	});
-});
-
-describe('tarefasAbertas', () => {
-	it('desconta as finalizadas das ativas', () => {
-		expect(tarefasAbertas(9, 3)).toBe(6);
-	});
-
-	it('nunca fica negativo', () => {
-		expect(tarefasAbertas(2, 5)).toBe(0);
 	});
 });
 

@@ -128,6 +128,8 @@ export interface TaskHubQuery extends TaskHubFilterValues {
 	page?: number;
 	/** `?todas=1`: todos os grupos numa página só (página Tarefas do celular). */
 	todas?: boolean;
+	/** Só as tarefas desta pessoa (`responsavel` procura pelo nome, por trecho). */
+	responsavel_id?: number;
 }
 
 /**

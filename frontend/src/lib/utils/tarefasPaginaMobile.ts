@@ -23,6 +23,7 @@ import { projetoEditavel } from '$lib/utils/permissaoDoProjetoMobile';
 import {
 	contarCamposAtivos,
 	copiarFiltros,
+	filtrarTarefas,
 	filtrosVazios,
 	minhasAtiva,
 	vazioDoFiltro,
@@ -138,6 +139,16 @@ export function contarParaOResultado(
 ): number {
 	if (filtros.situacoes.includes('finalizada')) return tarefas.length;
 	return tarefas.filter((t) => normalizeStatus(t.status) !== 'finalizada').length;
+}
+
+/**
+ * Número do atalho "Minhas tarefas" do Início: quantas abertas a página mostra
+ * ao abrir por ele ("Minhas" ligada), com a mesma leitura do hub e os mesmos
+ * filtros da página. Assim os dois nunca discordam.
+ */
+export function contarMinhasAbertas(hub: Pick<TaskHubData, 'groups'>, meuId: number): number {
+	const filtros = filtrosIniciaisDaPagina(meuId);
+	return contarParaOResultado(filtrarTarefas(tarefasDoHub(hub), filtros, meuId), filtros);
 }
 
 /** Selo do botão de ajustes da página: os campos de `FiltrosDeTarefas` + a área, se houver. */

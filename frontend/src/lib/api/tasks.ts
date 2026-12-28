@@ -4,7 +4,7 @@
  * Devolve a `TaskHubData` já desempacotada do envelope (`client.ts`),
  * respeitando o `orgao_scope` aplicado no servidor. Os filtros
  * (`?project`/`?prioridade`/`?tipo`/`?status`/`?responsavel`/`?orgao`/`?modo`)
- * espelham os do hub Jinja `/tarefas`.
+ * espelham os do hub Jinja `/tarefas`; `?responsavel_id` filtra pela pessoa.
  *
  * Exemplo:
  *   const data = await fetchTarefas({ modo: 'finalizadas' });
@@ -34,6 +34,7 @@ function buildQuery(query: TaskHubQuery): string {
 	if (query.modo) params.set('modo', query.modo);
 	if (query.page && query.page > 1) params.set('page', String(query.page));
 	if (query.todas) params.set('todas', '1');
+	if (query.responsavel_id !== undefined) params.set('responsavel_id', String(query.responsavel_id));
 	const qs = params.toString();
 	return qs ? `?${qs}` : '';
 }

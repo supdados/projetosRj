@@ -24,7 +24,6 @@
 	import { fetchColecoes, peekColecoes } from '$lib/api/collections';
 	import { contarMinhasTarefasAbertas } from '$lib/api/minhasTarefas';
 	import { peekPendentes } from '$lib/api/pendentes';
-	import { effectiveTaskFilters } from '$lib/utils/taskFilters';
 	import { encaixeNaAltura } from '$lib/actions/encaixeNaAltura';
 	import {
 		colecaoFavoritos,
@@ -76,6 +75,7 @@
 	const escolhasDePendentes = escolhasDePendentesLembradas();
 
 	const usuario = $derived($auth.user);
+	const meuId = $derived(usuario?.id ?? null);
 	const nomeResponsavel = $derived(usuario ? nomeDeResponsavel(usuario) : '');
 	const rotuloArea = $derived(rotuloDaArea($orgaoScope, opcoesDeArea));
 	const mostrarArea = $derived(!arvoreCarregada || opcoesDeArea.length > 0);
@@ -121,11 +121,11 @@
 
 	// Recarrega quando o escopo de área muda (o número segue a área, como na /tarefas).
 	$effect(() => {
-		const filtros = effectiveTaskFilters({ responsavel: nomeResponsavel }, $orgaoScope.selectedId);
-		if (!nomeResponsavel) return;
+		const area = $orgaoScope.selectedId;
+		if (meuId === null) return;
 		const controle = new AbortController();
 		minhasTarefas = null;
-		contarMinhasTarefasAbertas(filtros, controle.signal)
+		contarMinhasTarefasAbertas(meuId, area, controle.signal)
 			.then((total) => (minhasTarefas = total))
 			.catch(() => {
 				// Falhou: o atalho continua levando à lista, só sem o número.

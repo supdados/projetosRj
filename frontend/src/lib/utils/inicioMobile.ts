@@ -80,14 +80,6 @@ export function hrefProjetosComAtraso(base: string): string {
 }
 
 /**
- * Abertas = não arquivadas menos as finalizadas. A lista "ativas" do hub
- * (`?modo=ativas`) inclui as finalizadas ainda não arquivadas, daí a conta.
- */
-export function tarefasAbertas(totalAtivas: number, totalFinalizadas: number): number {
-	return Math.max(0, totalAtivas - totalFinalizadas);
-}
-
-/**
  * "No prazo" é o resto dos vigentes depois dos atrasados (o backend conta os
  * atrasados DENTRO dos vigentes, `routes/dashboard.py`). Nunca negativo.
  */
