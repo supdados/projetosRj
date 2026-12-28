@@ -27,6 +27,8 @@ export interface SearchResultItem {
 	subtitle: string;
 	meta: string;
 	url: string;
+	/** Só em tarefa: o projeto dela (`null` = tarefa sem projeto). */
+	project_id?: number | null;
 	match_field: string;
 	match_label: string;
 	match_excerpt: string;

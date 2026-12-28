@@ -247,6 +247,8 @@ def _serialize_task_rows(tasks, term: str) -> list[dict]:
                 ),
                 "meta": " | ".join(task_meta_parts),
                 "url": url_for("main.task_detail", task_id=task.id),
+                # O celular abre a tarefa dentro do projeto dela, sem outra chamada.
+                "project_id": task.project_id,
                 **task_match,
             }
         )

@@ -13,6 +13,8 @@
 	import { fade } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Modal from '$lib/components/Modal.svelte';
+	import { detalhesDoPasso } from '$lib/novidades/selecao';
+	import { telaMobile } from '$lib/stores/telaMobile';
 	import type { ConteudoNovidade } from '$lib/novidades/conteudo';
 
 	interface Props {
@@ -32,6 +34,7 @@
 	let indice = $state(0);
 	const total = $derived(conteudo.passos.length);
 	const passo = $derived(conteudo.passos[indice]);
+	const detalhes = $derived(detalhesDoPasso(passo.detalhes, $telaMobile));
 	const ultimo = $derived(indice === total - 1);
 	const Visual = $derived(passo.visual);
 	const duracao = $derived(prefersReducedMotion.current ? 0 : 180);
@@ -106,7 +109,7 @@
 					</h2>
 					<p class="m-0 mt-3.5 text-base leading-relaxed text-text-secondary">{passo.texto}</p>
 					<ul class="m-0 mt-6 flex list-none flex-col gap-3 p-0">
-						{#each passo.detalhes as detalhe (detalhe)}
+						{#each detalhes as detalhe (detalhe)}
 							<li class="flex gap-2.5 text-md leading-snug text-text-primary">
 								<span
 									class="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600"

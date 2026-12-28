@@ -14,6 +14,7 @@
  */
 import type { GlobalSearchData, SearchResultItem, SearchTypeKey } from '$lib/types/search';
 import { TIPOS_DA_BUSCA, termoBuscavel, tiposDoParametro, tiposParaAConsulta } from './buscaGlobal';
+import { hrefDaTarefa } from './tarefasPaginaMobile';
 
 /** Termo e tipos com que a tela abre. */
 export interface BuscaDaChegada {
@@ -42,13 +43,18 @@ export function buscaDaChegada(parametros: URLSearchParams): BuscaDaChegada {
  * - `link`: navegação comum (projeto, evento ou um `url` desconhecido);
  * - `etapa`: detalhe da etapa no projeto, aberto "por dentro" (o voltar dele
  *   usa o histórico e cai de novo na busca);
- * - `tarefa`: o projeto da tarefa não vem na busca — a tela pergunta à API
- *   antes de abrir o detalhe mobile (`hrefDaTarefa`).
+ * - `tarefa`: detalhe da tarefa no projeto dela (`project_id`), também por dentro;
+ * - `servidor`: tarefa sem projeto, que não tem detalhe mobile — o `url` do
+ *   servidor abre com carregamento completo.
  */
 export type DestinoDoResultado =
 	| { tipo: 'link'; href: string }
 	| { tipo: 'etapa'; href: string }
-	| { tipo: 'tarefa'; tarefaId: number };
+	| { tipo: 'tarefa'; href: string }
+	| { tipo: 'servidor'; href: string };
+
+/** O que decide o destino de um resultado. */
+type ItemDaBusca = Pick<SearchResultItem, 'type' | 'url' | 'project_id'>;
 
 /** Id positivo de um pedaço de caminho/parâmetro, ou `null`. */
 function idPositivo(valor: string | null | undefined): number | null {
@@ -84,9 +90,11 @@ function destinoDoProjeto(alvo: URL, base: string): DestinoDoResultado | null {
 	return projetoId === null ? null : { tipo: 'link', href: `${base}/projetos/${projetoId}` };
 }
 
-function destinoDaTarefa(alvo: URL): DestinoDoResultado | null {
+function destinoDaTarefa(alvo: URL, item: ItemDaBusca, base: string): DestinoDoResultado | null {
 	const tarefaId = idPositivo(alvo.pathname.match(/^\/tarefas\/(\d+)\/?$/)?.[1]);
-	return tarefaId === null ? null : { tipo: 'tarefa', tarefaId };
+	if (tarefaId === null) return null;
+	if (!item.project_id) return { tipo: 'servidor', href: item.url };
+	return { tipo: 'tarefa', href: hrefDaTarefa(base, item.project_id, tarefaId) };
 }
 
 /**
@@ -94,11 +102,12 @@ function destinoDaTarefa(alvo: URL): DestinoDoResultado | null {
  * se reconheça) segue o `url` da API, como no desktop.
  *
  * Exemplo:
- *   destinoDoResultado({ type: 'task', url: '/tarefas/538' }, '') // → { tipo: 'tarefa', tarefaId: 538 }
+ *   destinoDoResultado({ type: 'task', url: '/tarefas/538', project_id: 114 }, '')
+ *   // → { tipo: 'tarefa', href: '/projetos/114?aba=tarefas&tarefa=538' }
  *   destinoDoResultado({ type: 'event', url: '/calendarios' }, '') // → { tipo: 'link', href: '/calendarios' }
  */
 export function destinoDoResultado(
-	item: Pick<SearchResultItem, 'type' | 'url'>,
+	item: ItemDaBusca,
 	base: string
 ): DestinoDoResultado {
 	const alvo = urlDoResultado(item.url);
@@ -106,7 +115,7 @@ export function destinoDoResultado(
 	if (alvo === null) return comoVeio;
 	if (item.type === 'project') return destinoDoProjeto(alvo, base) ?? comoVeio;
 	if (item.type === 'stage') return destinoDaEtapa(alvo, base) ?? comoVeio;
-	if (item.type === 'task') return destinoDaTarefa(alvo) ?? comoVeio;
+	if (item.type === 'task') return destinoDaTarefa(alvo, item, base) ?? comoVeio;
 	return comoVeio;
 }
 

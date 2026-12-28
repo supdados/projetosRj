@@ -38,7 +38,6 @@
 	import { entregarFocoAoCampo } from '$lib/actions/tecladoAntecipado';
 	import { sombraAoRolar } from '$lib/actions/sombraAoRolar';
 	import { fetchGlobalSearch, peekGlobalSearch, type GlobalSearchParams } from '$lib/api/search';
-	import { getTaskDetail } from '$lib/api/taskDrawer';
 	import { flash } from '$lib/stores/flash';
 	import { orgaoScopeQuery } from '$lib/stores/orgaoScope';
 	import {
@@ -59,8 +58,7 @@
 		type DestinoDoResultado
 	} from '$lib/utils/buscaMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
-	import { hrefDaTarefa } from '$lib/utils/tarefasPaginaMobile';
-	import type { GlobalSearchData, SearchResultItem, SearchTypeKey } from '$lib/types/search';
+	import type { GlobalSearchData, SearchTypeKey } from '$lib/types/search';
 
 	type EstadoDaBusca = 'ocioso' | 'buscando' | 'pronto' | 'erro';
 
@@ -98,7 +96,6 @@
 	let campo = $state<HTMLInputElement | null>(null);
 	let carregandoMais = $state(false);
 	let erroAoCarregarMais = $state(false);
-	let tarefaAbrindo = $state<number | null>(null);
 	let sentinela = $state<HTMLElement | null>(null);
 
 	let espera: ReturnType<typeof setTimeout> | null = null;
@@ -231,29 +228,10 @@
 
 	// --- Abrir um resultado e sair ----------------------------------------------
 
-	function abrirResultado(item: SearchResultItem, destino: DestinoDoResultado): void {
-		if (destino.tipo === 'tarefa') void abrirTarefa(item, destino.tarefaId);
-		else void goto(destino.href, { state: ESTADO_INTERNO });
-	}
-
-	/** A busca não traz o projeto da tarefa: pergunta à API e abre o detalhe mobile. */
-	async function abrirTarefa(item: SearchResultItem, tarefaId: number): Promise<void> {
-		if (tarefaAbrindo !== null) return;
-		tarefaAbrindo = tarefaId;
-		try {
-			const { detail } = await getTaskDetail(tarefaId);
-			const projetoId = detail.project?.id ?? detail.project_id;
-			if (projetoId === null || projetoId === undefined) {
-				window.location.assign(item.url);
-				return;
-			}
-			await goto(hrefDaTarefa(base, projetoId, tarefaId), { state: ESTADO_INTERNO });
-		} catch (falha) {
-			// Sem acesso ou sumiu: o link do servidor resolve (redirecionamentos legados e aviso).
-			if (!semSessao(falha)) window.location.assign(item.url);
-		} finally {
-			tarefaAbrindo = null;
-		}
+	/** Projeto e evento são links da própria lista; daqui saem etapa e tarefa. */
+	function abrirResultado({ tipo, href }: DestinoDoResultado): void {
+		if (tipo === 'servidor') window.location.assign(href);
+		else void goto(href, { state: ESTADO_INTERNO });
 	}
 
 	function voltar(): void {
@@ -376,7 +354,7 @@
 			/>
 		{:else if dados}
 			<div class="resultados" class:revalidando={estado === 'buscando'}>
-				<BuscaResultadosMobile {dados} {tarefaAbrindo} onAbrir={abrirResultado} />
+				<BuscaResultadosMobile {dados} onAbrir={abrirResultado} />
 			</div>
 			{#if temMais}
 				{#if erroAoCarregarMais}

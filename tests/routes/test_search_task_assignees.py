@@ -76,6 +76,28 @@ def test_global_search_keeps_authorization_scope(app, client_user, seed_data) ->
 
 
 @pytest.mark.parametrize("endpoint", ["/api/busca", "/api/busca-global"])
+def test_task_row_brings_its_project_and_only_for_visible_tasks(
+    app, client_user, seed_data, endpoint
+) -> None:
+    """O celular abre a tarefa pelo ``project_id`` da linha, sem outra chamada."""
+    with app.app_context():
+        own = Task(descricao="Quimera avulsa minha", created_by_id=seed_data["user_id"])
+        others = Task(
+            descricao="Quimera avulsa alheia",
+            created_by_id=seed_data["editable_user_id"],
+        )
+        db.session.add_all([own, others])
+        db.session.get(Task, seed_data["task_id"]).descricao = "Quimera do projeto"
+        db.session.get(Task, seed_data["foreign_task_id"]).descricao = "Quimera fora"
+        db.session.commit()
+    rows = task_results(client_user, endpoint, "Quimera")
+    assert {row["title"]: row["project_id"] for row in rows} == {
+        "Quimera do projeto": seed_data["project_id"],
+        "Quimera avulsa minha": None,
+    }
+
+
+@pytest.mark.parametrize("endpoint", ["/api/busca", "/api/busca-global"])
 def test_unmatched_legacy_names_remain_searchable_with_nn(
     app, client_user, seed_data, endpoint
 ) -> None:
