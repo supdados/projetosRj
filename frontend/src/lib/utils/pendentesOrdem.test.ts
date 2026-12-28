@@ -8,10 +8,10 @@ import {
 describe('ordens de pendentes', () => {
 	it('lista as quatro na sequência do menu, com rótulo', () => {
 		expect(ORDENS_DE_PENDENTES.map((ordem) => ROTULOS_DAS_ORDENS_DE_PENDENTES[ordem])).toEqual([
+			'ID do projeto',
 			'Mais atrasados',
-			'Prioridade',
 			'Etapas vencidas',
-			'ID do projeto'
+			'Prioridade'
 		]);
 	});
 
