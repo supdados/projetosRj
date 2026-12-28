@@ -3,7 +3,8 @@
 	 * Aviso (toast) do app mobile, montado UMA vez pelo `ShellMobile`; as telas
 	 * só chamam `avisoMobile.mostrar({ texto, acao? })`. Fundo neutral-900, raio
 	 * 14, altura 52, acima da barra de abas; check verde, texto semibold e o
-	 * link opcional à direita ("Ver") em primary-300. Some sozinho.
+	 * link opcional à direita ("Ver") em primary-300. Some sozinho. Com `fim`,
+	 * quem encolhe é o `texto`: "Portal de Transpar… excluído".
 	 *
 	 * A região `role="status"` fica sempre no DOM (vazia quando não há aviso):
 	 * leitores de tela só anunciam mudanças numa região que já existia.
@@ -38,7 +39,13 @@
 						/>
 					</svg>
 				</span>
-				<span class="texto" class:quebra={$avisoMobile.quebra}>{$avisoMobile.texto}</span>
+				{#if $avisoMobile.fim}
+					<span class="texto com-fim">
+						<span class="nome">{$avisoMobile.texto}</span><span class="fim">{` ${$avisoMobile.fim}`}</span>
+					</span>
+				{:else}
+					<span class="texto" class:quebra={$avisoMobile.quebra}>{$avisoMobile.texto}</span>
+				{/if}
 				{#if $avisoMobile.acao}
 					{@const acao = $avisoMobile.acao}
 					{#if acao.href}
@@ -101,6 +108,20 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* O fim vai até a direita: o mesmo respiro de 16 da esquerda. */
+	.com-fim {
+		display: flex;
+		padding-right: 10px;
+	}
+	.nome {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fim {
+		flex: none;
+		white-space: pre;
 	}
 	.texto.quebra {
 		font-size: 15px;

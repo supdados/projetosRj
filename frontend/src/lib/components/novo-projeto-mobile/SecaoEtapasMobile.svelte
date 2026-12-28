@@ -74,7 +74,7 @@
 		{/snippet}
 	</CampoDoCadastro>
 
-	<CampoDoCadastro titulo="Data de início" nota="As datas são calculadas em dias úteis a partir daqui.">
+	<CampoDoCadastro titulo="Data de início">
 		{#snippet children()}
 			<LinhaDataDoCadastro rotulo="Data de início" valor={inicio} onEscolher={(iso) => (inicio = iso)} />
 		{/snippet}

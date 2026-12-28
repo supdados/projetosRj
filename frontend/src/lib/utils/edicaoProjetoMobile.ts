@@ -7,6 +7,7 @@
  * celular junta as mudanças num pedido só ao tocar "Salvar". O endpoint aceita
  * vários campos de uma vez (`apply_project_inline_changes`), então só entra no
  * corpo o que a pessoa mudou — o histórico do projeto registra as mesmas linhas.
+ * O que o servidor recusa fica na folha: `utils/gravacaoParcialProjeto`.
  *
  * Normalização igual à do desktop:
  * - texto é aparado e vazio vira `null` (`saveProjectField`), exceto o título,
@@ -146,6 +147,17 @@ export function linksParaGravar(links: readonly LinkDoRascunho[]): { label: stri
 		.filter((link) => link.url !== '' && link.label !== '');
 }
 
+/**
+ * Links novos começados e sem o nome ou o endereço: `linksParaGravar` os deixa de
+ * fora, mas a pessoa digitou algo neles.
+ */
+export function linksPelaMetade(links: readonly LinkDoRascunho[]): LinkDoRascunho[] {
+	return links.filter((link) => {
+		if (link.nomeAnterior !== undefined) return false;
+		return (link.label.trim() === '') !== (link.url.trim() === '');
+	});
+}
+
 function mesmosLinks(a: readonly { label: string; url: string }[], b: readonly { label: string; url: string }[]): boolean {
 	return a.length === b.length && a.every((link, i) => link.label === b[i].label && link.url === b[i].url);
 }
@@ -175,12 +187,16 @@ function mudancasDeTexto(original: RascunhoDoProjeto, rascunho: RascunhoDoProjet
 	return corpo;
 }
 
+/** A ordem dos indicadores não conta: desmarcar e marcar de novo não é mudança. */
+const mesmosIndicadores = (a: readonly number[], b: readonly number[]): boolean =>
+	a.length === b.length && a.every((id) => b.includes(id));
+
 /** A cascata EEGD é uma unidade: muda um, vão os três (`saveProjectGoals`). */
 function mudancasDaEegd(original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto): ProjectInlinePayload {
 	const igual =
 		original.objetivoId === rascunho.objetivoId &&
 		original.resultadoId === rascunho.resultadoId &&
-		mesmaLista(original.indicadoresIds, rascunho.indicadoresIds);
+		mesmosIndicadores(original.indicadoresIds, rascunho.indicadoresIds);
 	if (igual) return {};
 	return {
 		objetivo_id: rascunho.objetivoId,
@@ -216,6 +232,20 @@ export function mudancasDoProjeto(original: RascunhoDoProjeto, rascunho: Rascunh
 /** "Salvar" acende com título preenchido e alguma mudança. */
 export function podeSalvarProjeto(original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto): boolean {
 	return rascunho.titulo.trim() !== '' && Object.keys(mudancasDoProjeto(original, rascunho)).length > 0;
+}
+
+/**
+ * O "Cancelar" perderia algo? Além do que o "Salvar" gravaria, conta o que a
+ * pessoa mexeu e ele não grava: o título apagado e o link novo pela metade.
+ *
+ * Exemplo: `temAlgoNaoSalvo(original, { ...original, titulo: '' })` → `true`
+ */
+export function temAlgoNaoSalvo(original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto): boolean {
+	return (
+		rascunho.titulo.trim() !== original.titulo.trim() ||
+		linksPelaMetade(rascunho.personalizados).length > 0 ||
+		Object.keys(mudancasDoProjeto(original, rascunho)).length > 0
+	);
 }
 
 /**

@@ -23,6 +23,7 @@ import { createSwrCache } from './swrCache';
 import type {
 	ProjectDetailData,
 	ProjectInlinePayload,
+	ProjectInlineParcialResult,
 	ProjectInlineResult,
 	ProjectGoalsSelection,
 	EtapaAddPayload,
@@ -84,6 +85,22 @@ export function updateProjectInline(
 	signal?: AbortSignal
 ): Promise<ProjectInlineResult> {
 	return post<ProjectInlineResult>(`/api/projetos/${projectId}/inline`, changes, signal);
+}
+
+/**
+ * Como `updateProjectInline`, mas grava os campos válidos e devolve os recusados
+ * em vez de recusar o pedido inteiro. Só o "Editar projeto" do celular pede: o
+ * desktop salva um campo por vez.
+ *
+ * Exemplo:
+ *   const { recusados } = await updateProjectInlineParcial(42, { titulo: 'Novo', github_link: 'ftp://x' });
+ *   // → [{ campo: 'github_link', mensagem: "URL inválida 'ftp://x'…", indice: null }]
+ */
+export function updateProjectInlineParcial(
+	projectId: number,
+	changes: ProjectInlinePayload
+): Promise<ProjectInlineParcialResult> {
+	return post<ProjectInlineParcialResult>(`/api/projetos/${projectId}/inline?parcial=1`, changes);
 }
 
 /**

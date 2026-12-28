@@ -4,6 +4,9 @@
  * desenha é `components/mobile/AvisoMobile.svelte`, montado uma vez pelo
  * `ShellMobile` — as telas só chamam `mostrar`.
  *
+ * O ponto final do texto sai aqui (`utils/pontoFinal`): nenhum aviso do celular
+ * termina com ponto, mesmo os que repetem o texto do desktop.
+ *
  * Diferente do `flash` (canto superior, pilha, categorias), que continua sendo
  * o aviso do desktop e dos erros do servidor.
  *
@@ -14,6 +17,7 @@
  */
 
 import { writable, type Readable } from 'svelte/store';
+import { semPontoFinal } from '$lib/utils/pontoFinal';
 
 /** Ação à direita do aviso: um link (`href`) ou um toque na própria tela (`aoTocar`). */
 export interface AcaoDoAviso {
@@ -24,6 +28,11 @@ export interface AcaoDoAviso {
 
 export interface PedidoDeAviso {
 	texto: string;
+	/**
+	 * Fim da frase que nunca é cortado: o `texto` longo é que encolhe
+	 * ("Portal de Transpar… excluído").
+	 */
+	fim?: string;
 	acao?: AcaoDoAviso;
 	/** Texto que não cabe numa linha: quebra (15) em vez de cortar com reticências. */
 	quebra?: boolean;
@@ -35,6 +44,7 @@ export interface PedidoDeAviso {
 export interface AvisoAtual {
 	id: number;
 	texto: string;
+	fim?: string;
 	acao: AcaoDoAviso | null;
 	quebra?: boolean;
 }
@@ -78,7 +88,8 @@ export function criarAvisoMobile(relogio: RelogioDoAviso = RELOGIO_DO_NAVEGADOR)
 		cancelarSaida();
 		atual.set({
 			id: proximoId++,
-			texto: pedido.texto,
+			texto: pedido.fim ? pedido.texto : semPontoFinal(pedido.texto),
+			fim: pedido.fim,
 			acao: pedido.acao ?? null,
 			quebra: pedido.quebra
 		});

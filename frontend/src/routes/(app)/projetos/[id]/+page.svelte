@@ -1817,16 +1817,19 @@
 			<h2 id="project-stages-title" class="font-heading text-lg font-bold text-text-primary">
 				Etapas do Projeto
 			</h2>
-			{#if canEdit}
+			{#if canEdit && (!isFinalizado || CALENDAR_ENABLED)}
 				<div class="order-2 flex flex-wrap items-center gap-2">
-					<button
-						type="button"
-						onclick={openImport}
-						class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-					>
-						<i class="fas fa-file-import" aria-hidden="true"></i>
-						Importar Modelo
-					</button>
+					<!-- O servidor recusa a importação em projeto Finalizado. -->
+					{#if !isFinalizado}
+						<button
+							type="button"
+							onclick={openImport}
+							class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+						>
+							<i class="fas fa-file-import" aria-hidden="true"></i>
+							Importar Modelo
+						</button>
+					{/if}
 					{#if CALENDAR_ENABLED}
 						<button
 							type="button"

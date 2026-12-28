@@ -9,10 +9,14 @@
 	 * `aria-live` persistente (fora da lista), escrita no NASCIMENTO do toast e a
 	 * cada REESCRITA sob a mesma `key` (`item.revision` no store): repetição
 	 * coalescida (`item.count`) não gera anúncio novo — só reinicia o timer.
+	 *
+	 * Na largura de celular os textos perdem o ponto final (`utils/pontoFinal`).
 	 */
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import { flash, type FlashCategory, type FlashMessage } from '$lib/stores/flash';
+	import { telaMobile } from '$lib/stores/telaMobile';
+	import { textosDoToast } from '$lib/utils/pontoFinal';
 	import FeedbackIcon from '$lib/components/FeedbackIcon.svelte';
 	import type { FeedbackIconId } from '$lib/icons/feedbackIcons';
 	import { fly, type TransitionConfig } from 'svelte/transition';
@@ -56,7 +60,7 @@
 	let limparAnuncio: ReturnType<typeof setTimeout> | null = null;
 
 	function textoCompleto(item: FlashMessage): string {
-		return item.description ? `${item.message} ${item.description}` : item.message;
+		return textosDoToast(item, $telaMobile).completo;
 	}
 
 	/** Cartão com mais de uma linha (descrição ou link de ação): ícone no topo. */
@@ -130,6 +134,7 @@
 >
 	<div class="sr-only" aria-live="polite">{announcement}</div>
 	{#each pilha as item, posicao (item.id)}
+		{@const textos = textosDoToast(item, $telaMobile)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			transition:toastTransition
@@ -151,9 +156,9 @@
 				</span>
 				<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 					<span class="flex min-w-0 flex-col gap-0.5" aria-hidden="true">
-						<span class="text-md font-semibold text-text-primary">{item.message}</span>
-						{#if item.description}
-							<span class="text-md text-text-secondary">{item.description}</span>
+						<span class="text-md font-semibold text-text-primary">{textos.message}</span>
+						{#if textos.description}
+							<span class="text-md text-text-secondary">{textos.description}</span>
 						{/if}
 					</span>
 					{#if item.action}

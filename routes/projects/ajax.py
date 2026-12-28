@@ -1,16 +1,20 @@
 """Lógica pura de edição inline de projeto, compartilhada com a API da SPA.
 
 As rotas Jinja AJAX (``get_project_edit_data``/``update_project_inline``) foram
-cortadas na migração — restam ``ProjectInlineError`` e
-``apply_project_inline_changes``, importados por ``routes/api/project_detail.py``
+cortadas na migração — restam ``ProjectInlineError``,
+``apply_project_inline_changes`` (tudo ou nada, o computador) e
+``apply_project_inline_partial`` (grava o que está certo, o "Editar projeto" do
+celular), importados por ``routes/api/project_detail.py``
 (``POST /api/projetos/<id>/inline``).
 """
+
+from typing import TypedDict
 
 from flask import g
 
 from catalogs.abep import normalize_abep_indicator
 from catalogs.inventario import sanitize_special_project_for_orgao
-from models import IndicadorProjeto, OrgaoUnidade, db
+from models import IndicadorProjeto, OrgaoUnidade, Project, db
 from catalogs.objectives import normalize_goal_selection
 
 from services.authorization import (
@@ -37,13 +41,48 @@ class ProjectInlineError(Exception):
     no projeto ou no órgão alvo). Permite que ``apply_project_inline_changes``
     sinalize falhas de validação e permissão sem acoplar-se ao formato de
     resposta (nasceu para servir ao jsonify Jinja e ao envelope canônico da
-    API SPA).
+    API SPA). ``indice`` é a posição do item recusado quando o campo é uma lista
+    (links personalizados).
     """
 
-    def __init__(self, message: str, status: int = 400) -> None:
+    def __init__(
+        self, message: str, status: int = 400, indice: int | None = None
+    ) -> None:
         super().__init__(message)
         self.message = message
         self.status = status
+        self.indice = indice
+
+
+class CampoRecusado(TypedDict):
+    """Campo que ficou de fora de uma gravação parcial, e por quê."""
+
+    campo: str
+    mensagem: str
+    indice: int | None
+
+
+# Os campos na ordem em que ``_apply_inline_fields`` os aplica, cada um com as
+# chaves do corpo que gravam juntas. Campo novo lá precisa entrar aqui: a
+# gravação parcial só enxerga o que está nesta lista. A EEGD é uma unidade.
+_CAMPOS_DA_GRAVACAO_PARCIAL: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("titulo", ("titulo",)),
+    ("status", ("status",)),
+    ("prioridade", ("prioridade",)),
+    ("orgao", ("orgao",)),
+    ("orgao_id", ("orgao_id",)),
+    ("special_project", ("special_project",)),
+    ("sei_processes", ("sei_processes", "sei_process")),
+    ("short_description", ("short_description",)),
+    ("delivery_type", ("delivery_type",)),
+    ("abep_indicator", ("abep_indicator",)),
+    ("github_link", ("github_link",)),
+    ("documentation_link", ("documentation_link",)),
+    ("product_link", ("product_link",)),
+    ("custom_links", ("custom_links",)),
+    ("observacao", ("observacao",)),
+    ("eegd", ("objetivo_id", "resultado_esperado_id", "indicadores_ids")),
+)
 
 
 def _apply_sei_processes_change(
@@ -90,7 +129,7 @@ def _apply_custom_links_change(
         items = parse_custom_links_payload(raw_value)
         old_links, new_links = replace_project_custom_links(project_to_edit, items)
     except LinkValidationError as exc:
-        raise ProjectInlineError(str(exc), status=400) from exc
+        raise ProjectInlineError(str(exc), status=400, indice=exc.indice) from exc
     if old_links != new_links:
         changes.append(
             f'links personalizados de "{_links_summary(old_links)}" '
@@ -170,6 +209,45 @@ def apply_project_inline_changes(project_to_edit, data):
             projeto (403), quando um campo é inválido (órgão inexistente/inativo,
             400) ou quando não pode mover o projeto para o órgão alvo (403).
     """
+    _require_inline_editable(project_to_edit, data)
+    return _apply_inline_fields(project_to_edit, data)
+
+
+def apply_project_inline_partial(
+    project_to_edit: Project, data: dict[str, object]
+) -> tuple[list[str], list[CampoRecusado]]:
+    """Aplica os campos válidos e devolve os recusados (sem ``commit``).
+
+    Mesmas validações de ``apply_project_inline_changes``, campo a campo: o
+    recusado fica como estava e não entra no histórico. Quem não pode editar o
+    projeto, ou edita um Finalizado, continua recusado por inteiro
+    (``ProjectInlineError``).
+
+    Exemplo:
+        >>> apply_project_inline_partial(
+        ...     projeto, {"titulo": "Novo", "github_link": "ftp://x"}
+        ... )
+        (['título de "Antigo" para "Novo"'],
+         [{'campo': 'github_link', 'mensagem': "URL inválida 'ftp://x': ...", 'indice': None}])
+    """
+    _require_inline_editable(project_to_edit, data)
+    changes: list[str] = []
+    recusados: list[CampoRecusado] = []
+    for campo, chaves in _CAMPOS_DA_GRAVACAO_PARCIAL:
+        enviado = {chave: data[chave] for chave in chaves if chave in data}
+        if not enviado:
+            continue
+        try:
+            changes += _apply_inline_fields(project_to_edit, enviado)
+        except ProjectInlineError as exc:
+            recusados.append(
+                {"campo": campo, "mensagem": exc.message, "indice": exc.indice}
+            )
+    return changes, recusados
+
+
+def _require_inline_editable(project_to_edit: Project, data: dict[str, object]) -> None:
+    """Regras que valem para o pedido inteiro: rank de edição e status Finalizado."""
     _require_editor_rank(project_to_edit)
 
     # Regra 1: finalizar NUNCA passa pelo inline — só pelo botão Concluir
@@ -191,6 +269,13 @@ def apply_project_inline_changes(project_to_edit, data):
                 status=400,
             )
 
+
+def _apply_inline_fields(project_to_edit: Project, data: dict) -> list[str]:
+    """Aplica os campos de ``data``, sem as regras do pedido inteiro.
+
+    Cada campo valida antes de mudar o projeto: a gravação parcial depende disso
+    para que um campo recusado não deixe nada para trás.
+    """
     project_id = project_to_edit.id
     changes = []
 

@@ -8,7 +8,7 @@
 	 * 2. com objetivo: "OBJETIVO 05" com "Alterar" (reabre a lista, com
 	 *    "Remover objetivo" no fim) e, embaixo, "QUAL O RESULTADO ESPERADO?";
 	 * 3. com resultado: "RESULTADO ESPERADO" com "Trocar" e os INDICADORES
-	 *    (selecione um ou mais, até 4 — o 5º avisa e não marca).
+	 *    (um ou mais, até 4 — o 5º avisa e não marca).
 	 *
 	 * O estado vive na `CascataEegd` do fluxo (sobrevive a ir e voltar do resumo).
 	 *
@@ -148,7 +148,6 @@
 		{@const mensagem = mensagemDosIndicadores()}
 		<CampoDoCadastro
 			titulo="Indicadores"
-			complemento="selecione um ou mais"
 			aviso={avisoDeLimite ? AVISO_LIMITE_INDICADORES : null}
 		>
 			{#snippet children(idDoRotulo)}

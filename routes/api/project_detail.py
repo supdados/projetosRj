@@ -14,7 +14,8 @@ projeto inexistente e para projeto invisível ao usuário (S5/F4-2b):
     - ``POST /api/projetos/<id>/inline``         — edição inline de campos do
       projeto, reusando ``apply_project_inline_changes`` (mesma validação da rota
       Jinja); erros de validação => 422 (``validation``); órgão sem permissão =>
-      403 (``forbidden``).
+      403 (``forbidden``). Com ``?parcial=1`` (só o celular pede) grava os campos
+      válidos e devolve os recusados em ``recusados``.
     - ``GET  /api/projetos/<id>/tarefas-etapa``  — lista SOMENTE LEITURA das
       tarefas de uma etapa (reusa a query de ``routes/projects/stage_tasks.py``).
 
@@ -40,7 +41,12 @@ from services.project_relations import listar_relacionados_payload
 from ..blueprint import main_bp
 from ..calendars.helpers import _connection_for_current_user
 from ..orgao_scope import scoped_orgao_options
-from ..projects.ajax import ProjectInlineError, apply_project_inline_changes
+from ..projects.ajax import (
+    CampoRecusado,
+    ProjectInlineError,
+    apply_project_inline_changes,
+    apply_project_inline_partial,
+)
 from ..shared import log_project_action
 from .envelope import fail, ok, fail_internal
 from .etapa_payload import project_etapas_payload
@@ -155,6 +161,27 @@ def api_projeto_detalhe(project_id: int) -> Response | tuple[Response, int]:
     return ok(_serialize_detail(project))
 
 
+def _registrar_edicao_inline(
+    project: Project, previous_status: str, changes: list[str]
+) -> None:
+    """Grava no histórico as mudanças aplicadas (sem ``commit``); nada sem mudança."""
+    if not changes:
+        return
+    if previous_status == "Finalizado" and project.status == "Vigente":
+        log_project_action(
+            project_id=project.id,
+            action_type="reactivate",
+            description='Reabriu o projeto (status de "Finalizado" para "Vigente")',
+        )
+        return
+    change_desc = ", ".join(changes)
+    log_project_action(
+        project_id=project.id,
+        action_type="edit",
+        description=f"Editou o projeto (inline): alterou {change_desc}",
+    )
+
+
 @main_bp.route("/api/projetos/<int:project_id>/inline", methods=["POST"])
 @api_login_required
 def api_projeto_inline(project_id: int) -> Response | tuple[Response, int]:
@@ -165,6 +192,11 @@ def api_projeto_inline(project_id: int) -> Response | tuple[Response, int]:
     do fluxo Jinja (jsonify ``success``/status), responde no envelope canônico:
     erros de validação => 422 (``validation``); órgão sem permissão => 403
     (``forbidden``). Devolve o projeto atualizado (campos do detalhe).
+
+    ``?parcial=1`` (o "Editar projeto" do celular, que manda vários campos de uma
+    vez): grava os campos válidos numa transação só e responde 200 com os que
+    ficaram de fora em ``recusados`` (``[{"campo", "mensagem", "indice"}]``).
+    Sem o parâmetro, um campo inválido recusa o pedido inteiro.
 
     Args:
         project_id: ID do projeto.
@@ -183,22 +215,14 @@ def api_projeto_inline(project_id: int) -> Response | tuple[Response, int]:
         return fail("Corpo JSON inválido.", status=422, code="validation")
 
     previous_status = project.status
+    parcial = request.args.get("parcial") == "1"
+    recusados: list[CampoRecusado] = []
     try:
-        changes = apply_project_inline_changes(project, data)
-        if changes:
-            if previous_status == "Finalizado" and project.status == "Vigente":
-                log_project_action(
-                    project_id=project.id,
-                    action_type="reactivate",
-                    description='Reabriu o projeto (status de "Finalizado" para "Vigente")',
-                )
-            else:
-                change_desc = ", ".join(changes)
-                log_project_action(
-                    project_id=project.id,
-                    action_type="edit",
-                    description=f"Editou o projeto (inline): alterou {change_desc}",
-                )
+        if parcial:
+            changes, recusados = apply_project_inline_partial(project, data)
+        else:
+            changes = apply_project_inline_changes(project, data)
+        _registrar_edicao_inline(project, previous_status, changes)
         db.session.commit()
     except ProjectInlineError as exc:
         db.session.rollback()
@@ -211,7 +235,10 @@ def api_projeto_inline(project_id: int) -> Response | tuple[Response, int]:
             exc, "api_projeto_inline", public_message="Erro ao atualizar projeto."
         )
 
-    return ok({"project": serialize_project_detail(project), "changed": changes})
+    resultado = {"project": serialize_project_detail(project), "changed": changes}
+    if parcial:
+        resultado["recusados"] = recusados
+    return ok(resultado)
 
 
 @main_bp.route("/api/projetos/<int:project_id>/tarefas-etapa", methods=["GET"])

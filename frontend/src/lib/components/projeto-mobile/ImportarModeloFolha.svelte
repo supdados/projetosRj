@@ -30,7 +30,6 @@
 	import { hojeIsoLocal } from '$lib/utils/calendarioMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import {
-		NOTA_DAS_DATAS_ESTIMADAS,
 		etapasDaPrevia,
 		textoDaDuracao,
 		textoDoTotalDaPrevia
@@ -193,9 +192,6 @@
 					{/if}
 				{/snippet}
 			</CampoDoCadastro>
-			{#if linhas.length > 0 && !carregandoEtapas}
-				<p class="nota">{NOTA_DAS_DATAS_ESTIMADAS}</p>
-			{/if}
 		{/if}
 	{/if}
 </FolhaPagina>
@@ -237,13 +233,6 @@
 	}
 	.no-cartao.falha {
 		color: var(--ds-color-danger-600);
-	}
-	.nota {
-		margin: 2px 0 0;
-		padding: 0 16px;
-		font-size: 13px;
-		line-height: 18px;
-		color: var(--ds-color-neutral-600);
 	}
 	.dias {
 		flex: none;

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
 import { DURACAO_AVISO_MS, criarAvisoMobile, type RelogioDoAviso } from './avisoMobile';
@@ -56,5 +57,23 @@ describe('avisoMobile', () => {
 		aviso.fechar();
 		expect(get(aviso)).toBeNull();
 		expect(relogio.pendentes.size).toBe(0);
+	});
+
+	it('tira o ponto final, também nos textos que são os do computador', () => {
+		const aviso = criarAvisoMobile(new RelogioFalso());
+		aviso.mostrar({ texto: 'Tarefa desarquivada.' });
+		expect(get(aviso)?.texto).toBe('Tarefa desarquivada');
+	});
+
+	it('com `fim`, o texto que encolhe vai separado e como foi escrito', () => {
+		const aviso = criarAvisoMobile(new RelogioFalso());
+		aviso.mostrar({ texto: 'Portal S.A.', fim: 'excluído' });
+		expect(get(aviso)).toMatchObject({ texto: 'Portal S.A.', fim: 'excluído' });
+	});
+
+	it('no aviso, quem encolhe é o nome, nunca o `fim`', () => {
+		const fonte = readFileSync(new URL('../components/mobile/AvisoMobile.svelte', import.meta.url), 'utf8');
+		expect(fonte).toMatch(/\.nome \{[^}]*text-overflow: ellipsis;/);
+		expect(fonte).toMatch(/\.fim \{[^}]*flex: none;/);
 	});
 });

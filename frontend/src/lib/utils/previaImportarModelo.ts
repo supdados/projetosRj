@@ -21,16 +21,13 @@ import { formatDateBR } from '$lib/utils/dateFormat';
 
 /** Uma linha da prévia: número, nome, datas calculadas e duração. */
 export interface EtapaDaPreviaDoModelo {
+	/** Posição na prévia, sempre a partir de 1 (há modelo gravado a partir de 0). */
 	order: number;
 	name: string;
 	duration: number;
 	startLabel: string;
 	endLabel: string;
 }
-
-/** Rodapé da prévia no desktop (abaixo do total). */
-export const NOTA_DAS_DATAS_ESTIMADAS =
-	'Datas estimadas em dias úteis. O servidor grava as datas finais considerando feriados.';
 
 /**
  * Etapas do modelo com as datas calculadas a partir de `inicioIso`
@@ -46,7 +43,7 @@ export function etapasDaPrevia(etapas: readonly TemplateStage[], inicioIso: stri
 		const duration = etapa.duration > 0 ? etapa.duration : 1;
 		const fim = addBusinessDays(cursor, duration - 1);
 		linhas.push({
-			order: etapa.order,
+			order: linhas.length + 1,
 			name: etapa.name,
 			duration,
 			startLabel: formatDateBR(cursor),

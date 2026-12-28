@@ -18,7 +18,12 @@ _ALLOWED_SCHEMES = frozenset({"http", "https"})
 
 
 class LinkValidationError(ValueError):
-    """Rótulo ou URL de link inválido (scheme, userinfo ou tamanho)."""
+    """Rótulo ou URL de link inválido (scheme, userinfo ou tamanho).
+
+    ``indice`` é a posição do link recusado quando ele veio numa lista.
+    """
+
+    indice: int | None = None
 
 
 def _invalid_url(received: str, reason: str) -> LinkValidationError:
