@@ -18,9 +18,9 @@ export const ORDENS_DE_PENDENTES: readonly PendingOrdem[] = [
 ];
 
 export const ROTULOS_DAS_ORDENS_DE_PENDENTES: Readonly<Record<PendingOrdem, string>> = {
-	atraso: 'mais atrasados',
-	prioridade: 'prioridade',
-	vencidas: 'etapas vencidas',
+	atraso: 'Mais atrasados',
+	prioridade: 'Prioridade',
+	vencidas: 'Etapas vencidas',
 	id: 'ID do projeto'
 };
 
