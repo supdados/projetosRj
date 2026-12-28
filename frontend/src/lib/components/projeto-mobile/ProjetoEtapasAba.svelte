@@ -5,7 +5,7 @@
 	 * cada um com selo de contagem, começando logo abaixo do controle
 	 * segmentado (o total já está em "Etapas N"). Cada linha: ícone de situação,
 	 * "3.19 - nome" (até 3 linhas, como em Pendentes), legenda de prazo ("Venceu
-	 * em 19/08" em vermelho) · siglas das áreas responsáveis, e chevron para o
+	 * há 12 dias" em vermelho) · siglas das áreas responsáveis, e chevron para o
 	 * detalhe.
 	 *
 	 * Criar: a linha "Nova etapa +" fecha o cartão do ÚLTIMO grupo aberto (só

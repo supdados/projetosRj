@@ -312,7 +312,7 @@ Lado do ícone: `--linha-icone` (22 padrão; 52 na lista de Coleções).
   <LinhaLista rotulo="Etapa" valor="Nenhuma" onEscolher={abrirEtapas} />
   <LinhaLista rotulo={etapa.descricao} href={`/projetos/${id}?etapa=${etapa.id}`}>
     {#snippet icone()}<IconeSituacao tipo="etapa" situacao={sit} />{/snippet}
-    {#snippet detalhe()}<span class="text-danger-600">Venceu em 19/08</span> · SUPIM{/snippet}
+    {#snippet detalhe()}<span class="text-danger-600">Venceu há 12 dias</span> · SUPIM{/snippet}
   </LinhaLista>
 </div>
 ```
@@ -424,8 +424,11 @@ cache: fica só "Pendentes ›".
 - `$lib/utils/resumoColecaoMobile`: aba Resumo da coleção (`colecoes-mobile/ColecaoResumoMobile`) —
   `faixasDoAndamento` (concluídas · vigentes · atrasadas · não iniciadas, cores da capa),
   `percentualConcluido`, `etapasAtrasadasDaColecao` / `proximosPrazosDaColecao` (do cronograma da
-  coleção), `prazoDaEtapaDoResumo` ("venceu em 19/08" em vermelho / "até 15/12") e a aba lembrada
+  coleção), `prazoDaEtapaDoResumo` ("venceu há 12 dias" em vermelho / "até 15/12") e a aba lembrada
   por coleção (`abaLembradaDaColecao`).
+- `$lib/utils/etapasMobile` → `textoDoVencimento(fimIso, hojeIso)`: "Venceu há 12 dias", o texto ÚNICO de
+  prazo vencido no celular (Etapas, Resumo, detalhe da etapa, Pendentes e coleção; 28/12/2026). Nunca
+  "Venceu em dd/mm".
 - `$lib/utils/etapasMobile` → `codigosDasEtapas(projetoId, etapas)`: o código "projeto.posição" da
   tabela de etapas do desktop (contando TODAS as etapas), mostrado na coluna `numero` da `LinhaLista`
   nas folhas que escolhem etapa; `larguraDosCodigos` alinha os nomes (`--numero-largura`).

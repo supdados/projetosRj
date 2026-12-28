@@ -13,7 +13,7 @@
  *   agruparEtapas(etapas, '2026-12-04')
  *   // → [{ grupo: 'vencidas', rotulo: 'Vencidas', etapas: [...] }, { grupo: 'a_fazer', ... }]
  *   legendaDoPrazo({ ...etapa, data_fim: '2026-08-19' }, '2026-12-04')
- *   // → { texto: 'Venceu em 19/08', perigo: true }
+ *   // → { texto: 'Venceu há 107 dias', perigo: true }
  */
 
 import { etapaVencida, situacaoDaEtapa, type SituacaoEtapa } from './situacaoMobile';
@@ -121,13 +121,13 @@ export interface LegendaDoPrazo {
 }
 
 /**
- * "Venceu em 19/08" (vermelho) · "Até 15/12" (em andamento) · "07/12 a 18/12"
+ * "Venceu há 107 dias" (vermelho) · "Até 15/12" (em andamento) · "07/12 a 18/12"
  * (a fazer e concluída). Sem datas: `null` (a linha mostra só a sigla).
  */
 export function legendaDoPrazo(etapa: EtapaDoFluxo, hojeIso: string): LegendaDoPrazo | null {
 	const { data_inicio: inicio, data_fim: fim } = etapa;
 	const situacao = situacaoDaEtapa(etapa, hojeIso);
-	if (situacao === 'vencida' && fim) return { texto: `Venceu em ${dataCurta(fim, hojeIso)}`, perigo: true };
+	if (situacao === 'vencida' && fim) return { texto: textoDoVencimento(fim, hojeIso), perigo: true };
 	if (fim && (situacao === 'em_andamento' || !inicio)) {
 		return { texto: `Até ${dataCurta(fim, hojeIso)}`, perigo: false };
 	}
@@ -144,10 +144,14 @@ export function diasEntre(antesIso: string, depoisIso: string): number {
 	return Math.round(emDias(depoisIso) - emDias(antesIso));
 }
 
-/** "Venceu há 4 dias." / "Venceu há 1 dia." */
-export function textoDoAtraso(fimIso: string, hojeIso: string): string {
+/**
+ * "Venceu há 4 dias" / "Venceu há 1 dia" / "Venceu há 1.234 dias": o texto ÚNICO
+ * de prazo vencido no celular (pedido de 28/12/2026), o do tooltip da marca
+ * "Atrasada" do desktop.
+ */
+export function textoDoVencimento(fimIso: string, hojeIso: string): string {
 	const dias = Math.max(1, diasEntre(fimIso, hojeIso));
-	return `Venceu há ${dias} ${dias === 1 ? 'dia' : 'dias'}.`;
+	return `Venceu há ${dias.toLocaleString('pt-BR')} ${dias === 1 ? 'dia' : 'dias'}`;
 }
 
 /** Estado do FLUXO da etapa (campos `iniciada`/`done`), o que a pílula escreve. */

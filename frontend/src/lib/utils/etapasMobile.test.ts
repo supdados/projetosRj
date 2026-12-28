@@ -14,7 +14,7 @@ import {
 	posicaoDaEtapa,
 	proximoPasso,
 	siglasDosResponsaveis,
-	textoDoAtraso,
+	textoDoVencimento,
 	type EtapaDoFluxo
 } from './etapasMobile';
 
@@ -88,8 +88,8 @@ describe('siglasDosResponsaveis', () => {
 });
 
 describe('legendaDoPrazo', () => {
-	it('vencida: "Venceu em" em vermelho', () => {
-		expect(legendaDoPrazo(PROJETO_114[1], HOJE)).toEqual({ texto: 'Venceu em 19/08', perigo: true });
+	it('vencida: "Venceu há N dias" em vermelho', () => {
+		expect(legendaDoPrazo(PROJETO_114[1], HOJE)).toEqual({ texto: 'Venceu há 107 dias', perigo: true });
 	});
 
 	it('em andamento: "Até" o fim', () => {
@@ -116,11 +116,15 @@ describe('datas e atraso', () => {
 		expect(dataCurta('2027-01-05', HOJE)).toBe('05/01/2027');
 	});
 
-	it('diasEntre e texto do atraso', () => {
+	it('diasEntre', () => {
 		expect(diasEntre('2026-11-30', HOJE)).toBe(4);
 		expect(diasEntre('2026-02-28', '2026-03-01')).toBe(1);
-		expect(textoDoAtraso('2026-11-30', HOJE)).toBe('Venceu há 4 dias.');
-		expect(textoDoAtraso('2026-12-03', HOJE)).toBe('Venceu há 1 dia.');
+	});
+
+	it('textoDoVencimento: 1 dia no singular, vários dias e milhar', () => {
+		expect(textoDoVencimento('2026-12-03', HOJE)).toBe('Venceu há 1 dia');
+		expect(textoDoVencimento('2026-11-30', HOJE)).toBe('Venceu há 4 dias');
+		expect(textoDoVencimento('2023-07-18', HOJE)).toBe('Venceu há 1.235 dias');
 	});
 });
 

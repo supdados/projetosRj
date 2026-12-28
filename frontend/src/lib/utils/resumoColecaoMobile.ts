@@ -10,11 +10,11 @@
  *
  * Exemplo:
  *   const atrasadas = etapasAtrasadasDaColecao(cronograma);
- *   detalheDaEtapaDoResumo(atrasadas[0], '2026-12-06'); // "Painel DEGASE · venceu em 19/08"
+ *   detalheDaEtapaDoResumo(atrasadas[0], '2026-12-06'); // "Painel DEGASE · venceu há 109 dias"
  */
 
 import { contagemPorFaixa, type EtapasDaColecao, type FaixaEtapa } from '$lib/utils/colecaoCapa';
-import { dataCurta } from '$lib/utils/etapasMobile';
+import { dataCurta, textoDoVencimento } from '$lib/utils/etapasMobile';
 import type { SituacaoEtapa } from '$lib/utils/situacaoMobile';
 import type { BarraEtapa, CollectionCronogramaData } from '$lib/types/collections';
 
@@ -118,7 +118,7 @@ export function proximosPrazosDaColecao(cronograma: CollectionCronogramaData): E
  * Segunda linha da etapa no Resumo: o projeto e o prazo.
  *
  * Exemplo: `detalheDaEtapaDoResumo({ …, projetoNome: 'Painel', dataFim: '2026-08-19', situacao: 'vencida' }, '2026-12-06')`
- *          → `'Painel · venceu em 19/08'`
+ *          → `'Painel · venceu há 109 dias'`
  */
 export function detalheDaEtapaDoResumo(etapa: EtapaDoResumo, hojeIso: string): string {
 	const prazo = prazoDaEtapaDoResumo(etapa, hojeIso);
@@ -129,16 +129,18 @@ export function detalheDaEtapaDoResumo(etapa: EtapaDoResumo, hojeIso: string): s
  * O prazo sozinho, para a tela pintar o atraso de vermelho; `null` sem prazo.
  *
  * Exemplo: `prazoDaEtapaDoResumo({ …, dataFim: '2026-08-19', situacao: 'vencida' }, '2026-12-06')`
- *          → `{ texto: 'venceu em 19/08', perigo: true }`
+ *          → `{ texto: 'venceu há 109 dias', perigo: true }`
  */
 export function prazoDaEtapaDoResumo(
 	etapa: EtapaDoResumo,
 	hojeIso: string
 ): { texto: string; perigo: boolean } | null {
 	if (!etapa.dataFim) return null;
-	const data = dataCurta(etapa.dataFim, hojeIso);
-	const vencida = etapa.situacao === 'vencida';
-	return { texto: vencida ? `venceu em ${data}` : `até ${data}`, perigo: vencida };
+	if (etapa.situacao === 'vencida') {
+		// Minúscula: aqui o prazo vem no meio da linha, depois do projeto.
+		return { texto: textoDoVencimento(etapa.dataFim, hojeIso).toLowerCase(), perigo: true };
+	}
+	return { texto: `até ${dataCurta(etapa.dataFim, hojeIso)}`, perigo: false };
 }
 
 /** Abas da coleção no celular. */

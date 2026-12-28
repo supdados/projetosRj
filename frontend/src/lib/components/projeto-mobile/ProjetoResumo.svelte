@@ -21,8 +21,8 @@
 	import ProjetoAndamento from './ProjetoAndamento.svelte';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
 	import { prioridadeLabel } from '$lib/utils/taskLabels';
-	import { periodoDoProjeto, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
-	import { ETAPAS_A_VISTA, prazoNoResumo, secaoDoResumo } from '$lib/utils/resumoProjetoMobile';
+	import { legendaDoPrazo, periodoDoProjeto, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
+	import { ETAPAS_A_VISTA, secaoDoResumo } from '$lib/utils/resumoProjetoMobile';
 	import type { EtapaDetail, ProjectDetailData } from '$lib/types/projectDetail';
 
 	interface Props {
@@ -67,7 +67,7 @@
 </script>
 
 {#snippet linhaDaEtapa(etapa: EtapaDetail)}
-	{@const prazo = prazoNoResumo(etapa, hojeIso)}
+	{@const prazo = legendaDoPrazo(etapa, hojeIso)}
 	{@const siglas = siglasDosResponsaveis(etapa)}
 	{#snippet detalhe()}
 		{#if prazo}<span class:perigo={prazo.perigo}>{prazo.texto}</span>{/if}{prazo && siglas ? ' · ' : ''}{siglas}

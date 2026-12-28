@@ -79,7 +79,10 @@ describe('listas do cronograma', () => {
 
 	it('detalhe com o projeto e o prazo', () => {
 		const [maisAntiga] = etapasAtrasadasDaColecao(cronograma);
-		expect(detalheDaEtapaDoResumo(maisAntiga, '2026-12-06')).toBe('Dados Abertos · venceu em 10/07');
+		expect(detalheDaEtapaDoResumo(maisAntiga, '2026-12-06')).toBe('Dados Abertos · venceu há 149 dias');
+		expect(detalheDaEtapaDoResumo({ ...maisAntiga, dataFim: '2026-12-05' }, '2026-12-06')).toBe(
+			'Dados Abertos · venceu há 1 dia'
+		);
 		const [proxima] = proximosPrazosDaColecao(cronograma);
 		expect(detalheDaEtapaDoResumo(proxima, '2026-12-06')).toBe('Dados Abertos · até 15/12');
 		expect(detalheDaEtapaDoResumo({ ...proxima, dataFim: null }, '2026-12-06')).toBe('Dados Abertos');

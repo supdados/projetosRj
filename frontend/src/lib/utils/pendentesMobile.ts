@@ -28,7 +28,7 @@ import type {
 } from '$lib/types/pendentes';
 import { pendingStageMark } from '$lib/utils/pendingStageMark';
 import { ORDEM_PADRAO_DE_PENDENTES } from '$lib/utils/pendentesOrdem';
-import { dataCurta, diasEntre } from '$lib/utils/etapasMobile';
+import { dataCurta, textoDoVencimento } from '$lib/utils/etapasMobile';
 import { hojeIsoUtc, situacaoDaEtapa, type SituacaoEtapa } from '$lib/utils/situacaoMobile';
 
 // --- Filtros ---------------------------------------------------------------
@@ -220,10 +220,6 @@ export function opcoesDeResponsavel(nomes: readonly string[]): OpcaoDeResponsave
 	];
 }
 
-function numeroBr(n: number): string {
-	return n.toLocaleString('pt-BR');
-}
-
 /** O botão do desktop: "+ 3 etapas fora do escopo" / "+ 1 etapa fora do escopo". */
 export function textoForaDoEscopo(quantidade: number): string {
 	return `+ ${quantidade} ${quantidade === 1 ? 'etapa fora do escopo' : 'etapas fora do escopo'}`;
@@ -260,12 +256,6 @@ export interface ProjetoPendenteMobile {
 	outras: EtapaPendenteMobile[];
 }
 
-/** "Venceu há 12 dias" (o tooltip da marca "Atrasada" do desktop); também no Resumo do projeto. */
-export function textoDoVencimento(dias: number): string {
-	const n = Math.max(1, dias);
-	return `Venceu há ${numeroBr(n)} ${n === 1 ? 'dia' : 'dias'}`;
-}
-
 /** Etapa sem marca (fora das faixas): as datas, como na aba Etapas do projeto. */
 function datasDaEtapa(
 	etapa: Pick<PendingEtapa, 'data_inicio' | 'data_fim'>,
@@ -292,7 +282,7 @@ export function prazoDaEtapaPendente(
 	hoje: string
 ): PrazoDaEtapaPendente | null {
 	if (bucket === 'atrasada' && etapa.data_fim) {
-		return { texto: textoDoVencimento(diasEntre(etapa.data_fim, hoje)), perigo: true };
+		return { texto: textoDoVencimento(etapa.data_fim, hoje), perigo: true };
 	}
 	const marca = pendingStageMark(bucket, etapa, hoje);
 	if (marca) return { texto: marca.label, perigo: false };

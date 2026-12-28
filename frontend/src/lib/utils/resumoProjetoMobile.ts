@@ -14,14 +14,10 @@ import { imagemDoIcone } from '$lib/icons/collectionIdentity';
 import type { CollectionIconId } from '$lib/types/collections';
 import {
 	agruparEtapas,
-	diasEntre,
 	etapasDoFluxo,
-	legendaDoPrazo,
 	type EtapaDoFluxo,
-	type GrupoComEtapas,
-	type LegendaDoPrazo
+	type GrupoComEtapas
 } from './etapasMobile';
-import { textoDoVencimento } from './pendentesMobile';
 import { etapaVencida } from './situacaoMobile';
 
 // --- Objeto -------------------------------------------------------------------
@@ -96,12 +92,4 @@ export function secaoDoResumo<T extends EtapaDoFluxo>(
 ): GrupoComEtapas<T> | null {
 	const grupo = agruparEtapas(etapas, hojeIso).find((g) => g.grupo !== 'concluidas');
 	return grupo ? { ...grupo, etapas: [...grupo.etapas].sort(porPrazo) } : null;
-}
-
-/** "Venceu há 160 dias" (vermelho) ou a legenda de prazo da aba Etapas. */
-export function prazoNoResumo(etapa: EtapaDoFluxo, hojeIso: string): LegendaDoPrazo | null {
-	if (etapa.data_fim && etapaVencida(etapa, hojeIso)) {
-		return { texto: textoDoVencimento(diasEntre(etapa.data_fim, hojeIso)), perigo: true };
-	}
-	return legendaDoPrazo(etapa, hojeIso);
 }

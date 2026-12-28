@@ -50,7 +50,7 @@
 		fluxoDaEtapa,
 		proximoPasso,
 		siglasDosResponsaveis,
-		textoDoAtraso,
+		textoDoVencimento,
 		type FluxoDaEtapa
 	} from '$lib/utils/etapasMobile';
 	import { acoesDaEtapa } from '$lib/utils/acoesDoDetalheMobile';
@@ -205,7 +205,7 @@
 
 	{#if situacao === 'vencida' && etapa.data_fim}
 		<p class="alerta">
-			<strong>{textoDoAtraso(etapa.data_fim, hojeIso)}</strong>
+			<strong>{textoDoVencimento(etapa.data_fim, hojeIso)}.</strong>
 			O prazo era {formatIsoDatePartsBR(etapa.data_fim)}.
 		</p>
 	{/if}

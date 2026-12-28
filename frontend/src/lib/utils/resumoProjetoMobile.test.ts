@@ -6,7 +6,6 @@ import {
 	OBJETO_NEUTRO,
 	objetoDoProjeto,
 	pecasDoProgresso,
-	prazoNoResumo,
 	secaoDoResumo
 } from './resumoProjetoMobile';
 
@@ -109,13 +108,5 @@ describe('secaoDoResumo', () => {
 		expect(secaoDoResumo([concluida(1), concluida(2)], HOJE)).toBeNull();
 		expect(secaoDoResumo([], HOJE)).toBeNull();
 		expect(secaoDoResumo([reuniao(1)], HOJE)).toBeNull();
-	});
-});
-
-describe('prazoNoResumo', () => {
-	it('vencida conta os dias; a do prazo usa a legenda da aba Etapas', () => {
-		expect(prazoNoResumo(vencida(1), HOJE)).toEqual({ texto: 'Venceu há 160 dias', perigo: true });
-		expect(prazoNoResumo(emAndamento(2, '2026-12-30'), HOJE)).toEqual({ texto: 'Até 30/12', perigo: false });
-		expect(prazoNoResumo(etapaFalsa(3), HOJE)).toBeNull();
 	});
 });
