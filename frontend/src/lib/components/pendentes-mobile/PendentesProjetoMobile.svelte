@@ -3,10 +3,10 @@
 	 * Um projeto na lista de Pendentes do celular — o card do desktop
 	 * (`PendingProjectCard`) na linguagem mobile:
 	 *
-	 * - cabeçalho-link para o projeto (`/projetos/<id>`): ID em cinza antes do
-	 *   título (como no cartão de Projetos) e a sigla da área embaixo. Sem o
-	 *   "Maior atraso: N dias" do desktop (pedido de 07/12/2026): o atraso já
-	 *   está em cada etapa ("Venceu há N dias");
+	 * - cabeçalho-link para o projeto (`/projetos/<id>`): "3 - Painel DEGASE",
+	 *   com o ID em cinza, e a sigla da área embaixo. Sem o "Maior atraso: N
+	 *   dias" do desktop (pedido de 07/12/2026): o atraso já está em cada etapa
+	 *   ("Venceu há N dias");
 	 * - cartão com as etapas da janela ativa, na ordem do backend (atrasadas,
 	 *   em andamento, próximas). Cada linha: ícone de situação, "114.3 - nome"
 	 *   (até 3 linhas, como na tabela do desktop) e "prazo · responsável" embaixo;
@@ -67,7 +67,7 @@
 	<h2 class="cabecalho" id={idDoTitulo}>
 		<a href={`${base}/projetos/${projeto.id}`}>
 			<span class="textos">
-				<span class="titulo"><span class="id">{projeto.id}</span>{projeto.titulo}</span>
+				<span class="titulo"><span class="id">{projeto.id}</span>{'\u00a0- '}{projeto.titulo}</span>
 				{#if projeto.area}
 					<span class="dados"><span class="sr-only">Área responsável: </span>{projeto.area}</span>
 				{/if}
@@ -144,7 +144,6 @@
 		color: var(--ds-color-neutral-500);
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
-		margin-right: 6px;
 	}
 	.dados {
 		font-size: 15px;

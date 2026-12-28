@@ -391,7 +391,7 @@ rascunho com "Mostrar N projetos" e "Limpar". Saíram em 07/12/2026, a pedido do
 "N projetos no foco" (com o "· Limpar") e o "Maior atraso: N dias" do cabeçalho do projeto (o
 atraso já está em cada etapa). Sem resultado com filtro ou busca, o vazio é o leve com "Limpar
 filtros"; sem filtro, os dois textos do desktop. Lista = um grupo por projeto na ordem do backend
-(`PendentesProjetoMobile`: "ID título" 20 bold, a sigla da área em cinza embaixo, link
+(`PendentesProjetoMobile`: "3 - Painel DEGASE" 20 bold com o ID em neutral-500, a sigla da área em cinza embaixo, link
 ao projeto), etapas da janela com ícone de situação, "114.3 - Nome da etapa" (`codigo` da
 `LinhaLista`: na coluna `numero` os ids de 4 dígitos espremiam o nome) e, embaixo, "Venceu há 12
 dias · SUPIM", e "+ N etapas fora do
@@ -608,6 +608,7 @@ ações sumiu (`aoSumir`). Quem vê o quê, rótulos e textos do desktop: `$lib/
   (`CompartilharConcessao`): papel Editor | Leitor e as ações do status (Revogar pede confirmação).
 - **Projetos relacionados** (`RelacionadosFolha`): busca fixa só para quem edita; buscando, só os
   candidatos ("Vincular"); sem busca, "Vinculados (N)" com a lixeira (editor) ou o chevron (leitor).
+  Nas duas listas, "114 - Nome do projeto" (até 3 linhas) e, embaixo, "Vigente · SUPIM".
 - `FolhaInferior` aceita `voltar?: AcaoDaFolha`: troca o "X" por "‹" (folha com telas); Esc, véu e
   arrastar seguem fechando a folha inteira.
 - O voltar do detalhe ignora as subpáginas do próprio projeto (`origemDoVoltar` em

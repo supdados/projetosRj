@@ -66,9 +66,9 @@
 	// Reforço do cliente; o backend já tira o próprio projeto e os vinculados.
 	const visiveis = $derived(candidatos.filter((c) => c.id !== projetoId && !vinculados.has(c.id)));
 
-	/** "114 · Vigente · SUPIM": a linha cinza de cada projeto. */
-	function detalheDoProjeto(projeto: Pick<ProjetoRelacionado, 'id' | 'status' | 'orgao_sigla'>): string {
-		return [String(projeto.id), projeto.status, projeto.orgao_sigla].filter(Boolean).join(' · ');
+	/** "Vigente · SUPIM": a linha cinza de cada projeto (o ID vai junto do nome). */
+	function detalheDoProjeto(projeto: Pick<ProjetoRelacionado, 'status' | 'orgao_sigla'>): string {
+		return [projeto.status, projeto.orgao_sigla].filter(Boolean).join(' · ');
 	}
 
 	function pararBusca(): void {
@@ -194,6 +194,7 @@
 		<div class="lista" role="group" aria-label="Projetos disponíveis para vincular">
 			{#each visiveis as candidato (candidato.id)}
 				<LinhaLista
+					codigo={String(candidato.id)}
 					rotulo={candidato.titulo}
 					chevron={false}
 					desativada={vinculandoId !== null && vinculandoId !== candidato.id}
@@ -227,7 +228,7 @@
 				{#each relacionados as rel (rel.id)}
 					<li class="vinculo">
 						<a class="alvo" href={`${base}/projetos/${rel.id}`}>
-							<span class="titulo">{rel.titulo}</span>
+							<span class="titulo"><span class="codigo">{rel.id}</span>{'\u00a0- '}{rel.titulo}</span>
 							<span class="detalhe">{detalheDoProjeto(rel)}</span>
 						</a>
 						{#if podeEditar}
@@ -335,8 +336,8 @@
 		text-transform: uppercase;
 		color: var(--ds-color-neutral-600);
 	}
-	/* Linha no desenho da `LinhaLista` (mínimo 60 com duas linhas, fio de 1
-	   pixel físico recuado 20), com o link e a lixeira lado a lado. */
+	/* Linha no desenho da `LinhaLista` com `codigo` (mínimo 60, fio de 1 pixel
+	   físico recuado 20), com o link e a lixeira lado a lado. */
 	.vinculo {
 		position: relative;
 		display: flex;
@@ -376,11 +377,17 @@
 		font-size: 17px;
 		line-height: 22px;
 		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		overflow-wrap: anywhere;
+	}
+	.codigo {
+		white-space: nowrap;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		color: var(--ds-color-neutral-500);
 	}
 	.detalhe {
 		font-size: 15px;

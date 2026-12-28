@@ -361,6 +361,7 @@
 			{#if vista.aba === 'etapas'}
 				<ProjetoEtapasAba
 					etapas={dados.etapas}
+					{codigos}
 					{hojeIso}
 					podeCriar={podeEditar}
 					{destaqueId}

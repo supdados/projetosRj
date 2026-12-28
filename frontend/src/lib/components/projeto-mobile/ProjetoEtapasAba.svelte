@@ -4,8 +4,9 @@
 	 * Vencidas (selo vermelho), Em andamento, A fazer e Concluídas (recolhido),
 	 * cada um com selo de contagem, começando logo abaixo do controle
 	 * segmentado (o total já está em "Etapas N"). Cada linha: ícone de situação,
-	 * nome, legenda de prazo ("Venceu em 19/08" em vermelho) · siglas das áreas
-	 * responsáveis, e chevron para o detalhe.
+	 * "3.19 - nome" (até 3 linhas, como em Pendentes), legenda de prazo ("Venceu
+	 * em 19/08" em vermelho) · siglas das áreas responsáveis, e chevron para o
+	 * detalhe.
 	 *
 	 * Criar: a linha "Nova etapa +" fecha o cartão do ÚLTIMO grupo aberto (só
 	 * para quem pode criar); sem etapas abertas, ela vai num cartão próprio
@@ -20,7 +21,7 @@
 	 * (etapa recém-criada).
 	 *
 	 * Exemplo:
-	 *   <ProjetoEtapasAba etapas={dados.etapas} {hojeIso} podeCriar={podeEditar}
+	 *   <ProjetoEtapasAba etapas={dados.etapas} {codigos} {hojeIso} podeCriar={podeEditar}
 	 *     {destaqueId} onNovaEtapa={abrirNovaEtapa} onAbrirEtapa={abrirEtapa}
 	 *     onImportarModelo={abrirImportar} />
 	 */
@@ -35,6 +36,8 @@
 
 	interface Props {
 		etapas: readonly EtapaDetail[];
+		/** Código de cada etapa ("3.19"), por id (`codigosDasEtapas`). */
+		codigos: ReadonlyMap<number, string>;
 		hojeIso: string;
 		podeCriar: boolean;
 		destaqueId: number | null;
@@ -44,8 +47,16 @@
 		onImportarModelo: () => void;
 	}
 
-	let { etapas, hojeIso, podeCriar, destaqueId, onNovaEtapa, onAbrirEtapa, onImportarModelo }: Props =
-		$props();
+	let {
+		etapas,
+		codigos,
+		hojeIso,
+		podeCriar,
+		destaqueId,
+		onNovaEtapa,
+		onAbrirEtapa,
+		onImportarModelo
+	}: Props = $props();
 
 	let concluidasAbertas = $state(false);
 
@@ -99,6 +110,7 @@
 						{@const siglas = siglasDosResponsaveis(etapa)}
 						<div class="item" class:destaque={etapa.id === destaqueId} data-etapa-id={etapa.id}>
 							<LinhaLista
+								codigo={codigos.get(etapa.id)}
 								rotulo={etapa.descricao?.trim() || 'Etapa sem nome'}
 								onEscolher={() => onAbrirEtapa(etapa.id)}
 							>
