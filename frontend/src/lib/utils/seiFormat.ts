@@ -28,3 +28,16 @@ export function formatSeiDigits(digits: string): string {
 export function hasMinimumSeiDigits(digits: string): boolean {
 	return seiDigitsOnly(digits).length >= 6;
 }
+
+/**
+ * A lista com o número digitado (só dígitos) no fim, no formato canônico.
+ * Fragmento abaixo do mínimo ou número repetido não entram.
+ *
+ * Exemplo: `comProcessoSei([], '3800010006642026')` → `['SEI-380001/000664/2026']`
+ */
+export function comProcessoSei(processos: readonly string[], digitos: string): string[] {
+	if (!hasMinimumSeiDigits(digitos)) return [...processos];
+	const numero = `SEI-${formatSeiDigits(digitos)}`;
+	const repetido = processos.some((item) => item.toLowerCase() === numero.toLowerCase());
+	return repetido ? [...processos] : [...processos, numero];
+}

@@ -9,13 +9,16 @@
 	 * 2. "Projeto criado!": a pessoa decide se continua o cadastro
 	 *    ("Continuar cadastro"), abre o projeto ("Ver o projeto") ou cria outro;
 	 * 3. as 4 seções complementares (Objetivos e indicadores · Detalhes · Links
-	 *    · Etapas), cada uma salva no projeto que já existe ("Salvar e
-	 *    continuar" / "Salvar e fechar"); o lápis reabre os 3 passos;
+	 *    · Etapas), cada uma salva no projeto que já existe: "Continuar" salva
+	 *    e abre a próxima ("Concluir" na última), "‹ Voltar" e "Fechar" salvam
+	 *    o que mudou e saem (menos Etapas, que só importa no botão azul); o
+	 *    lápis reabre os 3 passos;
 	 * 4. "Cadastro concluído" → "Ver o projeto".
 	 *
 	 * Fechar antes de criar, com algo preenchido, pergunta "Descartar o
 	 * cadastro?". Depois de criar, fechar não perde nada e avisa a página
-	 * (`onCreatedDismissed`) para ela listar o projeto novo.
+	 * (`onCreatedDismissed`) para ela listar o projeto novo. Sair de uma seção só
+	 * pergunta se algo não pôde ser salvo (falha ou item pela metade).
 	 *
 	 * Mesmas props do `CriarProjetoModal`: a página troca um pelo outro conforme
 	 * `$telaMobile`. Regras compartilhadas em `utils/cadastroProjeto.ts`.
@@ -56,6 +59,17 @@
 		projetosEspeciaisDaCriacao,
 		rotuloDaPrioridade
 	} from '$lib/utils/cadastroProjeto';
+	import {
+		CAMPOS_DAS_SECOES,
+		corpoDosDetalhes,
+		corpoDosLinks,
+		corpoDosObjetivos,
+		linksCompletos,
+		pendenciaDaSecao,
+		secaoMudou,
+		type RetratoDasSecoes
+	} from '$lib/utils/secoesDoCadastro';
+	import { comProcessoSei, hasMinimumSeiDigits } from '$lib/utils/seiFormat';
 	import { folhaDeAreaTemBusca } from '$lib/utils/orgaoEscopo';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import { auth } from '$lib/stores/auth';
@@ -76,6 +90,10 @@
 
 	let { open, options, onClose, onCreated, onCreatedDismissed }: Props = $props();
 
+	/** Posição de "Etapas" em `SECOES_DO_CADASTRO`: importa um modelo, não grava campos. */
+	const SECAO_ETAPAS = 3;
+	type DestinoDaSaida = 'resumo' | 'fechar';
+
 	// --- Fluxo ---------------------------------------------------------------
 	let fase = $state<FaseDoCadastro>('passo1');
 	let secaoAtiva = $state(0);
@@ -88,6 +106,13 @@
 	let tentouNome = $state(false);
 	let tentouArea = $state(false);
 	let perguntarDescarte = $state(false);
+	let perguntarSaida = $state(false);
+	let saida = $state<{ destino: DestinoDaSaida; descartar: boolean; titulo: string; mensagem: string }>({
+		destino: 'resumo',
+		descartar: false,
+		titulo: '',
+		mensagem: ''
+	});
 	let nomeEl = $state<HTMLInputElement | null>(null);
 	let descricaoEl = $state<HTMLTextAreaElement | null>(null);
 	// Fechar depois de criar avisa a página, por qualquer caminho.
@@ -117,6 +142,7 @@
 	let tipoDeEntrega = $state('');
 	let projetoEspecial = $state('');
 	let processosSei = $state<string[]>([]);
+	let seiDigitado = $state('');
 	let observacao = $state('');
 	let github = $state('');
 	let documentacao = $state('');
@@ -130,6 +156,8 @@
 	// `importar-modelo` ACRESCENTA etapas a cada chamada: depois da 1ª, trava.
 	let importadas = $state<number | null>(null);
 	let modeloImportado = $state('');
+	// O que o servidor tem de cada seção: diz se ela mudou desde a última gravação.
+	let gravado: RetratoDasSecoes = retratar();
 
 	// Só áreas em que a pessoa pode criar (rank ≥ editor), como no desktop.
 	const areas = $derived<OrgaoSelectOption[]>(
@@ -208,6 +236,7 @@
 		tentouNome = false;
 		tentouArea = false;
 		perguntarDescarte = false;
+		perguntarSaida = false;
 		titulo = '';
 		descricao = '';
 		prioridade = 'baixa';
@@ -217,6 +246,7 @@
 		tipoDeEntrega = '';
 		projetoEspecial = '';
 		processosSei = [];
+		seiDigitado = '';
 		observacao = '';
 		github = '';
 		documentacao = '';
@@ -228,6 +258,7 @@
 		carregandoModelo = false;
 		importadas = null;
 		modeloImportado = '';
+		gravado = retratar();
 	}
 
 	async function carregarCatalogos(): Promise<void> {
@@ -342,6 +373,48 @@
 		irPara('secao');
 	}
 
+	function retratar(): RetratoDasSecoes {
+		return {
+			objetivos: {
+				objetivoId: estadoDaCascata.objetivoId,
+				resultadoId: estadoDaCascata.resultadoId,
+				indicadoresMarcados: [...estadoDaCascata.indicadoresMarcados]
+			},
+			detalhes: {
+				orgao,
+				tipoDeEntrega,
+				projetoEspecial,
+				processosSei: [...processosSei],
+				observacao
+			},
+			links: { github, documentacao, produto, personalizados: personalizados.map((link) => ({ ...link })) }
+		};
+	}
+
+	/** Volta a seção aberta ao que está gravado: quem saiu sem salvar não reencontra o descartado. */
+	function desfazerSecao(): void {
+		if (secaoAtiva === 0) {
+			const { objetivoId, resultadoId, indicadoresMarcados } = gravado.objetivos;
+			void cascata.restaurar(objetivoId, resultadoId, indicadoresMarcados);
+		}
+		if (secaoAtiva === 1) {
+			({ orgao, tipoDeEntrega, projetoEspecial, observacao } = gravado.detalhes);
+			processosSei = [...gravado.detalhes.processosSei];
+			seiDigitado = '';
+		}
+		if (secaoAtiva === 2) {
+			({ github, documentacao, produto } = gravado.links);
+			personalizados = gravado.links.personalizados.map((link) => ({ ...link }));
+		}
+	}
+
+	/** Número SEI digitado inteiro sem "Adicionar" entra na lista ao salvar. */
+	function juntarSeiDigitado(): void {
+		if (secaoAtiva !== 1 || !hasMinimumSeiDigits(seiDigitado)) return;
+		processosSei = comProcessoSei(processosSei, seiDigitado);
+		seiDigitado = '';
+	}
+
 	/** Grava a seção aberta no projeto criado; só marca como salva se der certo. */
 	async function salvarSecao(): Promise<boolean> {
 		const id = criado?.id;
@@ -361,48 +434,89 @@
 	}
 
 	async function gravarSecao(id: number): Promise<void> {
-		if (secaoAtiva === 0) {
-			await saveGoalsSection(id, {
-				objetivo_id: estadoDaCascata.objetivoId ? Number(estadoDaCascata.objetivoId) : null,
-				resultado_esperado_id: estadoDaCascata.resultadoId ? Number(estadoDaCascata.resultadoId) : null,
-				indicadores_ids: estadoDaCascata.indicadoresMarcados,
-				abep_indicator: ''
-			});
+		if (secaoAtiva === SECAO_ETAPAS) {
+			await importarModelo(id);
 			return;
 		}
-		if (secaoAtiva === 1) {
-			await saveDetailsSection(id, {
-				orgao: orgao.trim(),
-				delivery_type: tipoDeEntrega,
-				special_project: projetoEspecial,
-				sei_processes: processosSei,
-				observacao: observacao.trim()
-			});
-			return;
-		}
-		if (secaoAtiva === 2) {
-			await saveLinksSection(id, {
-				github_link: github.trim(),
-				documentation_link: documentacao.trim(),
-				product_link: produto.trim(),
-				custom_links: personalizados
-					.filter((link) => link.label.trim() && link.url.trim())
-					.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))
-			});
-			return;
-		}
+		// O retrato é de antes da chamada: o que for digitado durante ela segue por salvar.
+		const atual = retratar();
+		if (!secaoMudou(gravado, atual, secaoAtiva)) return;
+		if (secaoAtiva === 0) await saveGoalsSection(id, corpoDosObjetivos(atual.objetivos));
+		if (secaoAtiva === 1) await saveDetailsSection(id, corpoDosDetalhes(atual.detalhes));
+		if (secaoAtiva === 2) await saveLinksSection(id, corpoDosLinks(atual.links));
+		const campos = CAMPOS_DAS_SECOES[secaoAtiva];
+		gravado = { ...gravado, [campos]: atual[campos] };
+	}
+
+	async function importarModelo(id: number): Promise<void> {
 		if (!modeloId || !inicio || importadas !== null) return;
 		const resposta = await applyStageTemplate(id, Number(modeloId), inicio);
 		importadas = resposta.etapas_criadas;
 		modeloImportado = modelos.find((modelo) => String(modelo.id) === modeloId)?.name ?? '';
 	}
 
-	async function salvarEContinuar(): Promise<void> {
+	async function continuarCadastro(): Promise<void> {
+		const pendencia = pendenciaDaSecao(secaoAtiva, seiDigitado, personalizados);
+		if (pendencia) {
+			// Zera antes: o mesmo aviso de novo volta a rolar até ele.
+			flushSync(() => (erro = null));
+			erro = pendencia.aviso;
+			return;
+		}
+		juntarSeiDigitado();
 		if (await salvarSecao()) abrirSecao(salvas.findIndex((salva) => !salva));
 	}
 
-	async function salvarEFechar(): Promise<void> {
-		if (await salvarSecao()) fecharEAvisar();
+	/** "Voltar", "Fechar" e Esc numa seção: salvam o que mudou e saem. */
+	async function sairDaSecao(destino: DestinoDaSaida): Promise<void> {
+		if (enviando) return;
+		const pendencia = pendenciaDaSecao(secaoAtiva, seiDigitado, personalizados);
+		if (pendencia) {
+			saida = { destino, descartar: false, titulo: 'Sair desta seção?', mensagem: pendencia.aoSair };
+			perguntarSaida = true;
+			return;
+		}
+		await salvarESair(destino);
+	}
+
+	async function salvarESair(destino: DestinoDaSaida): Promise<void> {
+		juntarSeiDigitado();
+		// Etapas não importa ao sair: criaria etapas de verdade sem a pessoa pedir.
+		if (secaoAtiva === SECAO_ETAPAS || !secaoMudou(gravado, retratar(), secaoAtiva)) {
+			concluirSaida(destino);
+			return;
+		}
+		if (await salvarSecao()) {
+			concluirSaida(destino);
+			return;
+		}
+		// Sem `erro` a sessão venceu, e o login já está a caminho.
+		if (!erro) return;
+		saida = {
+			destino,
+			descartar: true,
+			titulo: 'Sair sem salvar?',
+			mensagem: `${erro} O que mudou nesta seção será perdido.`
+		};
+		perguntarSaida = true;
+	}
+
+	function sairMesmoAssim(): void {
+		perguntarSaida = false;
+		if (saida.descartar) {
+			desfazerSecao();
+			concluirSaida(saida.destino);
+			return;
+		}
+		// Só o item pela metade fica de fora; o resto da seção é salvo.
+		if (secaoAtiva === 1) seiDigitado = '';
+		if (secaoAtiva === 2) personalizados = linksCompletos(personalizados);
+		void salvarESair(saida.destino);
+	}
+
+	function concluirSaida(destino: DestinoDaSaida): void {
+		if (destino === 'resumo') irPara('hub');
+		else fecharEAvisar();
 	}
 
 	async function escolherModelo(id: string): Promise<void> {
@@ -433,6 +547,10 @@
 
 	function pedirFechar(): void {
 		if (enviando) return;
+		if (fase === 'secao') {
+			void sairDaSecao('fechar');
+			return;
+		}
 		if (criado || !preenchido) {
 			fecharEAvisar();
 			return;
@@ -487,7 +605,7 @@
 	const onVoltar = $derived.by(() => {
 		if (fase === 'passo2') return () => irPara('passo1');
 		if (fase === 'passo3') return () => irPara('passo2');
-		if (fase === 'secao') return () => irPara('hub');
+		if (fase === 'secao') return () => void sairDaSecao('resumo');
 		return null;
 	});
 
@@ -504,14 +622,19 @@
 			return { rotulo, aoTocar: () => abrirSecao(pendente) };
 		}
 		if (fase === 'secao') {
-			return { rotulo: 'Salvar e continuar', rotuloOcupado: 'Salvando…', ocupado: enviando, aoTocar: salvarEContinuar };
+			const ultima = salvas.every((salva, indice) => salva || indice === secaoAtiva);
+			return {
+				rotulo: ultima ? 'Concluir' : 'Continuar',
+				rotuloOcupado: 'Salvando…',
+				ocupado: enviando,
+				aoTocar: continuarCadastro
+			};
 		}
 		return { rotulo: 'Ver o projeto', aoTocar: verProjeto };
 	});
 
 	const esquerda = $derived.by(() => {
 		if (fase === 'hub' || fase === 'done') return { rotulo: 'Criar novo projeto', aoTocar: criarOutro };
-		if (fase === 'secao') return { rotulo: 'Salvar e fechar', aoTocar: salvarEFechar };
 		return editandoEssenciais ? { rotulo: 'Cancelar edição', aoTocar: cancelarEdicao } : null;
 	});
 </script>
@@ -523,12 +646,12 @@
 	{progresso}
 	{onVoltar}
 	fechar={{ rotulo: criado ? 'Fechar' : 'Cancelar', aoTocar: pedirFechar }}
-	onEsc={fase === 'secao' ? () => irPara('hub') : pedirFechar}
+	onEsc={fase === 'secao' ? () => void sairDaSecao('resumo') : pedirFechar}
 	{principal}
 	{esquerda}
 	direita={fase === 'hub' ? { rotulo: 'Ver o projeto', aoTocar: verProjeto } : null}
 	{erro}
-	inerte={perguntarDescarte}
+	inerte={perguntarDescarte || perguntarSaida}
 >
 	{#if fase === 'passo1'}
 		<CampoDoCadastro erro={erroNome}>
@@ -593,6 +716,7 @@
 			bind:projetoEspecial
 			bind:processosSei
 			bind:observacao
+			bind:seiDigitado
 			{tiposDeEntrega}
 			{projetosEspeciais}
 		/>
@@ -624,4 +748,15 @@
 		fecharEAvisar();
 	}}
 	onCancelar={() => (perguntarDescarte = false)}
+/>
+
+<ConfirmacaoMobile
+	open={perguntarSaida}
+	titulo={saida.titulo}
+	mensagem={saida.mensagem}
+	rotuloConfirmar={saida.descartar ? 'Sair sem salvar' : 'Sair mesmo assim'}
+	rotuloCancelar="Continuar editando"
+	perigo
+	onConfirmar={sairMesmoAssim}
+	onCancelar={() => (perguntarSaida = false)}
 />

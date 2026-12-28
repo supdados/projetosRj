@@ -43,7 +43,7 @@
 		fechar: AcaoDeTexto;
 		onEsc: () => void;
 		principal: AcaoDeTexto & { ocupado?: boolean; rotuloOcupado?: string };
-		/** Texto à esquerda, abaixo do botão (ex.: "Salvar e fechar"). */
+		/** Texto à esquerda, abaixo do botão (ex.: "Criar novo projeto"). */
 		esquerda?: AcaoDeTexto | null;
 		/** Texto à direita, abaixo do botão (ex.: "Ver o projeto"). */
 		direita?: AcaoDeTexto | null;
@@ -70,11 +70,17 @@
 	}: Props = $props();
 
 	const tituloId = $props.id();
+	let erroEl = $state<HTMLParagraphElement | null>(null);
 	/** Tempo do teclado subir antes de rolar o campo para a vista. */
 	const ESPERA_DO_TECLADO_MS = 320;
 
 	const duracao = (ms: number): number => (prefersReducedMotion.current ? 0 : ms);
 	const ocupado = $derived(principal.ocupado === true);
+
+	// O erro fica no alto do conteúdo: com a seção rolada, ele apareceria fora da vista.
+	$effect(() => {
+		if (erro) erroEl?.scrollIntoView({ block: 'center' });
+	});
 
 	/** Campo focado vai para o meio da parte visível (o teclado encolhe a folha). */
 	function aoFocarCampo(evento: FocusEvent): void {
@@ -140,7 +146,7 @@
 					{:else}
 						<h2 id={tituloId} class="sr-only">{progresso?.rotulo ?? 'Novo projeto'}</h2>
 					{/if}
-					{#if erro}<p class="erro" role="alert">{erro}</p>{/if}
+					{#if erro}<p bind:this={erroEl} class="erro" role="alert">{erro}</p>{/if}
 					{@render children()}
 				</div>
 			{/key}

@@ -9,18 +9,18 @@
 	 * Exemplo:
 	 *   <ProcessosSeiMobile processos={lista} onMudar={(nova) => (lista = nova)} />
 	 */
-	import { formatSeiDigits, hasMinimumSeiDigits, seiDigitsOnly } from '$lib/utils/seiFormat';
+	import { comProcessoSei, formatSeiDigits, hasMinimumSeiDigits, seiDigitsOnly } from '$lib/utils/seiFormat';
 
 	interface Props {
 		processos: readonly string[];
 		onMudar: (lista: string[]) => void;
 		/** Nome acessível do campo (o rótulo "Processo SEI-RJ" do cartão). */
 		idDoRotulo: string;
+		/** Dígitos ainda não adicionados: quem sai da seção não pode perdê-los calado. */
+		digitos?: string;
 	}
 
-	let { processos, onMudar, idDoRotulo }: Props = $props();
-
-	let digitos = $state('');
+	let { processos, onMudar, idDoRotulo, digitos = $bindable('') }: Props = $props();
 
 	const podeAdicionar = $derived(hasMinimumSeiDigits(digitos));
 
@@ -32,9 +32,7 @@
 
 	function adicionar(): void {
 		if (!podeAdicionar) return;
-		const numero = `SEI-${formatSeiDigits(digitos)}`;
-		const repetido = processos.some((item) => item.toLowerCase() === numero.toLowerCase());
-		if (!repetido) onMudar([...processos, numero]);
+		onMudar(comProcessoSei(processos, digitos));
 		digitos = '';
 	}
 

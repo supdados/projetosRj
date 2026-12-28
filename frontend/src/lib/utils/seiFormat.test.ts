@@ -6,7 +6,7 @@
  * sobram só os dígitos, que a máscara reagrupa em 6/6/4.
  */
 import { describe, it, expect } from 'vitest';
-import { seiDigitsOnly, formatSeiDigits, hasMinimumSeiDigits } from './seiFormat';
+import { comProcessoSei, seiDigitsOnly, formatSeiDigits, hasMinimumSeiDigits } from './seiFormat';
 
 describe('seiDigitsOnly', () => {
 	it('descarta o prefixo "SEI-" colado junto do número', () => {
@@ -55,5 +55,16 @@ describe('hasMinimumSeiDigits', () => {
 		expect(hasMinimumSeiDigits('380001/000664/2026')).toBe(true);
 		expect(hasMinimumSeiDigits('38000')).toBe(false);
 		expect(hasMinimumSeiDigits('')).toBe(false);
+	});
+});
+
+describe('comProcessoSei', () => {
+	it('põe o número no fim da lista, no formato canônico', () => {
+		expect(comProcessoSei(['SEI-1'], '3800010006642026')).toEqual(['SEI-1', 'SEI-380001/000664/2026']);
+	});
+
+	it('não repete número nem aceita fragmento abaixo do mínimo', () => {
+		expect(comProcessoSei(['SEI-380001'], '380001')).toEqual(['SEI-380001']);
+		expect(comProcessoSei([], '38000')).toEqual([]);
 	});
 });

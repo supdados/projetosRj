@@ -7,7 +7,7 @@
 	 *
 	 * Exemplo:
 	 *   <SecaoDetalhesMobile bind:orgao bind:tipoDeEntrega bind:projetoEspecial
-	 *     bind:processosSei bind:observacao {tiposDeEntrega} {projetosEspeciais} />
+	 *     bind:processosSei bind:observacao bind:seiDigitado {tiposDeEntrega} {projetosEspeciais} />
 	 */
 	import ProjectIcon from '$lib/components/ProjectIcon.svelte';
 	import CampoDoCadastro from './CampoDoCadastro.svelte';
@@ -23,6 +23,8 @@
 		projetoEspecial: string;
 		processosSei: string[];
 		observacao: string;
+		/** Número SEI digitado e ainda não adicionado (só dígitos). */
+		seiDigitado: string;
 		tiposDeEntrega: readonly string[];
 		projetosEspeciais: readonly string[];
 	}
@@ -33,6 +35,7 @@
 		projetoEspecial = $bindable(),
 		processosSei = $bindable(),
 		observacao = $bindable(),
+		seiDigitado = $bindable(),
 		tiposDeEntrega,
 		projetosEspeciais
 	}: Props = $props();
@@ -78,7 +81,12 @@
 
 <CampoDoCadastro titulo="Processo SEI-RJ">
 	{#snippet children(idDoRotulo)}
-		<ProcessosSeiMobile processos={processosSei} {idDoRotulo} onMudar={(lista) => (processosSei = lista)} />
+		<ProcessosSeiMobile
+			processos={processosSei}
+			{idDoRotulo}
+			bind:digitos={seiDigitado}
+			onMudar={(lista) => (processosSei = lista)}
+		/>
 	{/snippet}
 </CampoDoCadastro>
 

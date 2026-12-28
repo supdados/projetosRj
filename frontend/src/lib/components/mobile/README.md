@@ -171,6 +171,14 @@ inteiro, com número, check ou caixa), `FolhaEscolhaLista` (escolha única com b
 A área usa a `InicioFolhaArea` (`titulo="Área responsável"`, `comTodas={false}`). Regras
 compartilhadas com o desktop: `$lib/utils/cadastroProjeto`; cascata EEGD: `$lib/utils/cascataEegd`.
 
+Nas 4 seções o rodapé tem um botão só: "Continuar" salva e abre a próxima pendente ("Concluir" na
+última). "‹ Voltar", "Fechar" e Esc salvam o que mudou desde a última gravação e saem; seção
+intocada não chama a API nem conta como salva. Etapas é a exceção: só o botão azul importa o modelo.
+Se a gravação falha ao sair, o erro fica na seção e a `ConfirmacaoMobile` pergunta "Sair sem salvar?".
+Número SEI inteiro sem "Adicionar" entra na lista ao salvar; SEI ou link pela metade avisa no
+"Continuar" e pergunta "Sair desta seção?" ao sair. Regras em `$lib/utils/secoesDoCadastro`.
+O desktop segue com "Salvar e continuar" / "Salvar e fechar".
+
 ### `AvisoMobile` (toast) — store `$lib/stores/avisoMobile`
 Já montado pelo `ShellMobile`; a tela só chama o store. neutral-900, raio 14, altura 52,
 acima da barra de abas, check verde, texto semibold, ação "Ver" em primary-300. Some em 4s.
