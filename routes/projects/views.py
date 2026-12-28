@@ -273,6 +273,7 @@ def build_projetos_pendentes_context(
     selected_priority: str = "",
     search_query: str = "",
     pending_page: int = 1,
+    ordenar: str = "atraso",
 ) -> dict[str, object]:
     """Monta Pendentes com paginação e projeções SQL, usando o relógio canônico."""
     from .views_pending import build_pending_context
@@ -286,6 +287,7 @@ def build_projetos_pendentes_context(
         selected_priority=selected_priority,
         search_query=search_query,
         pending_page=pending_page,
+        ordenar=ordenar,
     )
 
 

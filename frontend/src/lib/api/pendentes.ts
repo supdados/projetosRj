@@ -12,6 +12,7 @@
 import { get } from './client';
 import { createSwrCache } from './swrCache';
 import type { PendingData, PendingFilters } from '$lib/types/pendentes';
+import { ORDEM_PADRAO_DE_PENDENTES } from '$lib/utils/pendentesOrdem';
 
 // Ultimo payload bom por chave de filtros (querystring de `buildQuery`). SWR:
 // a tela reabre com o dado antigo e revalida em silencio (ver dashboard.ts).
@@ -32,6 +33,9 @@ function buildQuery(filters: PendingFilters): string {
 	if (filters.orgao !== undefined && filters.orgao !== null) {
 		params.set('orgao', String(filters.orgao));
 		if (filters.apenas_orgao) params.set('apenas_orgao', '1');
+	}
+	if (filters.ordenar && filters.ordenar !== ORDEM_PADRAO_DE_PENDENTES) {
+		params.set('ordenar', filters.ordenar);
 	}
 	if (filters.page && filters.page > 1) params.set('page', String(filters.page));
 	const query = params.toString();

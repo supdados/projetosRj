@@ -87,6 +87,7 @@ def _serialize_pending_context(context: dict[str, Any]) -> dict[str, Any]:
         "selected_responsavel": context["selected_responsavel"],
         "selected_priority": context["selected_priority"],
         "search_query": context["search_query"],
+        "selected_ordenacao": context["selected_ordenacao"],
         "selected_orgao": context["selected_orgao"],
         "responsaveis_options": context["responsaveis_options"],
         "orgaos_options": [
@@ -126,6 +127,9 @@ def api_projetos_pendentes() -> Response | tuple[Response, int]:
     sanitizado para o usuário corrente; um valor inválido (fora do escopo)
     resulta em 422 JSON em vez do redirect 302 do fluxo Jinja. Os parâmetros
     ``?periodo=``, ``?responsavel=`` e ``?page=`` espelham os da tela Jinja.
+    ``?ordenar=`` aceita ``atraso`` (padrão), ``prioridade``, ``vencidas`` e
+    ``id``; valor desconhecido cai no padrão e ``selected_ordenacao`` devolve o
+    que foi aplicado.
 
     Returns:
         Envelope ``{"ok": true, "data": {...}}`` com HTTP 200; ou
@@ -152,6 +156,7 @@ def api_projetos_pendentes() -> Response | tuple[Response, int]:
             request.args.get("q") or request.args.get("search") or ""
         ).strip(),
         pending_page=request.args.get("page", 1, type=int),
+        ordenar=(request.args.get("ordenar") or "").strip(),
     )
     return ok(_serialize_pending_context(context))
 

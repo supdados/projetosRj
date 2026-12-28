@@ -291,3 +291,106 @@ def test_pending_scope_includes_invitation_but_not_unshared_project(
     assert [row["project"]["id"] for row in payload["projetos"]] == [invited_id]
     assert payload["summary_counts"]["total_projects"] == 1
     assert hidden_id != invited_id
+
+
+@pytest.fixture
+def pending_sort_projects(app, seed_data) -> list[dict[str, object]]:
+    """18 projetos (2 páginas) com empates de propósito em todas as chaves."""
+    priorities = ["baixa", None, "urgente", "media", "alta", ""]
+    projects = []
+    with app.app_context():
+        for i in range(18):
+            overdue = [-(1 + i % 3)] * (i % 4)  # 0 a 3 vencidas, fim há 1 a 3 dias
+            running = [90] * (1 + (i % 2) * 4)  # visíveis que NÃO contam como vencidas
+            project = add_pending_project(
+                seed_data["auditoria_orgao_id"],
+                f"P2 Ordem {'Água' if i % 2 else 'zeta'}",
+                overdue + running,
+            )
+            project.prioridade = priorities[i % len(priorities)]
+            projects.append(
+                {
+                    "id": project.id,
+                    "titulo": project.titulo,
+                    "prioridade": project.prioridade,
+                    "vencidas": len(overdue),
+                    "visiveis": len(overdue + running),
+                    "fim": min(overdue, default=None),
+                }
+            )
+        db.session.commit()
+    return projects
+
+
+def overdue_first_key(project: dict[str, object]) -> tuple[object, ...]:
+    """Ordem histórica: fim mais antigo, mais etapas visíveis, título e ID."""
+    fim = project["fim"]
+    return (
+        fim if fim is not None else 10**6,
+        -project["visiveis"],
+        project["titulo"].casefold(),
+        project["id"],
+    )
+
+
+def priority_key(project: dict[str, object]) -> tuple[object, ...]:
+    order = ["urgente", "alta", "media", "baixa"]
+    priority = project["prioridade"]
+    rank = order.index(priority) if priority in order else len(order)
+    return (rank, *overdue_first_key(project))
+
+
+def overdue_count_key(project: dict[str, object]) -> tuple[object, ...]:
+    return (-project["vencidas"], *overdue_first_key(project))
+
+
+def project_id_key(project: dict[str, object]) -> tuple[object, ...]:
+    return (project["id"],)
+
+
+@pytest.mark.parametrize(
+    "ordenar,applied,key",
+    [
+        (None, "atraso", overdue_first_key),
+        ("atraso", "atraso", overdue_first_key),
+        ("prioridade", "prioridade", priority_key),
+        ("vencidas", "vencidas", overdue_count_key),
+        ("id", "id", project_id_key),
+        ("titulo; drop", "atraso", overdue_first_key),
+    ],
+)
+def test_sort_option_orders_before_paginating(
+    client_user, pending_sort_projects, ordenar, applied, key
+) -> None:
+    query = {"search": "P2 Ordem", "periodo": "7dias"}
+    if ordenar is not None:
+        query["ordenar"] = ordenar
+    pages = [
+        client_user.get(
+            "/api/projetos-pendentes", query_string={**query, "page": page}
+        ).get_json()["data"]
+        for page in (1, 2)
+    ]
+    assert [page["selected_ordenacao"] for page in pages] == [applied, applied]
+    assert [len(page["projetos"]) for page in pages] == [15, 3]
+    returned = [row["project"]["id"] for page in pages for row in page["projetos"]]
+    assert returned == [p["id"] for p in sorted(pending_sort_projects, key=key)]
+
+
+@pytest.mark.parametrize("sort", ["atraso", "prioridade", "vencidas", "id"])
+def test_ranked_query_groups_every_plain_column_for_mysql(app, sort) -> None:
+    """Produção roda MySQL com ONLY_FULL_GROUP_BY: coluna solta quebra a tela."""
+    from sqlalchemy.dialects import mysql
+
+    from routes.projects.views_pending import _ranked_projects, _stage_projection
+
+    with app.app_context():
+        stages = _stage_projection(db.select(Project.id), "", TODAY)
+        sql = str(
+            _ranked_projects(stages, ("atrasada",), sort)
+            .element.compile(dialect=mysql.dialect())
+        )
+    group_by = sql.split("GROUP BY")[1].split("HAVING")[0]
+    assert "titulo" in group_by and "project_id" in group_by
+    rank = sql.split(" AS sort_rank")[0].split("titulo, ")[-1]
+    assert rank.startswith(("min(", "-sum(", "%s", "anon_1.project_id")), rank

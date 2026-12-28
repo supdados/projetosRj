@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
+import { ordemDePendentesValida } from './pendentesOrdem';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 interface Listing {
@@ -33,6 +34,7 @@ function pageLoader(route: string) {
 		ApiClientError: class TestApiError extends Error { code = ''; },
 		search: '', orgao: null as string | null, page: 1, listPage: 1, project: '',
 		periodo: 'atrasados', responsavel: '', prioridade: '', apenasOrgao: false,
+		ordenar: 'atraso', ordemDePendentesValida,
 		DEFAULT_STATUS: 'Vigente', status: 'Vigente', deliveryType: '', atraso: '', objetivo: '',
 		colecao: '', specialProject: '', abepIndicator: '', favoritoOverrides: {}, focusDelta: 0,
 		syncAbepLabelFromValue: vi.fn(), syncUrlFromFilters: vi.fn(), flash: { danger: vi.fn() },
