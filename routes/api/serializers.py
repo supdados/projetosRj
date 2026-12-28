@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from flask import g, has_request_context
 
+from catalogs.objectives_texts import descricao_eegd
 from services.atraso import etapa_esta_vencida
 from services.authorization import PAPEL_GESTOR
 from services.calendar_core import format_human_datetime, format_input_datetime
@@ -421,15 +422,15 @@ def serialize_project_detail(project: Any, *, viewer: Any = None) -> dict[str, A
             # Descrições EEGG (somente leitura) para a seção de detalhes — o
             # cliente só tem os IDs, então enviamos os textos prontos.
             "objetivo_descricao": (
-                project.objetivo.descricao if project.objetivo else None
+                descricao_eegd(project.objetivo) if project.objetivo else None
             ),
             "resultado_esperado_descricao": (
-                project.resultado_esperado.descricao
+                descricao_eegd(project.resultado_esperado)
                 if project.resultado_esperado
                 else None
             ),
             "indicadores_descricoes": [
-                ip.indicador.descricao
+                descricao_eegd(ip.indicador)
                 for ip in project.indicadores
                 if ip.indicador is not None
             ],

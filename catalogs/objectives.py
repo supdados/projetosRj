@@ -11,40 +11,40 @@ MAX_INDICADORES_POR_PROJETO = 4
 GOAL_CATALOG = [
     {
         "id": 1,
-        "descricao": "1- Fortalecer governanca digital colaborativa",
+        "descricao": "1- Fortalecer governança digital colaborativa",
         "resultados": [
             {
                 "id": 1,
-                "descricao": "Gestao e governanca da politica de governo digital estadual qualificadas",
+                "descricao": "Gestão e governança da política de governo digital estadual qualificadas",
                 "indicadores": [
                     {
                         "id": 1,
-                        "descricao": "N de orgaos/entidades com pontos focais de governo digital indicados",
+                        "descricao": "Nº de órgãos/entidades com pontos focais de governo digital indicados",
                     },
                 ],
             },
             {
                 "id": 2,
-                "descricao": "Colaboracao interfederativa promovida",
+                "descricao": "Colaboração interfederativa promovida",
                 "indicadores": [
-                    {"id": 2, "descricao": "% de municipios no Programa RJ Digital"},
+                    {"id": 2, "descricao": "% de municípios no Programa RJ Digital"},
                     {
                         "id": 3,
-                        "descricao": "% de orgaos e entidades com nivel de maturidade digital intermediario ou avancado",
+                        "descricao": "% de órgãos e entidades com nível de maturidade digital intermediário ou avançado",
                     },
                 ],
             },
             {
                 "id": 3,
-                "descricao": "Beneficios ambientais e economicos alcancados",
+                "descricao": "Benefícios ambientais e econômicos alcançados",
                 "indicadores": [
                     {
                         "id": 4,
-                        "descricao": "Valor financeiro economizado em razao da transformacao digital",
+                        "descricao": "Valor financeiro economizado em razão da transformação digital",
                     },
                     {
                         "id": 5,
-                        "descricao": "Quantidade de CO2 evitado em razao da transformacao digital",
+                        "descricao": "Quantidade de CO2 evitado em razão da transformação digital",
                     },
                 ],
             },
@@ -52,19 +52,19 @@ GOAL_CATALOG = [
     },
     {
         "id": 2,
-        "descricao": "2- Melhorar qualidade dos servicos publicos",
+        "descricao": "2- Melhorar qualidade dos serviços públicos",
         "resultados": [
             {
                 "id": 4,
-                "descricao": "Qualidade dos servicos publicos aprimorada",
+                "descricao": "Qualidade dos serviços públicos aprimorada",
                 "indicadores": [
                     {
                         "id": 6,
-                        "descricao": "Media da nota obtida na avaliacao da satisfacao do cidadao com os servicos",
+                        "descricao": "Média da nota obtida na avaliação da satisfação do cidadão com os serviços",
                     },
                     {
                         "id": 7,
-                        "descricao": "Tempo medio de atendimento de demandas do cidadao",
+                        "descricao": "Tempo médio de atendimento de demandas do cidadão",
                     },
                 ],
             },
@@ -72,36 +72,36 @@ GOAL_CATALOG = [
     },
     {
         "id": 3,
-        "descricao": "3- Implementar identidade e autenticacao unicas",
+        "descricao": "3- Implementar identidade e autenticação únicas",
         "resultados": [
             {
                 "id": 5,
-                "descricao": "Identificacao e autenticacao unicas implementadas",
+                "descricao": "Identificação e autenticação únicas implementadas",
                 "indicadores": [
                     {
                         "id": 8,
-                        "descricao": "N de sistemas autenticados via Portal RJ Digital",
+                        "descricao": "Nº de sistemas autenticados via Portal RJ Digital",
                     },
-                    {"id": 9, "descricao": "N de identificacoes unicas realizadas"},
+                    {"id": 9, "descricao": "Nº de identificações únicas realizadas"},
                 ],
             },
         ],
     },
     {
         "id": 4,
-        "descricao": "4- Fortalecer seguranca e privacidade digital",
+        "descricao": "4- Fortalecer segurança e privacidade digital",
         "resultados": [
             {
                 "id": 6,
-                "descricao": "Seguranca da informacao e privacidade de dados fortalecidas",
+                "descricao": "Segurança da informação e privacidade de dados fortalecidas",
                 "indicadores": [
                     {
                         "id": 10,
-                        "descricao": "% de orgaos e entidades com nivel de maturidade intermediario ou avancado em seguranca da informacao",
+                        "descricao": "% de órgãos e entidades com nível de maturidade intermediário ou avançado em segurança da informação",
                     },
                     {
                         "id": 11,
-                        "descricao": "% de orgaos e entidades com nivel de maturidade intermediario ou avancado na implementacao da LGPD",
+                        "descricao": "% de órgãos e entidades com nível de maturidade intermediário ou avançado na implementação da LGPD",
                     },
                 ],
             },
@@ -109,7 +109,7 @@ GOAL_CATALOG = [
     },
     {
         "id": 5,
-        "descricao": "5- Utilizar dados para decisoes publicas",
+        "descricao": "5- Utilizar dados para decisões públicas",
         "resultados": [
             {
                 "id": 7,
@@ -117,17 +117,17 @@ GOAL_CATALOG = [
                 "indicadores": [
                     {
                         "id": 12,
-                        "descricao": "N de sistemas integrados recebendo dados de repositorio central de dados",
+                        "descricao": "Nº de sistemas integrados recebendo dados de repositório central de dados",
                     },
                 ],
             },
             {
                 "id": 8,
-                "descricao": "Produtos de dados e analises desenvolvidos",
+                "descricao": "Produtos de dados e análises desenvolvidos",
                 "indicadores": [
                     {
                         "id": 13,
-                        "descricao": "% de orgaos e entidades com nivel de maturidade intermediario ou avancado em governanca de dados",
+                        "descricao": "% de órgãos e entidades com nível de maturidade intermediário ou avançado em governança de dados",
                     },
                 ],
             },
@@ -139,11 +139,11 @@ GOAL_CATALOG = [
         "resultados": [
             {
                 "id": 9,
-                "descricao": "Integracao tecnologica entre Estado e municipios fortalecida",
+                "descricao": "Integração tecnológica entre Estado e municípios fortalecida",
                 "indicadores": [
                     {
                         "id": 14,
-                        "descricao": "% de municipios com solucoes fornecidas pelo Estado",
+                        "descricao": "% de municípios com soluções fornecidas pelo Estado",
                     },
                 ],
             },
@@ -151,15 +151,15 @@ GOAL_CATALOG = [
     },
     {
         "id": 7,
-        "descricao": "7- Fomentar inovacao em governo digital",
+        "descricao": "7- Fomentar inovação em governo digital",
         "resultados": [
             {
                 "id": 10,
-                "descricao": "Ecossistema de inovacao em governo digital desenvolvido",
+                "descricao": "Ecossistema de inovação em governo digital desenvolvido",
                 "indicadores": [
                     {
                         "id": 15,
-                        "descricao": "Indice de maturidade do ecossistema de inovacao",
+                        "descricao": "Índice de maturidade do ecossistema de inovação",
                     },
                 ],
             },
@@ -167,21 +167,21 @@ GOAL_CATALOG = [
     },
     {
         "id": 8,
-        "descricao": "8- Otimizar processos organizacionais publicos",
+        "descricao": "8- Otimizar processos organizacionais públicos",
         "resultados": [
             {
                 "id": 11,
                 "descricao": "Processos organizacionais otimizados",
                 "indicadores": [
-                    {"id": 16, "descricao": "Tempo medio dos processos (em dias)"},
-                    {"id": 17, "descricao": "Custo medio dos processos (em reais)"},
+                    {"id": 16, "descricao": "Tempo médio dos processos (em dias)"},
+                    {"id": 17, "descricao": "Custo médio dos processos (em reais)"},
                     {
                         "id": 18,
-                        "descricao": "N de sistemas e servicos integrados ao sistema SEI",
+                        "descricao": "Nº de sistemas e serviços integrados ao sistema SEI",
                     },
                     {
                         "id": 19,
-                        "descricao": "% de municipios com tempo de abertura de empresas inferior a 15 horas",
+                        "descricao": "% de municípios com tempo de abertura de empresas inferior a 15 horas",
                     },
                 ],
             },
@@ -189,29 +189,29 @@ GOAL_CATALOG = [
     },
     {
         "id": 9,
-        "descricao": "9- Ampliar transparencia e controle social",
+        "descricao": "9- Ampliar transparência e controle social",
         "resultados": [
             {
                 "id": 12,
-                "descricao": "Abertura e transparencia governamental ampliadas",
+                "descricao": "Abertura e transparência governamental ampliadas",
                 "indicadores": [
                     {
                         "id": 20,
-                        "descricao": "N de conjuntos de dados disponibilizados no Portal de Dados Abertos",
+                        "descricao": "Nº de conjuntos de dados disponibilizados no Portal de Dados Abertos",
                     },
                     {
                         "id": 21,
-                        "descricao": "N de orgaos/entidades/municipios que disponibilizam dados no Portal de Dados Abertos",
+                        "descricao": "Nº de órgãos/entidades/municípios que disponibilizam dados no Portal de Dados Abertos",
                     },
                 ],
             },
             {
                 "id": 13,
-                "descricao": "Participacao e controle social fortalecidos",
+                "descricao": "Participação e controle social fortalecidos",
                 "indicadores": [
                     {
                         "id": 22,
-                        "descricao": "N de manifestacoes do cidadao na Ouvidoria RJ",
+                        "descricao": "Nº de manifestações do cidadão na Ouvidoria RJ",
                     },
                 ],
             },
@@ -223,9 +223,9 @@ GOAL_CATALOG = [
         "resultados": [
             {
                 "id": 14,
-                "descricao": "Competencias em governo digital e inovacao desenvolvidas nos servidores",
+                "descricao": "Competências em governo digital e inovação desenvolvidas nos servidores",
                 "indicadores": [
-                    {"id": 23, "descricao": "N de servidores capacitados"},
+                    {"id": 23, "descricao": "Nº de servidores capacitados"},
                 ],
             },
         ],
@@ -236,22 +236,22 @@ GOAL_CATALOG = [
         "resultados": [
             {
                 "id": 15,
-                "descricao": "Competencias digitais desenvolvidas nos cidadaos",
+                "descricao": "Competências digitais desenvolvidas nos cidadãos",
                 "indicadores": [
-                    {"id": 24, "descricao": "N de cidadaos capacitados"},
+                    {"id": 24, "descricao": "Nº de cidadãos capacitados"},
                 ],
             },
             {
                 "id": 16,
-                "descricao": "Engajamento do cidadao com o Portal RJ Digital ampliado",
+                "descricao": "Engajamento do cidadão com o Portal RJ Digital ampliado",
                 "indicadores": [
                     {
                         "id": 25,
-                        "descricao": "N de cidadaos acessando o Portal RJ Digital",
+                        "descricao": "Nº de cidadãos acessando o Portal RJ Digital",
                     },
                     {
                         "id": 26,
-                        "descricao": "N de cidadaos demandando servicos no Portal RJ Digital",
+                        "descricao": "Nº de cidadãos demandando serviços no Portal RJ Digital",
                     },
                 ],
             },

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple
 from flask_sqlalchemy.query import Query
 from sqlalchemy.orm import joinedload, selectinload
 
+from catalogs.objectives_texts import descricao_eegd
 from models import Etapa, IndicadorProjeto, Project, User
 from services.csv_safety import safe_csv_text
 
@@ -55,7 +56,9 @@ def _render_sei(project: Project) -> str:
 
 def _render_indicadores(project: Project) -> str:
     return safe_csv_text(
-        "; ".join(ip.indicador.descricao for ip in project.indicadores if ip.indicador)
+        "; ".join(
+            descricao_eegd(ip.indicador) for ip in project.indicadores if ip.indicador
+        )
     )
 
 
@@ -97,13 +100,13 @@ EXPORT_COLUMNS: dict[str, ExportColumn] = {
         ExportColumn(
             "objetivo",
             "Objetivo EEGD",
-            lambda p: safe_csv_text(p.objetivo.descricao if p.objetivo else ""),
+            lambda p: safe_csv_text(descricao_eegd(p.objetivo) if p.objetivo else ""),
         ),
         ExportColumn(
             "resultado",
             "Resultado EEGD",
             lambda p: safe_csv_text(
-                p.resultado_esperado.descricao if p.resultado_esperado else ""
+                descricao_eegd(p.resultado_esperado) if p.resultado_esperado else ""
             ),
         ),
         ExportColumn("indicadores", "Indicadores EEGD", _render_indicadores),

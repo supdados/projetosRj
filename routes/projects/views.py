@@ -24,6 +24,7 @@ from models import (
 from catalogs.abep import ABEP_INDICADORES_OPTIONS
 from catalogs.delivery_types import DELIVERY_TYPES_OPTIONS
 from catalogs.inventario import any_orgao_allows_inventario
+from catalogs.objectives_texts import descricao_eegd
 
 from routes.blueprint import main_bp
 from routes.decorators import login_required
@@ -375,10 +376,10 @@ def download_projects_csv():
             p.data_inicio_projeto.strftime("%d/%m/%Y") if p.data_inicio_projeto else ""
         )
         data_fim = p.data_fim_projeto.strftime("%d/%m/%Y") if p.data_fim_projeto else ""
-        objetivo = p.objetivo.descricao if p.objetivo else ""
-        resultado = p.resultado_esperado.descricao if p.resultado_esperado else ""
+        objetivo = descricao_eegd(p.objetivo) if p.objetivo else ""
+        resultado = descricao_eegd(p.resultado_esperado) if p.resultado_esperado else ""
         indicadores = "; ".join(
-            ip.indicador.descricao for ip in p.indicadores if ip.indicador
+            descricao_eegd(ip.indicador) for ip in p.indicadores if ip.indicador
         )
         orgao_responsavel = p.orgao_ref.sigla if p.orgao_ref else (p.orgao or "")
         workflow_etapas = p.workflow_etapas
