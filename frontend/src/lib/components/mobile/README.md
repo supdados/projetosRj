@@ -372,7 +372,7 @@ no toque — a lupa foca uma isca e a busca passa o foco ao campo real).
 `PendentesMobile` é a `/projetos/pendentes` no celular (atalho "Pendentes N ›" do Início; voltar →
 Início, barra de abas em Início, "+" = Novo projeto). MESMA API (`/api/projetos-pendentes`, SWR) e
 MESMOS textos do desktop: "Ordenar por: …" (pílula com prefixo e folha `PendentesFolhaOrdem`; as
-4 ordens de `$lib/utils/pendentesOrdem`: mais atrasados, prioridade, etapas vencidas e ID do
+4 ordens de `$lib/utils/pendentesOrdem`: Mais atrasados, Prioridade, Etapas vencidas e ID do
 projeto; lembrada na sessão, fora do selo e do "Limpar"), janela (pílula "Atrasados"/"Próximos 7 Dias", folha
 `PendentesFolhaPeriodo` com "Projetos Atrasados"…), Área (= escopo do app), Responsável
 (`FolhaEscolhaLista` com "Todos os responsáveis") e Prioridade; folha `PendentesFolhaFiltros` em
