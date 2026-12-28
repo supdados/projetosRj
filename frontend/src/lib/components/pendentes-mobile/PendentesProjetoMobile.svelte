@@ -3,9 +3,9 @@
 	 * Um projeto na lista de Pendentes do celular — o card do desktop
 	 * (`PendingProjectCard`) na linguagem mobile:
 	 *
-	 * - cabeçalho-link para o projeto (`/projetos/<id>`): "3 - Painel DEGASE",
-	 *   com o ID em cinza, e a sigla da área embaixo. Sem o "Maior atraso: N
-	 *   dias" do desktop (pedido de 07/12/2026): o atraso já está em cada etapa
+	 * - cabeçalho-link para o projeto (`/projetos/<id>`): "3 - Painel DEGASE
+	 *   SUPDADOS", com o ID e a sigla da área em cinza, a sigla logo depois do
+	 *   nome (pedido de 28/12/2026). Sem o "Maior atraso: N dias" do desktop (pedido de 07/12/2026): o atraso já está em cada etapa
 	 *   ("Venceu há N dias");
 	 * - cartão com as etapas da janela ativa, na ordem do backend (atrasadas,
 	 *   em andamento, próximas). Cada linha: ícone de situação, "114.3 - nome"
@@ -21,6 +21,7 @@
 	import { base } from '$app/paths';
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
+	import { cortarNome } from '$lib/actions/cortarNome';
 	import { ROTULOS_SITUACAO_ETAPA } from '$lib/utils/situacaoMobile';
 	import {
 		textoForaDoEscopo,
@@ -41,6 +42,20 @@
 	const uid = $props.id();
 	const idDoTitulo = `${uid}-titulo`;
 	const idDasOutras = `${uid}-outras`;
+
+	let tituloEl = $state<HTMLElement>();
+	let nomeEl = $state<HTMLElement>();
+
+	// O nome pode aparecer cortado; o leitor de tela ouve inteiro.
+	const nomeCompleto = $derived(
+		`${projeto.id} - ${projeto.titulo}${projeto.area ? `. Área responsável: ${projeto.area}` : ''}`
+	);
+
+	$effect(() => {
+		// A sigla ocupa lugar: área nova também refaz o corte.
+		void projeto.area;
+		if (tituloEl && nomeEl) return cortarNome(tituloEl, nomeEl, projeto.titulo);
+	});
 </script>
 
 <!-- O código vai junto do nome (`codigo`), não na coluna `numero` da LinhaLista:
@@ -65,13 +80,13 @@
 
 <section class="grupo" aria-labelledby={idDoTitulo}>
 	<h2 class="cabecalho" id={idDoTitulo}>
-		<a href={`${base}/projetos/${projeto.id}`}>
-			<span class="textos">
-				<span class="titulo"><span class="id">{projeto.id}</span>{'\u00a0- '}{projeto.titulo}</span>
-				{#if projeto.area}
-					<span class="dados"><span class="sr-only">Área responsável: </span>{projeto.area}</span>
-				{/if}
-			</span>
+		<a href={`${base}/projetos/${projeto.id}`} aria-label={nomeCompleto}>
+			<!-- O espaço fixo antes do comum afasta a sigla do nome sem recuá-la quando ela
+			     desce de linha. -->
+			<span class="titulo" bind:this={tituloEl}
+				><span class="id">{projeto.id}</span>{'\u00a0- '}<span bind:this={nomeEl}>{projeto.titulo}</span
+				>{#if projeto.area}{'\u00a0 '}<span class="area">{projeto.area}</span>{/if}</span
+			>
 			<svg class="seta" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true">
 				<path d="M1.5 1.5 6.5 7l-5 5.5" />
 			</svg>
@@ -105,8 +120,8 @@
 </section>
 
 <style>
-	/* Cabeçalho do grupo como o "por projeto" da página Tarefas: título 20 bold
-	   (aqui até 2 linhas), dado 15 cinza embaixo e chevron — tudo um link. */
+	/* Título 20 bold em até 3 linhas, com a sigla da área em 15 cinza no fim, e o
+	   chevron: tudo um link. */
 	.cabecalho {
 		margin: 0 0 8px;
 		font: inherit;
@@ -114,20 +129,22 @@
 	.cabecalho a {
 		display: flex;
 		align-items: center;
+		position: relative;
 		gap: 10px;
-		min-height: 44px;
 		color: inherit;
 		text-decoration: none;
 	}
-	.textos {
+	/* Alvo de toque de 44 com o nome em uma linha, sem afastá-lo do cartão. */
+	.cabecalho a::after {
+		content: '';
+		position: absolute;
+		inset: -12px 0 -8px;
+	}
+	/* Até 3 linhas: os títulos da base são longos ("ATA 0010/2025 - RED HAT…"). Quem
+	   põe o "…" é o `cortarNome`, no nome, para a sigla nunca sumir. */
+	.titulo {
 		flex: 1;
 		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	/* Até 3 linhas: os títulos da base são longos ("ATA 0010/2025 - RED HAT…"). */
-	.titulo {
 		font-size: 20px;
 		line-height: 24px;
 		font-weight: 700;
@@ -145,13 +162,14 @@
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}
-	.dados {
+	/* Sigla não se parte; um nome de área por extenso quebra entre as palavras. */
+	.area {
 		font-size: 15px;
-		line-height: 20px;
+		/* Menor que a do título, para não esticar a linha dele. */
+		line-height: 1;
+		font-weight: 400;
 		color: var(--ds-color-neutral-600);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: normal;
 	}
 	.seta {
 		flex: none;
@@ -225,13 +243,5 @@
 	}
 	.perigo {
 		color: var(--ds-color-danger-600);
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
 	}
 </style>
