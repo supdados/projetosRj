@@ -230,6 +230,39 @@ Props: `itens: { valor: T; rotulo; contagem? }[]`, `valor: T`, `onEscolher(valor
           { valor: 'tarefas', rotulo: 'Tarefas', contagem: 9 }]} />
 ```
 
+### `AbasDeslizantes` (genérico em `T extends string`)
+O conteúdo das abas de um `ControleSegmentado`, que também troca deslizando para os lados, como as
+páginas do iOS (28/12/2026). Usado no projeto (Resumo | Etapas | Tarefas).
+
+Nada na tela diz que desliza: sem seta, bolinha, dica nem borda da vizinha. Parado, é só o painel da
+aba no fluxo da página. Tocar na aba segue instantâneo.
+
+| prop | tipo | |
+|---|---|---|
+| `abas` | `{ valor: T; rotulo: string }[]` | na ordem do controle; `rotulo` = nome do painel |
+| `valor` / `onEscolher` | `T` / `(valor: T) => void \| Promise<void>` | os mesmos do controle; a tela não espera a promessa (aba na URL) |
+| `controla` | `string` | o mesmo prefixo de id do controle (`${controla}-${valor}`) |
+| `painel` | `Snippet<[aba: T, montada: boolean]>` | conteúdo; `montada` = à vista ou entrando com o gesto |
+
+```svelte
+<AbasDeslizantes controla="projeto-aba" abas={ABAS} valor={vista.aba} onEscolher={escolherAba}>
+  {#snippet painel(aba, montada)}
+    {#if aba === 'tarefas'}<ProjetoTarefasAba />{:else if montada}…{/if}
+  {/snippet}
+</AbasDeslizantes>
+```
+
+- **Gesto** (`utils/deslizeDeAbas`, lido por `actions/deslizeHorizontal`): decide aos 8px; horizontal só
+  com 1,5× o vertical (até ~34°), senão a página rola. Troca com metade da tela ou peteleco (0,3 px/ms e
+  16px); peteleco contrário desiste. Uma aba por deslize; na ponta cede de leve. Assento de 200 a 360ms.
+- **De fora:** os 28px da esquerda (o "voltar" do iPhone), campos, o que rola na horizontal (fileira de
+  pílulas), folhas e menus por cima, página ampliada. Vale também no vazio abaixo de um conteúdo curto.
+- **Rolagem:** com o começo do conteúdo à vista, a página fica onde está; já rolada, a aba entra pelo
+  começo, no alto da tela. Se ela for curta, a página guarda a altura até a pessoa rolar de volta.
+- **Interrompido** (segundo dedo, toque tomado pelo sistema, tela girada, aba trocada por fora): termina
+  numa aba inteira. Com movimento reduzido, segue o dedo e assenta sem animação.
+- Margem de cima do primeiro filho do painel não conta com a do controle: comece o conteúdo em 0.
+
 ### `ChipEscolha`
 36 de altura, borda neutral-200; selecionado primary-700 com texto branco; contagem ao lado.
 Props: `rotulo`, `selecionado`, `onEscolher()`, `contagem?`, `modo?: 'unico' | 'multiplo'`
@@ -379,7 +412,7 @@ rascunho com "Mostrar N projetos" e "Limpar". Saíram em 07/12/2026, a pedido do
 "N projetos no foco" (com o "· Limpar") e o "Maior atraso: N dias" do cabeçalho do projeto (o
 atraso já está em cada etapa). Sem resultado com filtro ou busca, o vazio é o leve com "Limpar
 filtros"; sem filtro, os dois textos do desktop. Lista = um grupo por projeto na ordem do backend
-(`PendentesProjetoMobile`: "3 - Painel DEGASE" 20 bold com o ID em neutral-500, a sigla da área em cinza embaixo, link
+(`PendentesProjetoMobile`: "3 - Painel DEGASE" 20 bold com o ID em neutral-500 e a sigla da área em cinza no fim do nome, link
 ao projeto), etapas da janela com ícone de situação, "114.3 - Nome da etapa" (`codigo` da
 `LinhaLista`: na coluna `numero` os ids de 4 dígitos espremiam o nome) e, embaixo, "Venceu há 12
 dias · SUPIM", e "+ N etapas fora do
@@ -398,6 +431,8 @@ cache: fica só "Pendentes ›".
 ## Tipos e utilitários
 
 - `./tipos.ts`: `AbaMobile`, `ItemSegmentado<T>`, `AcaoDaFolha`, `IconeDoBotaoMobile`.
+- `$lib/actions/deslizeHorizontal`: lê o deslize horizontal de um dedo sobre um conteúdo que rola na
+  vertical, sem atrapalhar rolagem, pinça, toque e o "voltar" (regras em `$lib/utils/deslizeDeAbas`).
 - `$lib/actions/dialogoMobile`: Esc (só a folha de cima) + trava a rolagem do documento enquanto houver
   folha montada (conta as folhas; nunca guarde e devolva `overflow` por conta própria: uma folha abre com a
   outra ainda saindo). O `ShellMobile` confere a trava a cada toque.

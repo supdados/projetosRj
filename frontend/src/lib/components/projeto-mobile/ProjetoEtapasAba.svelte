@@ -133,14 +133,11 @@
 </div>
 
 <style>
-	.grupo {
-		margin-top: 4px;
-	}
 	.grupo + .grupo {
 		margin-top: 24px;
 	}
 	.cartao.sozinho {
-		margin: 4px 0 20px;
+		margin: 0 0 20px;
 	}
 	.cartao {
 		border-radius: 16px;

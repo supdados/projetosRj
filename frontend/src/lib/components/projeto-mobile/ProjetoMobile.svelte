@@ -2,7 +2,7 @@
 	/**
 	 * Detalhe do projeto no celular (até 767px), no desenho aprovado: cabeçalho
 	 * (voltar, favorito, "⋯" das ações em `ProjetoAcoesMobile`, título, área), controle segmentado Resumo | Etapas N |
-	 * Tarefas N, o detalhe da etapa, o detalhe da tarefa, o menu do "+" e as
+	 * Tarefas N (que também troca deslizando o conteúdo, `AbasDeslizantes`), o detalhe da etapa, o detalhe da tarefa, o menu do "+" e as
 	 * folhas de Nova etapa, Nova tarefa e Importar modelo (`ImportarModeloFolha`).
 	 *
 	 * Estado na URL (`utils/projetoMobileVista.ts`): `?aba=`, `?etapa=<id>` e
@@ -28,6 +28,7 @@
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
 	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
+	import AbasDeslizantes from '$lib/components/mobile/AbasDeslizantes.svelte';
 	import ProjetoCabecalho from './ProjetoCabecalho.svelte';
 	import ProjetoAcoesMobile from './ProjetoAcoesMobile.svelte';
 	import ProjetoResumo from './ProjetoResumo.svelte';
@@ -83,6 +84,11 @@
 	/** Quanto tempo a etapa recém-criada fica destacada (o aviso some em 4s). */
 	const DESTAQUE_MS = 6000;
 	const hojeIso = hojeIsoUtc();
+	const ABAS = [
+		{ valor: 'resumo', rotulo: 'Resumo' },
+		{ valor: 'etapas', rotulo: 'Etapas' },
+		{ valor: 'tarefas', rotulo: 'Tarefas' }
+	] as const;
 
 	const vista = $derived(lerVista(page.url.searchParams));
 	const projeto = $derived(dados?.project ?? null);
@@ -128,8 +134,8 @@
 		return goto(url, { state: { interno: true } as App.PageState });
 	}
 
-	function escolherAba(aba: AbaDoProjeto): void {
-		void irPara({ aba }, true);
+	function escolherAba(aba: AbaDoProjeto): Promise<void> {
+		return irPara({ aba }, true);
 	}
 
 	/** "Ver todas" do Resumo: a aba Etapas do alto, onde o mesmo grupo vem primeiro. */
@@ -356,50 +362,48 @@
 				valor={vista.aba}
 				onEscolher={escolherAba}
 				itens={[
-					{ valor: 'resumo', rotulo: 'Resumo' },
-					{ valor: 'etapas', rotulo: 'Etapas', contagem: etapas.length },
-					{ valor: 'tarefas', rotulo: 'Tarefas', contagem: totalDeTarefas }
+					ABAS[0],
+					{ ...ABAS[1], contagem: etapas.length },
+					{ ...ABAS[2], contagem: totalDeTarefas }
 				]}
 			/>
 		</div>
 
-		<div id="projeto-aba-resumo" role="tabpanel" aria-label="Resumo" hidden={vista.aba !== 'resumo'}>
-			{#if vista.aba === 'resumo'}
-				<ProjetoResumo
-					{dados}
-					{codigos}
-					{hojeIso}
-					onAbrirEtapa={abrirEtapa}
-					onVerTodas={() => void verTodasAsEtapas()}
-				/>
-			{/if}
-		</div>
-		<div id="projeto-aba-etapas" role="tabpanel" aria-label="Etapas" hidden={vista.aba !== 'etapas'}>
-			{#if vista.aba === 'etapas'}
-				<ProjetoEtapasAba
-					etapas={dados.etapas}
-					{codigos}
-					{hojeIso}
-					podeCriar={podeEditar}
-					{destaqueId}
-					onNovaEtapa={abrirNovaEtapa}
-					onAbrirEtapa={abrirEtapa}
-					onImportarModelo={abrirImportarModelo}
-				/>
-			{/if}
-		</div>
-		<!-- Sempre montada (escondida fora da aba) para o número "Tarefas N" chegar. -->
-		<div id="projeto-aba-tarefas" role="tabpanel" aria-label="Tarefas" hidden={vista.aba !== 'tarefas'}>
-			<ProjetoTarefasAba
-				{projetoId}
-				onAbrirTarefa={abrirTarefa}
-				onNovaTarefa={() => abrirNovaTarefa(null)}
-				podeCriar={podeEditar}
-				versao={versaoTarefas}
-				onContagem={(_abertas, total) => (totalDeTarefas = total)}
-				{codigos}
-			/>
-		</div>
+		<AbasDeslizantes controla="projeto-aba" abas={ABAS} valor={vista.aba} onEscolher={escolherAba}>
+			{#snippet painel(aba, montada)}
+				{#if aba === 'tarefas'}
+					<!-- Sempre montada (escondida fora da aba) para o número "Tarefas N" chegar. -->
+					<ProjetoTarefasAba
+						{projetoId}
+						onAbrirTarefa={abrirTarefa}
+						onNovaTarefa={() => abrirNovaTarefa(null)}
+						podeCriar={podeEditar}
+						versao={versaoTarefas}
+						onContagem={(_abertas, total) => (totalDeTarefas = total)}
+						{codigos}
+					/>
+				{:else if montada && aba === 'resumo'}
+					<ProjetoResumo
+						{dados}
+						{codigos}
+						{hojeIso}
+						onAbrirEtapa={abrirEtapa}
+						onVerTodas={() => void verTodasAsEtapas()}
+					/>
+				{:else if montada}
+					<ProjetoEtapasAba
+						etapas={dados.etapas}
+						{codigos}
+						{hojeIso}
+						podeCriar={podeEditar}
+						{destaqueId}
+						onNovaEtapa={abrirNovaEtapa}
+						onAbrirEtapa={abrirEtapa}
+						onImportarModelo={abrirImportarModelo}
+					/>
+				{/if}
+			{/snippet}
+		</AbasDeslizantes>
 	</section>
 {/if}
 
