@@ -20,7 +20,7 @@ def test_api_resultados_and_indicadores_return_canonical_payload(client_user):
     assert resultados_payload
     assert resultados_payload[0] == {
         "id": 1,
-        "descricao": "Gestao e governanca da politica de governo digital estadual qualificadas",
+        "descricao": "Gestão e governança da política de governo digital estadual qualificadas",
     }
 
     indicadores_response = client_user.get("/api/indicadores/1")
@@ -30,7 +30,7 @@ def test_api_resultados_and_indicadores_return_canonical_payload(client_user):
     assert indicadores_payload == [
         {
             "id": 1,
-            "descricao": "N de orgaos/entidades com pontos focais de governo digital indicados",
+            "descricao": "Nº de órgãos/entidades com pontos focais de governo digital indicados",
         }
     ]
 
