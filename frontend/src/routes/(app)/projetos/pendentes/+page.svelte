@@ -23,6 +23,7 @@
 	import type {
 		PendingData,
 		PendingFilters,
+		PendingOrdem,
 		PendingPeriodo
 	} from '$lib/types/pendentes';
 	import type { ProjectsListOptions } from '$lib/types/projects';
@@ -43,6 +44,12 @@
 	import { telaMobile } from '$lib/stores/telaMobile';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import { priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
+	import {
+		ORDEM_PADRAO_DE_PENDENTES,
+		ORDENS_DE_PENDENTES,
+		ROTULOS_DAS_ORDENS_DE_PENDENTES,
+		ordemDePendentesValida
+	} from '$lib/utils/pendentesOrdem';
 	import PendentesSkeleton from '$lib/components/skeletons/PendentesSkeleton.svelte';
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
@@ -114,6 +121,13 @@
 	let apenasOrgao = $state<boolean>(false);
 	let page = $state<number>(1);
 
+	// Ordem da lista: não é filtro (fora do "Limpar filtros" e do selo).
+	const ORDEM_OPTIONS: SelectMenuOption[] = ORDENS_DE_PENDENTES.map((value) => ({
+		value,
+		label: ROTULOS_DAS_ORDENS_DE_PENDENTES[value]
+	}));
+	let ordenar = $state<PendingOrdem>(ORDEM_PADRAO_DE_PENDENTES);
+
 	// Criar projeto pelo header (mesmo botão/fluxo de Home e Projetos): as opções
 	// do formulário vivem no payload de /api/projetos; busca sob demanda na 1ª
 	// abertura e reaproveita. Sucesso fecha, avisa e vai ao projeto.
@@ -171,6 +185,7 @@
 			prioridade,
 			orgao,
 			apenas_orgao: orgao !== null && apenasOrgao ? true : undefined,
+			ordenar,
 			page
 		};
 		// SWR: com cache dos filtros correntes mostra o dado antigo já (sem
@@ -200,6 +215,7 @@
 			responsavel = next.selected_responsavel;
 			prioridade = next.selected_priority;
 			orgao = next.selected_orgao;
+			ordenar = ordemDePendentesValida(next.selected_ordenacao);
 			page = next.pagination.page;
 			loadState = 'ready';
 		} catch (err) {
@@ -238,6 +254,12 @@
 	function onSearchSubmit(event: SubmitEvent): void {
 		event.preventDefault();
 		if (debounceTimer) clearTimeout(debounceTimer);
+		page = 1;
+		void load();
+	}
+
+	function onOrdemSelect(value: string | null): void {
+		ordenar = ordemDePendentesValida(value);
 		page = 1;
 		void load();
 	}
@@ -380,6 +402,10 @@
 
 	const summary = $derived(data?.summary_counts ?? null);
 	const pagination = $derived(data?.pagination ?? null);
+	// Fica durante a recarga (a linha não pula ao trocar a ordem); some na lista vazia.
+	const mostrarOrdem = $derived(
+		loadState !== 'error' && (data === null || data.projetos.length > 0)
+	);
 	/** Opções de período rotuladas pelo backend (`period_options`). */
 	const periodOptions = $derived(data?.period_options ?? []);
 	const periodoMenuOptions = $derived<SelectMenuOption[]>(
@@ -590,6 +616,25 @@
 	</form>
 	</div>
 
+	{#if mostrarOrdem}
+		<!-- Ordem da lista, à direita e fora do card de filtros (a fileira deles já
+			 está cheia). As margens negativas aproximam a linha da lista. -->
+		<div class="-mb-2.5 -mt-1.5 mr-1 flex justify-end">
+			<div class="w-max">
+				<SelectMenu
+					id="ordemPendentes"
+					unstyled
+					align="right"
+					options={ORDEM_OPTIONS}
+					value={ordenar}
+					onSelect={onOrdemSelect}
+					ariaLabel="Ordenar por"
+					trigger={ordemTrigger}
+				/>
+			</div>
+		</div>
+	{/if}
+
 	{#if loadState === 'loading' && !data}
 		<p role="status" aria-live="polite" class="sr-only">Carregando projetos pendentes…</p>
 		<PendentesSkeleton />
@@ -654,6 +699,41 @@
 	{/if}
 </section>
 {/if}
+
+{#snippet ordemTrigger({ open, label }: { open: boolean; label: string })}
+	<span class="inline-flex h-9 items-center gap-2 whitespace-nowrap px-1 text-sm text-text-secondary">
+		<svg
+			width="14"
+			height="14"
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.8"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M5 13V3M2 6l3-3 3 3M11 3v10M8 10l3 3 3-3" />
+		</svg>
+		<span class="text-text-muted">Ordenar por:</span>
+		<span class="font-semibold text-text-primary">{label}</span>
+		<svg
+			width="10"
+			height="6"
+			viewBox="0 0 10 6"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.6"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			class="transition-transform duration-fast"
+			style:transform={open ? 'rotate(180deg)' : 'none'}
+			aria-hidden="true"
+		>
+			<path d="M1 1 L5 5 L9 1" />
+		</svg>
+	</span>
+{/snippet}
 
 <!-- Quick-add de tarefas por etapa (drawer lateral). Reusa o TaskDrawer para editar. -->
 {#if quickAdd}

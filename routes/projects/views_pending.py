@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from flask import g
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, literal, or_, select
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.elements import ColumnElement
@@ -46,6 +46,11 @@ BUCKET_ORDER = {
         ("atrasada", "andamento", "7dias", "14dias", "21dias", "futuro", "sem_data")
     )
 }
+
+# Ordem da lista (``?ordenar=``). "atraso" é a histórica e o desempate das demais.
+SORT_OPTIONS = ("atraso", "prioridade", "vencidas", "id")
+DEFAULT_SORT = "atraso"
+PRIORITY_RANK = {"urgente": 0, "alta": 1, "media": 2, "baixa": 3}
 
 
 def _base_project_ids(
@@ -140,13 +145,34 @@ def _stage_projection(project_ids: Select, responsible: str, today: date) -> Sub
     return query.subquery()
 
 
-def _ranked_projects(stages: Subquery, visible: tuple[str, ...]) -> Subquery:
+def _sort_rank(stages: Subquery, sort: str) -> ColumnElement[int]:
+    """Primeira chave da ordem escolhida (menor vem antes).
+
+    Fora do ``id`` (chave do GROUP BY) tudo é agregado ou constante: o MySQL roda
+    com ONLY_FULL_GROUP_BY. Exemplo: em ``vencidas``, 3 etapas atrasadas dão -3.
+    """
+    if sort == "prioridade":
+        rank = case(
+            PRIORITY_RANK,
+            value=func.lower(Project.prioridade),
+            else_=len(PRIORITY_RANK),
+        )
+        return func.min(rank)
+    if sort == "vencidas":
+        return -func.sum(case((stages.c.bucket == "atrasada", 1), else_=0))
+    if sort == "id":
+        return stages.c.project_id
+    return literal(0)
+
+
+def _ranked_projects(stages: Subquery, visible: tuple[str, ...], sort: str) -> Subquery:
     visible_count = func.sum(case((stages.c.bucket.in_(visible), 1), else_=0))
     oldest = func.min(case((stages.c.bucket == "atrasada", stages.c.data_fim)))
     return (
         select(
             stages.c.project_id,
             Project.titulo,
+            _sort_rank(stages, sort).label("sort_rank"),
             func.coalesce(oldest, date.max).label("sort_date"),
             visible_count.label("visible_count"),
         )
@@ -157,28 +183,37 @@ def _ranked_projects(stages: Subquery, visible: tuple[str, ...]) -> Subquery:
     )
 
 
-def _earlier_score(ranked: Subquery, score: tuple[date, int]) -> ColumnElement[bool]:
-    day, count = score
+def _earlier_score(
+    ranked: Subquery, score: tuple[int, date, int]
+) -> ColumnElement[bool]:
+    rank, day, count = score
+    same_rank = ranked.c.sort_rank == rank
     return or_(
-        ranked.c.sort_date < day,
-        and_(ranked.c.sort_date == day, ranked.c.visible_count > count),
+        ranked.c.sort_rank < rank,
+        and_(same_rank, ranked.c.sort_date < day),
+        and_(same_rank, ranked.c.sort_date == day, ranked.c.visible_count > count),
     )
 
 
-def _later_score(ranked: Subquery, score: tuple[date, int]) -> ColumnElement[bool]:
-    day, count = score
+def _later_score(ranked: Subquery, score: tuple[int, date, int]) -> ColumnElement[bool]:
+    rank, day, count = score
+    same_rank = ranked.c.sort_rank == rank
     return or_(
-        ranked.c.sort_date > day,
-        and_(ranked.c.sort_date == day, ranked.c.visible_count < count),
+        ranked.c.sort_rank > rank,
+        and_(same_rank, ranked.c.sort_date > day),
+        and_(same_rank, ranked.c.sort_date == day, ranked.c.visible_count < count),
     )
 
 
 def _page_ids(ranked: Subquery, offset: int, limit: int) -> list[int]:
-    # SQL localiza a janela por atraso/quantidade. Só os empates das bordas são
-    # expandidos: lower/collation do banco não reproduzem str.casefold do contrato.
+    # SQL localiza a janela por ordem escolhida/atraso/quantidade. Só os empates das
+    # bordas são expandidos: lower/collation do banco não reproduzem str.casefold
+    # do contrato.
     scores = db.session.execute(
-        select(ranked.c.sort_date, ranked.c.visible_count)
-        .order_by(ranked.c.sort_date, ranked.c.visible_count.desc())
+        select(ranked.c.sort_rank, ranked.c.sort_date, ranked.c.visible_count)
+        .order_by(
+            ranked.c.sort_rank, ranked.c.sort_date, ranked.c.visible_count.desc()
+        )
         .offset(offset)
         .limit(limit)
     ).all()
@@ -196,6 +231,7 @@ def _page_ids(ranked: Subquery, offset: int, limit: int) -> list[int]:
     ).all()
     candidates.sort(
         key=lambda row: (
+            row.sort_rank,
             row.sort_date,
             -row.visible_count,
             (row.titulo or "").casefold(),
@@ -332,14 +368,16 @@ def build_pending_context(
     selected_priority: str = "",
     search_query: str = "",
     pending_page: int = 1,
+    ordenar: str = DEFAULT_SORT,
 ) -> dict[str, object]:
     """Pagina antes de carregar Project/Etapa, preservando os mapas globais da API."""
     period = filtro_periodo if filtro_periodo in VISIBLE_BUCKETS else "atrasados"
+    sort = ordenar if ordenar in SORT_OPTIONS else DEFAULT_SORT
     project_ids = _base_project_ids(
         selected_orgao_id, apenas_orgao, selected_priority, search_query
     )
     stages = _stage_projection(project_ids, selected_responsavel, today)
-    ranked = _ranked_projects(stages, VISIBLE_BUCKETS[period])
+    ranked = _ranked_projects(stages, VISIBLE_BUCKETS[period], sort)
     total = int(db.session.scalar(select(func.count()).select_from(ranked)) or 0)
     pages = (total + 14) // 15
     page = max(1, min(pending_page or 1, pages)) if pages else 1
@@ -358,6 +396,7 @@ def build_pending_context(
         "selected_responsavel": selected_responsavel,
         "selected_priority": selected_priority,
         "search_query": search_query,
+        "selected_ordenacao": sort,
         "responsaveis_options": _responsavel_options(project_ids),
         "period_options": PERIOD_OPTIONS,
         "period_label_map": PERIOD_LABELS,

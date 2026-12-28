@@ -17,6 +17,12 @@ import type { TaskAssignee } from './tasks';
 export type PendingPeriodo = 'atrasados' | '7dias' | '14dias' | '21dias';
 
 /**
+ * Ordem da lista (`?ordenar=`): maior atraso (padrão), prioridade, quantidade de
+ * etapas vencidas ou ID do projeto. Prioridade e vencidas empatam pelo atraso.
+ */
+export type PendingOrdem = 'atraso' | 'prioridade' | 'vencidas' | 'id';
+
+/**
  * Classificação de uma etapa aberta (valores de `etapa_bucket_map`):
  * `andamento` = já começou e não venceu; `7dias`/`14dias`/`21dias` = início
  * (ou fim, em etapa legada sem início) previsto até o horizonte.
@@ -132,6 +138,8 @@ export interface PendingData {
 	selected_priority: string;
 	/** Texto de busca aplicado (título/órgão/indicador/ID). */
 	search_query: string;
+	/** Ordem aplicada. Opcional: backend do release anterior não emite a chave. */
+	selected_ordenacao?: PendingOrdem;
 	selected_orgao: number | null;
 	responsaveis_options: string[];
 	/**
@@ -162,6 +170,7 @@ export interface PendingFilters {
 	orgao?: number | null;
 	/** Com `orgao`: restringe ao próprio órgão, sem os descendentes. */
 	apenas_orgao?: boolean;
+	ordenar?: PendingOrdem;
 	page?: number;
 }
 
