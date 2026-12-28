@@ -7,7 +7,7 @@
 	 * visível é o campo.
 	 */
 	import ColecaoAreasPill from '$lib/components/ColecaoAreasPill.svelte';
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import { tomDaCapa } from '$lib/icons/collectionIdentity';
 	import type { AreaColecao, CollectionColorId, CollectionIconId } from '$lib/types/collections';
 
@@ -51,11 +51,12 @@
 
 <div class="relative overflow-hidden px-5 pb-7 pt-6 transition-colors duration-slow sm:px-7 sm:pb-[30px] sm:pt-8 {tom.wash}">
 	<h2 id={titleId} class="sr-only">{titulo}</h2>
-	<ColecaoIconeSvg
+	<ColecaoIcone3d
 		{icone}
 		{cor}
 		size={150}
-		class="pointer-events-none absolute -bottom-11 right-6 opacity-[.13] transition-colors duration-slow sm:right-[100px] {tom.tinta}"
+		marcaDagua
+		class="pointer-events-none absolute -bottom-11 right-6 opacity-[.18] sm:right-[100px]"
 	/>
 
 	<!-- Mobile: linha própria acima do nome; sm+: canto superior direito. -->

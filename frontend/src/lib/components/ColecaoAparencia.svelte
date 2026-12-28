@@ -1,14 +1,14 @@
 <script lang="ts">
 	/**
 	 * Bloco "Aparência" da coleção (design "Coleções 3a"): as 6 famílias de cor
-	 * em círculos e os 12 ícones numa grade 6×2, num só quadro. Usado no modal
+	 * em círculos e os 25 ícones em 3D numa grade 5×5, num só quadro. Usado no modal
 	 * Nova coleção (onde a capa acima reage na hora) e no Editar coleção.
 	 *
-	 * Ícone ativo em azul da marca, independente da cor escolhida — quem mostra
-	 * a cor é a capa; a grade só diz qual ícone está marcado.
+	 * A grade aparece na cor escolhida, como no celular; o marcado leva fundo e
+	 * contorno no azul da marca, para se distinguir em qualquer cor.
 	 */
-	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
-	import { COLECAO_COR_OPTIONS, COLECAO_ICONE_OPTIONS } from '$lib/icons/collectionIdentity';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
+	import { COLECAO_COR_OPTIONS, COLECAO_ICONE_3D_OPTIONS } from '$lib/icons/collectionIdentity';
 	import type { CollectionColorId, CollectionIconId } from '$lib/types/collections';
 
 	interface Props {
@@ -51,8 +51,8 @@
 
 		<div class="h-px bg-border-hairline" aria-hidden="true"></div>
 
-		<div role="group" aria-label="Ícone" class="grid grid-cols-6 gap-1.5">
-			{#each COLECAO_ICONE_OPTIONS as opcao (opcao.id)}
+		<div role="group" aria-label="Ícone" class="grid grid-cols-5 gap-1">
+			{#each COLECAO_ICONE_3D_OPTIONS as opcao (opcao.id)}
 				{@const ativo = icone === opcao.id}
 				<button
 					type="button"
@@ -60,11 +60,11 @@
 					aria-label={opcao.label}
 					title={opcao.label}
 					onclick={() => (icone = opcao.id)}
-					class="grid h-10 place-items-center rounded-md transition-colors duration-fast {focoCls} {ativo
-						? 'bg-wash-brand text-brand'
-						: 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'}"
+					class="grid h-11 place-items-center rounded-md border-2 transition-colors duration-fast {focoCls} {ativo
+						? 'border-brand bg-wash-brand'
+						: 'border-transparent hover:bg-surface-muted'}"
 				>
-					<ColecaoIconeSvg icone={opcao.id} size={21} />
+					<ColecaoIcone3d icone={opcao.id} {cor} size={36} />
 				</button>
 			{/each}
 		</div>
