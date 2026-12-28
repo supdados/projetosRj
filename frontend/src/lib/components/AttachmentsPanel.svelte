@@ -15,7 +15,7 @@
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import FeedbackIcon from '$lib/components/FeedbackIcon.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import { confirmAction } from '$lib/stores/confirm';
+	import { confirmDeleteAttachment } from '$lib/utils/attachmentDelete';
 	import type { TaskDrawerStore } from '$lib/stores/taskDrawer';
 	import type { TaskAttachment } from '$lib/types/taskDrawer';
 
@@ -103,19 +103,7 @@
 
 	async function remove(anexo: TaskAttachment): Promise<void> {
 		if (uploading) return;
-		await confirmAction({
-			title: 'Excluir anexo?',
-			description: `"${anexo.filename}" será removido desta tarefa. Esta ação não pode ser desfeita.`,
-			tone: 'danger',
-			icon: 'trash',
-			confirmLabel: 'Excluir anexo',
-			busyLabel: 'Excluindo…',
-			// `run` mantém o diálogo aberto e mostra a mensagem do servidor na falha.
-			run: async () => {
-				const ok = await store.deleteAttachment(anexo.id);
-				if (!ok) throw new Error($store.error ?? 'Não foi possível excluir o anexo.');
-			}
-		});
+		await confirmDeleteAttachment(store, anexo);
 	}
 </script>
 

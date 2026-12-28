@@ -109,12 +109,15 @@
 	let progressByEtapa = $state<Record<number, EtapaTaskProgress>>({});
 
 	/**
-	 * Re-semeia o estado local a partir do `row`/`progressMap` na carga inicial e
-	 * a CADA recarregamento (quando o `load()` da página substitui o `row`). Entre
-	 * reloads o `row` não muda, então mutações locais (toggle de etapa, quick-add)
-	 * persistem; o próximo carregamento re-sincroniza com o servidor — paridade com
-	 * o comportamento legado, sem ficar com estado defasado (o `$state` semeado uma
-	 * vez não captava o novo `row` por ser keyed por `project.id`).
+	 * Re-semeia o status e os chips a partir do `row` na carga inicial e a CADA
+	 * recarregamento (quando o `load()` da página substitui o `row`). Entre reloads
+	 * o `row` não muda, então o toggle de etapa persiste; o próximo carregamento
+	 * re-sincroniza com o servidor — paridade com o comportamento legado, sem ficar
+	 * com estado defasado (o `$state` semeado uma vez não captava o novo `row` por
+	 * ser keyed por `project.id`).
+	 *
+	 * NÃO ler `progressMap` aqui: o quick-add o atualiza ao abrir, e este efeito
+	 * voltaria o botão de status para o valor antigo do `row`.
 	 */
 	$effect(() => {
 		const etapas = [...row.etapas_visiveis, ...row.etapas_outras];
@@ -129,6 +132,11 @@
 			'21dias': row.qtd_21dias,
 			sem_data: row.qtd_sem_data
 		};
+	});
+
+	/** Progresso de tarefas: acompanha o `row` e o mapa que a página mantém. */
+	$effect(() => {
+		const etapas = [...row.etapas_visiveis, ...row.etapas_outras];
 		progressByEtapa = Object.fromEntries(
 			etapas.map((e) => [e.id, progressMap[String(e.id)] ?? { total: 0, done: 0 }])
 		);

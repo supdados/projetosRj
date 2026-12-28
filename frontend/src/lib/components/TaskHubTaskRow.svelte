@@ -16,7 +16,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { TaskAssignee, TaskCard } from '$lib/types/tasks';
-	import type { TaskFieldEdits } from '$lib/types/taskDrawer';
+	import type { TaskAttachment, TaskFieldEdits } from '$lib/types/taskDrawer';
 	import { type TaskStatus } from '$lib/utils/taskStatus';
 	import {
 		statusLabel,
@@ -34,6 +34,7 @@
 	import { createTaskDrawerStore } from '$lib/stores/taskDrawer';
 	import { flash } from '$lib/stores/flash';
 	import { confirmAction } from '$lib/stores/confirm';
+	import { confirmDeleteAttachment } from '$lib/utils/attachmentDelete';
 	import AssigneePicker from '$lib/components/AssigneePicker.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
 	import InlineCommentsTree from '$lib/components/InlineCommentsTree.svelte';
@@ -302,6 +303,8 @@
 	}
 
 	let galleryOpen = $state(false);
+	// Mesma regra do servidor (autor da tarefa ou admin), já resolvida no detalhe.
+	const canDeleteAnexo = $derived($inlineStore.detail?.permissions.can_delete ?? false);
 
 	/**
 	 * Ícone de anexo: SE não há anexos → abre o seletor de arquivo (anexar). SE já
@@ -314,6 +317,12 @@
 		}
 		await ensureDetail();
 		galleryOpen = true;
+	}
+
+	/** Exclui o anexo aberto na galeria; sem mais nenhum, a galeria fecha. */
+	async function askDeleteAnexo(anexo: TaskAttachment): Promise<void> {
+		const excluiu = await confirmDeleteAttachment(inlineStore, anexo);
+		if (excluiu && anexosCount === 0) galleryOpen = false;
 	}
 
 	/** Abre o seletor de arquivo direto; ao escolher, faz upload. */
@@ -526,6 +535,7 @@
 			anexos={$inlineStore.detail?.anexos ?? []}
 			onClose={() => (galleryOpen = false)}
 			onAdd={pickAttachment}
+			onDelete={canDeleteAnexo ? (anexo) => void askDeleteAnexo(anexo) : undefined}
 		/>
 	{/if}
 
