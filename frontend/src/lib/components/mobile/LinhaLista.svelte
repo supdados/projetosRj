@@ -46,6 +46,11 @@
 		 * neutral-400; a lista alinha os nomes com `--numero-largura` (ex.: `6ch`).
 		 */
 		numero?: string | null;
+		/**
+		 * Código na mesma linha do rótulo, "3.19 - Nome da etapa", como na tabela do
+		 * desktop: em neutral-500 e sem se partir. O rótulo passa a ter até 3 linhas.
+		 */
+		codigo?: string | null;
 		/** Ícone de 22 à esquerda. */
 		icone?: Snippet;
 		/** Segunda linha (15, neutral-600) sob o rótulo. */
@@ -68,6 +73,7 @@
 		rotuloInteiro = false,
 		rotuloApagado = false,
 		numero = null,
+		codigo = null,
 		icone,
 		detalhe,
 		fim
@@ -82,7 +88,9 @@
 	{#if numero}<span class="numero">{numero}</span>{/if}
 	{#if icone}<span class="icone">{@render icone()}</span>{/if}
 	<span class="textos" class:inteiro={rotuloInteiro}>
-		<span class="rotulo" class:apagado={rotuloApagado}>{rotulo}</span>
+		<span class="rotulo" class:apagado={rotuloApagado} class:com-codigo={codigo}
+			>{#if codigo}<span class="codigo">{codigo}</span>{'\u00a0- '}{/if}{rotulo}</span
+		>
 		{#if detalhe}<span class="detalhe">{@render detalhe()}</span>{/if}
 	</span>
 	{#if valor !== null && valor !== ''}
@@ -205,6 +213,18 @@
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+	/* O código ocupa parte da 1ª linha: a 3ª devolve o espaço ao nome. */
+	.rotulo.com-codigo {
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow-wrap: anywhere;
+	}
+	.codigo {
+		white-space: nowrap;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		color: var(--ds-color-neutral-500);
 	}
 	.rotulo.apagado {
 		color: var(--ds-color-neutral-400);

@@ -8,8 +8,8 @@
 	 *   "Maior atraso: N dias" do desktop (pedido de 07/12/2026): o atraso já
 	 *   está em cada etapa ("Venceu há N dias");
 	 * - cartão com as etapas da janela ativa, na ordem do backend (atrasadas,
-	 *   em andamento, próximas). Cada linha: ícone de situação, nome (até 2
-	 *   linhas) e "114.3 · prazo · responsável" (o código da tabela do desktop);
+	 *   em andamento, próximas). Cada linha: ícone de situação, "114.3 - nome"
+	 *   (até 3 linhas, como na tabela do desktop) e "prazo · responsável" embaixo;
 	 *   tocar abre o detalhe da etapa;
 	 * - as demais etapas abertas em "+ N etapas fora do escopo", que abre
 	 *   "Outras etapas" no mesmo cartão ("− Recolher" fecha), como no desktop.
@@ -43,18 +43,22 @@
 	const idDasOutras = `${uid}-outras`;
 </script>
 
-<!-- O código vai no começo da 2ª linha, não na coluna `numero` da LinhaLista:
+<!-- O código vai junto do nome (`codigo`), não na coluna `numero` da LinhaLista:
 	 com ids de 4 dígitos ("2393.32") a coluna + o ícone comiam ~150px e os nomes
 	 das etapas ficavam cortados (prévia de 06/12/2026). -->
 {#snippet linhaDaEtapa(etapa: EtapaPendenteMobile)}
-	<LinhaLista rotulo={etapa.nome} onEscolher={() => onAbrirEtapa(etapa)}>
+	{#snippet detalhe()}
+		{#if etapa.prazo}<span class:perigo={etapa.prazo.perigo}>{etapa.prazo.texto}</span
+			>{/if}{#if etapa.prazo && etapa.responsavel}{' · '}{/if}{etapa.responsavel}
+	{/snippet}
+	<LinhaLista
+		codigo={etapa.codigo}
+		rotulo={etapa.nome}
+		detalhe={etapa.prazo || etapa.responsavel ? detalhe : undefined}
+		onEscolher={() => onAbrirEtapa(etapa)}
+	>
 		{#snippet icone()}
 			<IconeSituacao tipo="etapa" situacao={etapa.situacao} rotulo={ROTULOS_SITUACAO_ETAPA[etapa.situacao]} />
-		{/snippet}
-		{#snippet detalhe()}
-			<span class="codigo"><span class="sr-only">Etapa </span>{etapa.codigo}</span>{#if etapa.prazo}{' · '}<span
-					class:perigo={etapa.prazo.perigo}>{etapa.prazo.texto}</span
-				>{/if}{#if etapa.responsavel}{' · '}{etapa.responsavel}{/if}
 		{/snippet}
 	</LinhaLista>
 {/snippet}
@@ -134,15 +138,12 @@
 		overflow: hidden;
 		overflow-wrap: anywhere;
 	}
-	/* ID do projeto e código da etapa no mesmo tom: o "114" do cabeçalho e o
-	   "114.3" da linha se leem como a mesma numeração do desktop. */
-	.id,
-	.codigo {
+	/* O mesmo tom do código da etapa (`codigo` da LinhaLista): o "114" do cabeçalho
+	   e o "114.3" da linha se leem como a mesma numeração do desktop. */
+	.id {
 		color: var(--ds-color-neutral-500);
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
-	}
-	.id {
 		margin-right: 6px;
 	}
 	.dados {

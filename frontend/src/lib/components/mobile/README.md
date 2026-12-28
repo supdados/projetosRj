@@ -286,7 +286,8 @@ Rótulo 17, valor 17 neutral-600, chevron 7×12 neutral-400, mínimo 50, fio de 
 (some no `:last-child`; ponha as linhas como filhas diretas do cartão). Link com `href`,
 botão com `onEscolher`, texto parado sem os dois.
 
-Props: `rotulo`, `valor?`, `tomValor?: 'padrao' | 'perigo' | 'apagado'`, `href?`,
+Props: `rotulo`, `codigo?` (na mesma linha do rótulo, "3.19 - Nome", em neutral-500), `valor?`,
+`tomValor?: 'padrao' | 'perigo' | 'apagado'`, `href?`,
 `onEscolher?`, `marcada?` (escolha única: rádio + check), `multipla?` (com `marcada`:
 `role="checkbox"`, contêiner `role="group"`), `chevron?`, `desativada?`,
 `semFio?`, snippets `icone?` (22), `detalhe?` (2ª linha 15 neutral-600), `fim?` (avatar,
@@ -381,8 +382,9 @@ rascunho com "Mostrar N projetos" e "Limpar". Saíram em 07/12/2026, a pedido do
 atraso já está em cada etapa). Sem resultado com filtro ou busca, o vazio é o leve com "Limpar
 filtros"; sem filtro, os dois textos do desktop. Lista = um grupo por projeto na ordem do backend
 (`PendentesProjetoMobile`: "ID título" 20 bold, a sigla da área em cinza embaixo, link
-ao projeto), etapas da janela com ícone de situação e "114.3 · Venceu há 12 dias · SUPIM" (o
-código na 2ª linha: na coluna `numero` os ids de 4 dígitos espremiam o nome) e "+ N etapas fora do
+ao projeto), etapas da janela com ícone de situação, "114.3 - Nome da etapa" (`codigo` da
+`LinhaLista`: na coluna `numero` os ids de 4 dígitos espremiam o nome) e, embaixo, "Venceu há 12
+dias · SUPIM", e "+ N etapas fora do
 escopo" / "− Recolher" (mesma memória do desktop, `pendingExpandedProjects`). Etapa abre
 `/projetos/<id>?etapa=<id>` com `interno`; rolagem infinita de 15 em 15.
 
