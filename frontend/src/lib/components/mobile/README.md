@@ -232,7 +232,9 @@ Props: `itens: { valor: T; rotulo; contagem? }[]`, `valor: T`, `onEscolher(valor
 
 ### `AbasDeslizantes` (genérico em `T extends string`)
 O conteúdo das abas de um `ControleSegmentado`, que também troca deslizando para os lados, como as
-páginas do iOS (28/12/2026). Usado no projeto (Resumo | Etapas | Tarefas).
+páginas do iOS (28/12/2026). Usado no projeto (Resumo | Etapas | Tarefas) e na coleção (Resumo |
+Projetos): **toda tela do celular em que um controle de abas troca o painel usa esta peça.** Opção de
+filtro ou de formulário ("Agrupar por", "Convidar por", Vigentes | Todos) não é painel e não desliza.
 
 Nada na tela diz que desliza: sem seta, bolinha, dica nem borda da vizinha. Parado, é só o painel da
 aba no fluxo da página. Tocar na aba segue instantâneo.

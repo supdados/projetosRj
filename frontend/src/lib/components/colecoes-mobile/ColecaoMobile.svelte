@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Detalhe da coleção no celular (até 767px), no molde da página do projeto:
-	 * cabeçalho sóbrio (`ColecaoCabecalhoMobile`) e as abas "Resumo | Projetos N".
+	 * cabeçalho sóbrio (`ColecaoCabecalhoMobile`) e as abas "Resumo | Projetos N",
+	 * que também trocam deslizando o conteúdo (`AbasDeslizantes`).
 	 *   - Resumo (`ColecaoResumoMobile`): andamento das etapas (número-destaque,
 	 *     barra segmentada e legenda), "Atrasadas" e "Próximos prazos" de todos
 	 *     os projetos, tirados do cronograma da coleção;
@@ -40,6 +41,7 @@
 	import CartaoVazio from '$lib/components/mobile/CartaoVazio.svelte';
 	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import ControleSegmentado from '$lib/components/mobile/ControleSegmentado.svelte';
+	import AbasDeslizantes from '$lib/components/mobile/AbasDeslizantes.svelte';
 	import ProjetoCartaoMobile from '$lib/components/projetos-mobile/ProjetoCartaoMobile.svelte';
 	import ColecaoCabecalhoMobile from './ColecaoCabecalhoMobile.svelte';
 	import ColecaoResumoMobile from './ColecaoResumoMobile.svelte';
@@ -95,6 +97,10 @@
 	let controle: AbortController | null = null;
 	let controleDoCronograma: AbortController | null = null;
 	const hojeIso = hojeIsoUtc();
+	const ABAS = [
+		{ valor: 'resumo', rotulo: 'Resumo' },
+		{ valor: 'projetos', rotulo: 'Projetos' }
+	] as const;
 
 	const colecao = $derived(dados?.colecao ?? null);
 	const linhas = $derived(dados?.projetos ?? []);
@@ -288,31 +294,27 @@
 						controla="colecao-aba"
 						valor={aba}
 						onEscolher={escolherAba}
-						itens={[
-							{ valor: 'resumo', rotulo: 'Resumo' },
-							{ valor: 'projetos', rotulo: 'Projetos', contagem: linhas.length }
-						]}
+						itens={[ABAS[0], { ...ABAS[1], contagem: linhas.length }]}
 					/>
 				</div>
-				<div id="colecao-aba-resumo" role="tabpanel" aria-label="Resumo" hidden={aba !== 'resumo'}>
-					{#if aba === 'resumo'}
-						<ColecaoResumoMobile {colecao} {cronograma} {hojeIso} />
-					{/if}
-				</div>
-				<div id="colecao-aba-projetos" role="tabpanel" aria-label="Projetos" hidden={aba !== 'projetos'}>
-					{#if aba === 'projetos'}
-						<ul class="lista">
-							{#each linhas as linha (linha.id)}
-								<li><ProjetoCartaoMobile projeto={projetoDoCartao(linha)} /></li>
-							{/each}
-						</ul>
-						{#if podeAdicionar}
-							<div class="cartao-acao">
-								<LinhaAcaoMobile rotulo="Adicionar projetos" abreDialogo onAcionar={() => (folha = 'adicionar')} />
-							</div>
+				<AbasDeslizantes controla="colecao-aba" abas={ABAS} valor={aba} onEscolher={escolherAba}>
+					{#snippet painel(qual, montada)}
+						{#if montada && qual === 'resumo'}
+							<ColecaoResumoMobile {colecao} {cronograma} {hojeIso} />
+						{:else if montada}
+							<ul class="lista">
+								{#each linhas as linha (linha.id)}
+									<li><ProjetoCartaoMobile projeto={projetoDoCartao(linha)} /></li>
+								{/each}
+							</ul>
+							{#if podeAdicionar}
+								<div class="cartao-acao">
+									<LinhaAcaoMobile rotulo="Adicionar projetos" abreDialogo onAcionar={() => (folha = 'adicionar')} />
+								</div>
+							{/if}
 						{/if}
-					{/if}
-				</div>
+					{/snippet}
+				</AbasDeslizantes>
 			{/if}
 		</section>
 	{:else}
