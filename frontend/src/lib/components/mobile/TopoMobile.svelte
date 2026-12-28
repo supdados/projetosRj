@@ -6,9 +6,10 @@
 	 *
 	 * Título fixo de página ("Projetos") em 28; com `nome`, o que a pessoa
 	 * escreveu (projeto, coleção, usuário) em 22, até 3 linhas; `codigo` põe o
-	 * ID dele antes, em cinza ("3 - Painel DEGASE", como em Pendentes). `detalhe`
-	 * é a linha cinza de baixo; `icone` entra entre a seta e o título. `titulo`
-	 * nulo = carregando (faixa cinza no lugar).
+	 * ID dele antes, em cinza ("3 - Painel DEGASE", como em Pendentes), e a letra
+	 * diminui um pouco se uma palavra teria de ser partida ou se assim o nome
+	 * aparece inteiro (`ajustarTitulo`). `detalhe` é a linha cinza de baixo; `icone`
+	 * entra entre a seta e o título. `titulo` nulo = carregando (faixa cinza no lugar).
 	 *
 	 * A tela começa em `--topo-titulo-mobile` (abaixo do desfoque da barra de
 	 * status, kit).
@@ -17,6 +18,8 @@
 	 *   <TopoMobile titulo="Projetos" voltar={{ rotulo: 'Voltar para o Início', href: `${base}/dashboard` }} />
 	 */
 	import type { Snippet } from 'svelte';
+	import { ajustarTitulo } from '$lib/actions/ajustarTitulo';
+	import { trechosDoNome } from '$lib/utils/tituloDoTopo';
 	import BotaoIconeMobile from './BotaoIconeMobile.svelte';
 
 	interface Props {
@@ -34,10 +37,13 @@
 
 	let { titulo, tituloId, voltar, nome = false, codigo, icone, detalhe, acoes }: Props = $props();
 
-	// O ID vai preso à 1ª palavra: solto, uma palavra comprida desceria e o deixaria
-	// sozinho na 1ª linha. A que não cabe ao lado dele quebra com hífen (`.inicio`).
-	const nomeLimpo = $derived((titulo ?? '').trim());
-	const fimDaPrimeira = $derived(nomeLimpo.search(/\s|$/));
+	const trechos = $derived(codigo === undefined || titulo === null ? null : trechosDoNome(titulo));
+	let comCodigo = $state<HTMLElement>();
+
+	$effect(() => {
+		// `trechos`: nome editado mede de novo.
+		if (comCodigo && trechos) return ajustarTitulo(comCodigo);
+	});
 </script>
 
 <div class="topo-mobile" class:alto={Boolean(icone || detalhe)}>
@@ -46,12 +52,15 @@
 	<div class="textos">
 		{#if titulo === null}
 			<span class="cinza" aria-hidden="true"></span>
-		{:else}
-			<h1 class="titulo" class:nome id={tituloId}>
-				{#if codigo === undefined}{titulo}{:else}<span class="inicio"
-						><span class="codigo">{codigo}</span>{'\u00a0-\u00a0'}{nomeLimpo.slice(0, fimDaPrimeira)}</span
-					>{nomeLimpo.slice(fimDaPrimeira)}{/if}
+		{:else if trechos}
+			<h1 class="titulo com-codigo" class:nome id={tituloId} bind:this={comCodigo}>
+				<span class="inicio"><span class="codigo">{codigo}</span>{'\u00a0-\u00a0'}</span
+				>{#each trechos as { texto, hifen, depoisDaBarra }}{#if depoisDaBarra}<wbr />{/if}{#if hifen}<span
+							class="comprida">{texto}</span
+						>{:else}{texto}{/if}{/each}
 			</h1>
+		{:else}
+			<h1 class="titulo" class:nome id={tituloId}>{titulo}</h1>
 		{/if}
 		{#if detalhe}<div class="detalhe">{@render detalhe()}</div>{/if}
 	</div>
@@ -99,16 +108,27 @@
 		letter-spacing: 0;
 		overflow-wrap: anywhere;
 	}
+	/* `--corpo` vem de `ajustarTitulo`, só no título com ID. */
 	.titulo.nome {
-		font-size: 22px;
-		line-height: 27px;
+		font-size: var(--corpo, 22px);
+		line-height: calc(var(--corpo, 22px) + 5px);
 		display: -webkit-box;
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
+	/* Entra 4 no vão das ações: "2406 - Desenvolvimento" passava por 1 px. */
+	.com-codigo {
+		margin-right: -4px;
+	}
+	/* O ID vai preso à 1ª palavra: solto, uma comprida desceria e o deixaria sozinho
+	   na 1ª linha. O espaço que não quebra não basta: depois do "-" a linha quebra. */
 	.inicio {
+		white-space: nowrap;
+	}
+	/* Último recurso: a palavra não cabe nem na letra menor. */
+	.titulo:global(.com-hifen) .comprida {
 		-webkit-hyphens: auto;
 		hyphens: auto;
 	}
@@ -121,8 +141,8 @@
 	/* Tela estreita (iPhone SE antigo): a palavra longa cabe inteira. */
 	@media (max-width: 359px) {
 		.titulo.nome {
-			font-size: 18px;
-			line-height: 23px;
+			font-size: var(--corpo, 18px);
+			line-height: calc(var(--corpo, 18px) + 5px);
 		}
 	}
 	.detalhe {

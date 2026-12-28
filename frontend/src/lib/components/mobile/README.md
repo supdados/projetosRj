@@ -24,8 +24,10 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
 - **Topo da tela (22/12/2026):** toda tela fora do Início tem a seta de voltar e o título NA MESMA LINHA,
   com as ações à direita: `TopoMobile`. A seta nunca fica sozinha. Título de página em 28; nome escrito por
   alguém (projeto, coleção, usuário) em 22, até 3 linhas (`nome`). No projeto, com o ID antes, em cinza
-  ("3 - Painel DEGASE", `codigo`), preso à 1ª palavra para nunca ficar sozinho numa linha: a palavra que
-  não cabe ao lado dele quebra com hífen. Na Busca, o campo faz o papel do título.
+  ("3 - Painel DEGASE", `codigo`), preso à 1ª palavra para nunca ficar sozinho numa linha. Com `codigo`, a
+  letra é a maior entre 22, 20 e 18 (até 359px: 18, 17 e 16) que não parte palavra e mostra o nome inteiro;
+  se nenhum tamanho evita o "…", fica o maior que não parte palavra. Hífen só na palavra que não cabe nem no
+  menor (`utils/tituloDoTopo`, medido por `actions/ajustarTitulo` antes da primeira pintura). Na Busca, o campo faz o papel do título.
   A tela usa `padding-top: var(--topo-titulo-mobile)` (= área segura + 24). O Safari do iOS 26 desenha sob
   a barra de status uma borda suave (desfoque) que avança ~20px página adentro mesmo parada; com
   o título a 10–12px o alto das letras ficava embaçado (07/12). Topo
