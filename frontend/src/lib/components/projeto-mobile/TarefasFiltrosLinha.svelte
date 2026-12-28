@@ -3,19 +3,17 @@
 	 * Topo da aba Tarefas do projeto no celular (desenho 6B): fileira com o botão
 	 * de ajustes (selo = campos filtrados) e as pílulas rápidas liga/desliga
 	 * "Minhas", "Alta prioridade" e "Criadas por mim" — o mesmo estado da folha
-	 * "Filtros". Com filtro ligado, embaixo: "4 de 26 tarefas · Limpar" (sem o
-	 * "Limpar" quando nada sobrou: o cartão de vazio já oferece "Limpar filtros").
+	 * "Filtros". Sem linha de contagem: limpa-se desligando as pílulas ou na folha.
 	 *
 	 * Sem usuário conhecido (`meuId` null), "Minhas", "Criadas por mim" e "Para
 	 * eu validar" somem.
 	 *
-	 * A página Tarefas reusa só a fileira (`semResultado`), com outras pílulas
+	 * A página Tarefas reusa a fileira com outras pílulas
 	 * (`pilulas`: "Minhas", "Para eu validar", "Alta prioridade") e o selo
-	 * somando a área (`selo`); a linha de contagem dela tem o botão de agrupar.
+	 * somando a área (`selo`).
 	 *
 	 * Exemplo:
-	 *   <TarefasFiltrosLinha {filtros} {meuId} mostradas={4} total={26}
-	 *     onAjustes={() => (folha = true)} onMudar={aplicar} onLimpar={limpar} />
+	 *   <TarefasFiltrosLinha {filtros} {meuId} onAjustes={() => (folha = true)} onMudar={aplicar} />
 	 */
 	import BotaoAjustesFiltro from '$lib/components/mobile/BotaoAjustesFiltro.svelte';
 	import PilulaFiltro from '$lib/components/mobile/PilulaFiltro.svelte';
@@ -27,7 +25,6 @@
 		alternarMinhas,
 		contarCamposAtivos,
 		minhasAtiva,
-		textoDoResultado,
 		type FiltrosDeTarefas
 	} from '$lib/utils/filtrosTarefasMobile';
 
@@ -37,30 +34,21 @@
 	interface Props {
 		filtros: FiltrosDeTarefas;
 		meuId: number | null;
-		mostradas: number;
-		total: number;
 		onAjustes: () => void;
 		onMudar: (filtros: FiltrosDeTarefas) => void;
-		onLimpar: () => void;
 		/** Pílulas, na ordem (padrão: as da aba do projeto). */
 		pilulas?: readonly PilulaDeTarefas[];
 		/** Selo por fora (ex.: + área na página Tarefas); padrão: campos de `filtros`. */
 		selo?: number;
-		/** Só a fileira, sem a linha "N de M · Limpar" (a página Tarefas tem a dela). */
-		semResultado?: boolean;
 	}
 
 	let {
 		filtros,
 		meuId,
-		mostradas,
-		total,
 		onAjustes,
 		onMudar,
-		onLimpar,
 		pilulas = ['minhas', 'alta', 'criadas'],
-		selo: seloDeFora,
-		semResultado = false
+		selo: seloDeFora
 	}: Props = $props();
 
 	const selo = $derived(seloDeFora ?? contarCamposAtivos(filtros));
@@ -98,16 +86,6 @@
 	{/each}
 </div>
 
-{#if selo > 0 && !semResultado}
-	<p class="resultado" aria-live="polite">
-		<span>{textoDoResultado(mostradas, total)}</span>
-		{#if mostradas > 0}
-			<span aria-hidden="true">·</span>
-			<button type="button" class="limpar" onclick={onLimpar}>Limpar</button>
-		{/if}
-	</p>
-{/if}
-
 <style>
 	/* Vai de borda a borda (rola por baixo da margem de 20); o respiro de 6 em
 	   cima e embaixo cabe o selo e o alvo de toque de 44 das pílulas. O -6 no
@@ -125,36 +103,5 @@
 	}
 	.fileira::-webkit-scrollbar {
 		display: none;
-	}
-	.resultado {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		min-height: 20px;
-		margin: 8px 0 0;
-		font-size: 13px;
-		line-height: 18px;
-		color: var(--ds-color-neutral-600);
-		font-variant-numeric: tabular-nums;
-	}
-	.limpar {
-		position: relative;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--ds-color-primary-600);
-		font: inherit;
-		font-weight: 500;
-	}
-	/* Alvo de toque de 44px sem empurrar a linha. */
-	.limpar::after {
-		content: '';
-		position: absolute;
-		inset: -13px -10px;
-	}
-	.limpar:focus-visible {
-		outline: 3px solid var(--ds-color-focus-ring);
-		outline-offset: 2px;
-		border-radius: 4px;
 	}
 </style>

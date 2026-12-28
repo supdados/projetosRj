@@ -280,7 +280,6 @@
 					{selo}
 					onAjustes={() => (folha = 'filtros')}
 					onMudar={mudarFiltros}
-					onLimpar={limpar}
 				/>
 			</div>
 		{/if}

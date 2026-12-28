@@ -12,6 +12,7 @@
 	 * Dados: o MESMO detalhe da página (`GET /api/projetos/<id>/detalhe`, com o
 	 * cache SWR dela). As mutações chamam os endpoints do desktop e pedem
 	 * `onRecarregar` (a cascata de datas e os derivados são do servidor).
+	 * Sem cache, `ProjetoEsqueleto` guarda o lugar da tela até o detalhe chegar.
 	 * Permissões: só quem edita (`permissions.can_edit`) e com o projeto fora de
 	 * Finalizado vê as ações de criar e mudar (`projetoEditavel`, o inverso do
 	 * `fieldsLocked` do desktop). Para os outros o "+" da barra nem aparece, como
@@ -28,6 +29,7 @@
 	import AbasDeslizantes from '$lib/components/mobile/AbasDeslizantes.svelte';
 	import ProjetoCabecalho from './ProjetoCabecalho.svelte';
 	import ProjetoAcoesMobile from './ProjetoAcoesMobile.svelte';
+	import ProjetoEsqueleto from './ProjetoEsqueleto.svelte';
 	import ProjetoResumo from './ProjetoResumo.svelte';
 	import ProjetoEtapasAba from './ProjetoEtapasAba.svelte';
 	import EtapaMobile from './EtapaMobile.svelte';
@@ -58,6 +60,7 @@
 		lerVista,
 		origemDoVoltar,
 		origemLembradaDoVoltar,
+		telaSemDados,
 		type AbaDoProjeto,
 		type VistaDoProjeto
 	} from '$lib/utils/projetoMobileVista';
@@ -298,7 +301,12 @@
 	});
 </script>
 
-{#if !dados}
+{#if !dados && telaSemDados(vista, estado) === 'projeto'}
+	<div class="tela">
+		<ProjetoEsqueleto {projetoId} aba={vista.aba} {hrefDoVoltar} />
+	</div>
+{:else if !dados}
+	<!-- Falha, ou link que abre direto numa etapa ou tarefa: o formato do Resumo não serve. -->
 	<div class="tela">
 		<TopoMobile titulo={estado === 'error' ? 'Projeto' : null} voltar={{ rotulo: 'Voltar', href: hrefDoVoltar }} />
 		{#if estado === 'error'}

@@ -134,11 +134,12 @@ describe('camposDaFicha', () => {
 		expect(valorDe(ficha({ ...SEM_EEGD, objetivo_descricao: '1- X' }), 'EEGD')).toBeUndefined();
 	});
 
-	it('os campos fixos vazios dizem "Não informado"', () => {
+	it('os campos fixos vazios dizem "Não informado"; a prioridade, "Sem prioridade"', () => {
 		const campos = ficha({ prioridade: null, delivery_type: null, sei_processes: [], sei_process: null }, null);
-		for (const rotulo of ['Prioridade', 'Tipo de entrega', 'Processo SEI', 'Período']) {
+		for (const rotulo of ['Tipo de entrega', 'Processo SEI', 'Período']) {
 			expect(valorDe(campos, rotulo), rotulo).toMatchObject({ valor: 'Não informado', vazio: true });
 		}
+		expect(valorDe(campos, 'Prioridade')).toMatchObject({ valor: 'Sem prioridade', vazio: true });
 	});
 
 	it('vários processos SEI: o primeiro e "+N"; sem a lista, o campo antigo', () => {

@@ -31,6 +31,15 @@ export function peekProjects(query: ProjectsListQuery = {}): ProjectsListData | 
 	return projectsCache.peek(buildQuery(query));
 }
 
+/** O projeto em alguma lista já carregada, ou null (síncrono; pode estar desatualizado). */
+export function peekProjetoListado(projectId: number): Project | null {
+	for (const lista of projectsCache.valores()) {
+		const achado = lista.projetos.find((projeto) => projeto.id === projectId);
+		if (achado) return achado;
+	}
+	return null;
+}
+
 /**
  * Analisa um CSV (Admin) sem persistir nada: devolve delimitador, total de
  * linhas, as colunas com o campo sugerido pelo matching do backend e o catálogo

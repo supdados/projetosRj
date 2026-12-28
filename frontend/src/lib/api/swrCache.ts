@@ -16,6 +16,8 @@
 export interface SwrCache<T> {
 	/** Ultimo dado bom da chave, ou null se nunca carregado. */
 	peek(key: string): T | null;
+	/** Todos os dados bons guardados, dos mais recentes para os mais antigos. */
+	valores(): T[];
 	/** Grava o dado fresco da chave (chamar apenas em sucesso de fetch). */
 	store(key: string, value: T): void;
 	/**
@@ -31,7 +33,9 @@ export function createSwrCache<T>(): SwrCache<T> {
 	const entries = new Map<string, T>();
 	return {
 		peek: (key: string): T | null => entries.get(key) ?? null,
+		valores: (): T[] => [...entries.values()].reverse(),
 		store: (key: string, value: T): void => {
+			entries.delete(key);
 			entries.set(key, value);
 		},
 		invalidate: (): void => {
