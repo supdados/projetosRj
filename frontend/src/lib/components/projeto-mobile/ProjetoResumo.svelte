@@ -1,36 +1,46 @@
 <script lang="ts">
 	/**
-	 * Aba "Resumo" do projeto no celular: cartão de progresso (barra, "N de M
-	 * etapas", "N vencidas") com a próxima etapa, cartão de detalhes (Prioridade,
-	 * Tipo de entrega, Processo SEI, Período — só leitura nesta versão) e a
-	 * descrição cortada em 3 linhas com "Ler mais".
+	 * Aba "Resumo" do projeto no celular (proposta A, "Objeto", de 28/12/2026):
+	 *
+	 * 1. `ProjetoAndamento`: "18 de 22", o objeto 3D do tipo de entrega e um
+	 *    tijolo por etapa;
+	 * 2. as etapas que pedem ação: "Vencidas"; sem elas, "Em andamento"; sem
+	 *    elas, "A fazer" (`secaoDoResumo`). Até 3 linhas; "Ver todas (N)" leva à
+	 *    aba Etapas, que começa pelo mesmo grupo. Tudo concluído: sem a seção;
+	 * 3. detalhes (Prioridade, Tipo de entrega, Processo SEI, Período, só
+	 *    leitura) e a descrição cortada em 3 linhas com "Ler mais".
+	 *
+	 * Exemplo:
+	 *   <ProjetoResumo {dados} {codigos} {hojeIso} onAbrirEtapa={abrirEtapa}
+	 *     onVerTodas={verTodasAsEtapas} />
 	 */
-	import BarraProgressoEtapas from '$lib/components/mobile/BarraProgressoEtapas.svelte';
 	import IconeSituacao from '$lib/components/mobile/IconeSituacao.svelte';
+	import LinhaAcaoMobile from '$lib/components/mobile/LinhaAcaoMobile.svelte';
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
+	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
+	import ProjetoAndamento from './ProjetoAndamento.svelte';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
 	import { prioridadeLabel } from '$lib/utils/taskLabels';
-	import {
-		contagemDoProgresso,
-		dataCurta,
-		periodoDoProjeto,
-		proximaEtapa
-	} from '$lib/utils/etapasMobile';
+	import { periodoDoProjeto, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
+	import { ETAPAS_A_VISTA, prazoNoResumo, secaoDoResumo } from '$lib/utils/resumoProjetoMobile';
 	import type { EtapaDetail, ProjectDetailData } from '$lib/types/projectDetail';
 
 	interface Props {
 		dados: ProjectDetailData;
+		/** Código de cada etapa ("3.19"), por id (`codigosDasEtapas`). */
+		codigos: ReadonlyMap<number, string>;
 		hojeIso: string;
 		onAbrirEtapa: (etapaId: number) => void;
+		/** "Ver todas (N)": a aba Etapas. */
+		onVerTodas: () => void;
 	}
 
-	let { dados, hojeIso, onAbrirEtapa }: Props = $props();
+	let { dados, codigos, hojeIso, onAbrirEtapa, onVerTodas }: Props = $props();
 
 	const NAO_INFORMADO = 'Não informado';
 
 	const projeto = $derived(dados.project);
-	const progresso = $derived(contagemDoProgresso(dados.etapas, hojeIso));
-	const proxima = $derived<EtapaDetail | null>(proximaEtapa(dados.etapas, hojeIso));
+	const secao = $derived(secaoDoResumo(dados.etapas, hojeIso));
 	// Rótulo pelo valor gravado ("media" → "Média"), como o chip do desktop
 	// (`ProjectHeader`), sem depender da lista de opções do detalhe.
 	const prioridade = $derived(prioridadeLabel(projeto.prioridade) ?? '');
@@ -54,38 +64,45 @@
 		if (!descricaoEl || descricaoAberta) return;
 		descricaoCortada = descricaoEl.scrollHeight > descricaoEl.clientHeight + 1;
 	});
-
-	function textoDaProxima(etapa: EtapaDetail): string {
-		const nome = etapa.descricao?.trim() || 'Etapa sem nome';
-		return etapa.data_fim ? `${nome}, até ${dataCurta(etapa.data_fim, hojeIso)}` : nome;
-	}
 </script>
 
-<div class="resumo">
-	<section class="cartao" aria-label="Progresso das etapas">
-		<div class="progresso">
-			<BarraProgressoEtapas
-				concluidas={progresso.concluidas}
-				total={progresso.total}
-				vencidas={progresso.vencidas}
-			/>
-		</div>
-		{#if proxima}
-			{@const etapa = proxima}
-			<button type="button" class="proxima" onclick={() => onAbrirEtapa(etapa.id)}>
-				<IconeSituacao tipo="etapa" situacao={situacaoDaEtapa(etapa, hojeIso)} />
-				<span class="proxima-textos">
-					<span class="proxima-rotulo">Próxima etapa</span>
-					<span class="proxima-nome">{textoDaProxima(etapa)}</span>
-				</span>
-				<svg class="chevron" viewBox="0 0 7 12" width="7" height="12" aria-hidden="true">
-					<path d="M1 1l5 5-5 5" />
-				</svg>
-			</button>
-		{/if}
-	</section>
+{#snippet linhaDaEtapa(etapa: EtapaDetail)}
+	{@const prazo = prazoNoResumo(etapa, hojeIso)}
+	{@const siglas = siglasDosResponsaveis(etapa)}
+	{#snippet detalhe()}
+		{#if prazo}<span class:perigo={prazo.perigo}>{prazo.texto}</span>{/if}{prazo && siglas ? ' · ' : ''}{siglas}
+	{/snippet}
+	<LinhaLista
+		codigo={codigos.get(etapa.id)}
+		rotulo={etapa.descricao?.trim() || 'Etapa sem nome'}
+		detalhe={prazo || siglas ? detalhe : undefined}
+		onEscolher={() => onAbrirEtapa(etapa.id)}
+	>
+		{#snippet icone()}<IconeSituacao tipo="etapa" situacao={situacaoDaEtapa(etapa, hojeIso)} />{/snippet}
+	</LinhaLista>
+{/snippet}
 
-	<section class="cartao" aria-label="Detalhes do projeto">
+<div class="resumo">
+	<ProjetoAndamento etapas={dados.etapas} tipoDeEntrega={projeto.delivery_type} {hojeIso} />
+
+	{#if secao}
+		<section class="secao" aria-labelledby="projeto-resumo-etapas">
+			<TituloDoGrupo
+				id="projeto-resumo-etapas"
+				rotulo={secao.rotulo}
+				contagem={secao.etapas.length}
+				perigo={secao.grupo === 'vencidas'}
+			/>
+			<div class="cartao">
+				{#each secao.etapas.slice(0, ETAPAS_A_VISTA) as etapa (etapa.id)}{@render linhaDaEtapa(etapa)}{/each}
+				{#if secao.etapas.length > ETAPAS_A_VISTA}
+					<LinhaAcaoMobile rotulo={`Ver todas (${secao.etapas.length})`} mais={false} onAcionar={onVerTodas} />
+				{/if}
+			</div>
+		</section>
+	{/if}
+
+	<section class="cartao detalhes" class:afastado={secao} aria-label="Detalhes do projeto">
 		<LinhaLista
 			rotulo="Prioridade"
 			valor={prioridade || NAO_INFORMADO}
@@ -136,66 +153,25 @@
 		background: var(--ds-color-neutral-0);
 		overflow: hidden;
 	}
-	/* "SEI-430001/005096/2023" cabe inteiro ao lado de "Processo SEI". */
-	.cartao :global(.valor) {
-		max-width: 68%;
+	/* "SEI-430001/005096/2023" cabe ao lado de "Processo SEI" a partir de 390 de
+	   largura; em tela mais estreita o valor desce inteiro para a 2ª linha. */
+	.detalhes :global(.linha) {
+		flex-wrap: wrap;
+		row-gap: 2px;
 	}
-	.progresso {
-		padding: 16px 16px 14px;
+	.detalhes :global(.textos) {
+		flex: 1 0 auto;
 	}
-	.proxima {
-		position: relative;
-		width: 100%;
-		min-height: 64px;
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 10px 16px 14px;
-		border: 0;
-		background: transparent;
-		color: var(--ds-color-neutral-900);
-		font: inherit;
-		text-align: left;
+	.detalhes :global(.valor) {
+		max-width: 100%;
 	}
-	.proxima::before {
-		content: '';
-		position: absolute;
-		top: 0;
-		left: 16px;
-		right: 16px;
-		height: 1px;
-		background: var(--fio-mobile);
-		transform: scaleY(var(--fio-escala));
-		transform-origin: top;
+	/* 24 em volta da seção de etapas; 12 entre os outros cartões. */
+	.secao,
+	.afastado {
+		margin-top: 12px;
 	}
-	.proxima:active {
-		background: var(--ds-color-neutral-50);
-	}
-	.proxima-textos {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.proxima-rotulo {
-		font-size: 15px;
-		line-height: 20px;
-		color: var(--ds-color-neutral-600);
-	}
-	.proxima-nome {
-		font-size: 17px;
-		line-height: 22px;
-	}
-	.chevron {
-		flex: none;
-		color: var(--ds-color-neutral-400);
-	}
-	.chevron path {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
+	.perigo {
+		color: var(--ds-color-danger-600);
 	}
 	.descricao {
 		padding: 14px 16px;
@@ -224,7 +200,6 @@
 		font: inherit;
 		font-size: 17px;
 	}
-	.proxima:focus-visible,
 	.ler-mais:focus-visible {
 		outline: 3px solid var(--ds-color-focus-ring);
 		outline-offset: -3px;

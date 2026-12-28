@@ -53,7 +53,7 @@ misturas da régua `neutral`/`primary` (sem hex novo) e valem só no celular: os
 | `--fundo-mobile` | `#eff1f3` = `color-mix(in oklab, neutral-50 40%, neutral-100)` | fundo da tela: `body`, faixa da barra de status, `theme-color`, topos fixos (Início, Busca), folhas de página (`FolhaPagina`, Novo projeto), véu do menu de criar (a 82%) |
 | cartão | `#ffffff` (`--ds-color-neutral-0`) | cartões e listas; sem sombra |
 | `--bloco-mobile` | `#f6f7f8` = `neutral-50` | bloco dentro do cartão ("Total"/"Com atraso" do Início) |
-| `--campo-mobile` | `#e4e7ea` = `color-mix(in oklab, neutral-100 70%, neutral-200)` | campo de busca, trilho do `ControleSegmentado` e da `BarraProgressoEtapas`, selo de contagem |
+| `--campo-mobile` | `#e4e7ea` = `color-mix(in oklab, neutral-100 70%, neutral-200)` | campo de busca, trilho do `ControleSegmentado`, selo de contagem |
 | `--fio-mobile` | `#c7cdd2` = `color-mix(in oklab, neutral-200 50%, neutral-300)` | fio entre linhas, sempre com **1 pixel físico** |
 | `--selecao-mobile` | `#e6f4ff` = `color-mix(in srgb, primary-100 75%, neutral-0)` | aba ativa da `BarraAbasMobile` |
 | `--sombra-flutuante-mobile` | aresta `0 0 0 .5px` 6% + `0 1px 2px` 6% + `0 8px 24px` 10%, em `neutral-900` | a ÚNICA sombra do que flutua: barra de abas e "+" (sem halo azul), círculos do menu de criar, `AvisoMobile`, `BotaoAcaoRodape`, erro do rodapé da tarefa |
@@ -326,22 +326,6 @@ Círculo 36 branco, borda neutral-200 (alvo 44). Props: `rotulo` (aria-label), `
 <BotaoIconeMobile icone="mais" rotulo="Mais ações" abre="menu" onToque={abrirMenu} />
 ```
 
-### `BarraProgressoEtapas`
-6pt, raio 3, trilho `--campo-mobile`, preenchimento primary-600; legenda 13 "N de M etapas" e
-"N vencidas" (vermelho semibold) ou "No prazo". Conta em `$lib/utils/progressoEtapas`.
-Props: `concluidas`, `total`, `vencidas` (`number | null`), `atrasado?` (`boolean | null`).
-Sem o número de vencidas (`vencidas={null}`, cartão da lista de Projetos: a API só diz SE o
-projeto está atrasado) a direita vem de `atrasado`: "Com atraso" (vermelho), "No prazo" ou
-nada (`null`, ainda não se sabe). `legenda?: { etapas; prazo; atrasado }` troca só os textos
-(resumo do detalhe da coleção: "55 de 110 etapas concluídas" · "40 atrasadas",
-`legendaDoAndamento` em `$lib/utils/colecoesMobile`).
-
-```svelte
-<BarraProgressoEtapas concluidas={8} total={13} vencidas={4} />
-<BarraProgressoEtapas concluidas={6} total={15} vencidas={null} atrasado={true} />
-<BarraProgressoEtapas concluidas={55} total={110} vencidas={40} legenda={legendaDoAndamento(colecao)} />
-```
-
 ### `CampoBuscaMobile`
 Busca do topo das listas (desenho de Projetos): 40 de altura, raio 12, `--campo-mobile`, lupa e "×"
 para limpar; Enter fecha o teclado. `bind:valor`, `placeholder`, `rotulo?`. Quem usa filtra.
@@ -582,6 +566,24 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
 - **Áreas da etapa**: Nova etapa e Editar etapa aceitam várias áreas (`EscolherAreaFolha` em
   escolha múltipla com caixa, "OK" apagado sem nenhuma, as marcadas ao abrir no topo; regras em
   `$lib/utils/areasDaEtapaMobile`). A `AcoesDoDetalheFolha` recebe `itens` (`itensDaFolha`).
+
+## Resumo do projeto (`projeto-mobile/ProjetoResumo`)
+
+Proposta A, "Objeto", escolhida em 28/12/2026 (só no celular). No topo, embaixo do nome, vai a sigla
+da área responsável (`siglaDaAreaDoCartao`, a do cartão da lista), não o texto antigo de órgão.
+Regras em `$lib/utils/resumoProjetoMobile`.
+
+- `ProjetoAndamento`: "18 de 22" (44 + 22), "Etapas concluídas" e o objeto 3D de 108 do tipo de
+  entrega (`objetoDoProjeto`: Sistema = Serviço digital, Painel = Dados, Fluxo Processual =
+  Tramitação, Norma = Processos, Instrumento de parceria = Integração; "Outro" ou sem tipo = a
+  pasta de `static/img/projetos`). Embaixo, um tijolo por etapa na ordem do projeto (azul
+  concluída, vermelho vencida, cinza o resto); acima de 30 etapas, a barra contínua, uma faixa por
+  situação (`pecasDoProgresso`). Sem etapas: `CartaoVazio` com o objeto, nunca "0 de 0".
+- Etapas que pedem ação (`secaoDoResumo`): "Vencidas"; sem elas, "Em andamento"; sem elas, "A
+  fazer"; tudo concluído, sem a seção. Prazo mais antigo primeiro, até 3 linhas "3.19 - Nome" e
+  "Venceu há 160 dias · SUPDADOS"; "Ver todas (N)" abre a aba Etapas do alto (o mesmo grupo é o
+  primeiro de lá).
+- Detalhes (Prioridade, Tipo de entrega, Processo SEI, Período) e a descrição com "Ler mais".
 
 ## "⋯" do detalhe do projeto (`projeto-mobile/ProjetoAcoesMobile`)
 

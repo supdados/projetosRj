@@ -260,8 +260,8 @@ export interface ProjetoPendenteMobile {
 	outras: EtapaPendenteMobile[];
 }
 
-/** "Venceu há 12 dias" (o tooltip da marca "Atrasada" do desktop). */
-function textoDoVencimento(dias: number): string {
+/** "Venceu há 12 dias" (o tooltip da marca "Atrasada" do desktop); também no Resumo do projeto. */
+export function textoDoVencimento(dias: number): string {
 	const n = Math.max(1, dias);
 	return `Venceu há ${numeroBr(n)} ${n === 1 ? 'dia' : 'dias'}`;
 }

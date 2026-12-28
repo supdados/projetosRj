@@ -63,6 +63,7 @@
 		type AbaDoProjeto,
 		type VistaDoProjeto
 	} from '$lib/utils/projetoMobileVista';
+	import { siglaDaAreaDoCartao } from '$lib/utils/projetosMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import type { ProjectDetailData } from '$lib/types/projectDetail';
 
@@ -91,7 +92,8 @@
 	const etapaAberta = $derived(
 		vista.etapaId === null || !dados ? null : (dados.etapas.find((e) => e.id === vista.etapaId) ?? null)
 	);
-	const area = $derived((projeto?.orgao ?? '').trim() || projeto?.orgao_sigla || '');
+	// A área responsável, como no cartão da lista (o texto antigo de órgão só sem ela).
+	const area = $derived(projeto ? siglaDaAreaDoCartao(projeto) : '');
 	// Código de cada etapa ("114.3"), contado sobre TODAS, como a tabela do desktop.
 	const codigos = $derived(dados ? codigosDasEtapas(projetoId, dados.etapas) : new Map<number, string>());
 	const etapasParaTarefa = $derived(dados ? etapasParaNovaTarefa(projetoId, dados.etapas) : []);
@@ -128,6 +130,14 @@
 
 	function escolherAba(aba: AbaDoProjeto): void {
 		void irPara({ aba }, true);
+	}
+
+	/** "Ver todas" do Resumo: a aba Etapas do alto, onde o mesmo grupo vem primeiro. */
+	async function verTodasAsEtapas(): Promise<void> {
+		await irPara({ aba: 'etapas' }, true);
+		window.scrollTo(0, 0);
+		// A linha tocada saiu da tela com o foco: ele segue na aba aberta.
+		document.querySelector<HTMLElement>('[aria-controls="projeto-aba-etapas"]')?.focus({ preventScroll: true });
 	}
 
 	function abrirEtapa(etapaId: number): void {
@@ -354,7 +364,13 @@
 
 		<div id="projeto-aba-resumo" role="tabpanel" aria-label="Resumo" hidden={vista.aba !== 'resumo'}>
 			{#if vista.aba === 'resumo'}
-				<ProjetoResumo {dados} {hojeIso} onAbrirEtapa={abrirEtapa} />
+				<ProjetoResumo
+					{dados}
+					{codigos}
+					{hojeIso}
+					onAbrirEtapa={abrirEtapa}
+					onVerTodas={() => void verTodasAsEtapas()}
+				/>
 			{/if}
 		</div>
 		<div id="projeto-aba-etapas" role="tabpanel" aria-label="Etapas" hidden={vista.aba !== 'etapas'}>

@@ -12,7 +12,6 @@ import {
 	ordemComNovaEtapa,
 	periodoDoProjeto,
 	posicaoDaEtapa,
-	proximaEtapa,
 	proximoPasso,
 	siglasDosResponsaveis,
 	textoDoAtraso,
@@ -66,17 +65,9 @@ describe('agruparEtapas', () => {
 	});
 });
 
-describe('contagemDoProgresso e proximaEtapa', () => {
+describe('contagemDoProgresso', () => {
 	it('conta concluídas, total e vencidas só do fluxo', () => {
 		expect(contagemDoProgresso(PROJETO_114, HOJE)).toEqual({ concluidas: 1, total: 4, vencidas: 2 });
-	});
-
-	it('próxima etapa é a primeira por concluir dentro do prazo', () => {
-		expect(proximaEtapa(PROJETO_114, HOJE)?.id).toBe(6531);
-	});
-
-	it('sem etapa no prazo não há próxima', () => {
-		expect(proximaEtapa(PROJETO_114.slice(0, 3), HOJE)).toBeNull();
 	});
 });
 

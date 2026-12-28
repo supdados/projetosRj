@@ -1,8 +1,8 @@
 /**
  * Regras PURAS das etapas no Detalhe do projeto mobile
  * (`components/projeto-mobile/`): grupos da aba Etapas, legenda de cada linha,
- * progresso e próxima etapa do Resumo, posição "Etapa X de N", atraso, o
- * próximo passo do fluxo (`iniciada` → `done`) e a ordem ao inserir uma etapa.
+ * progresso do Resumo, posição "Etapa X de N", atraso, o próximo passo do
+ * fluxo (`iniciada` → `done`) e a ordem ao inserir uma etapa.
  *
  * A situação vem de `situacaoDaEtapa` (`utils/situacaoMobile.ts`): concluída =
  * `done`; vencida = fim antes de hoje (regra de `services/atraso.py`); em
@@ -87,17 +87,6 @@ export function contagemDoProgresso(
 		total: fluxo.length,
 		vencidas: fluxo.filter((etapa) => etapaVencida(etapa, hojeIso)).length
 	};
-}
-
-/**
- * Próxima etapa do Resumo: a primeira, na ordem do projeto, ainda por
- * concluir e dentro do prazo (as vencidas já têm o número vermelho ao lado).
- * `null` quando não sobra nenhuma assim.
- */
-export function proximaEtapa<T extends EtapaDoFluxo>(etapas: readonly T[], hojeIso: string): T | null {
-	return (
-		etapasDoFluxo(etapas).find((etapa) => !etapa.done && !etapaVencida(etapa, hojeIso)) ?? null
-	);
 }
 
 /** "Etapa X de N": posição entre as etapas de fluxo; `null` se o id não é de fluxo. */
