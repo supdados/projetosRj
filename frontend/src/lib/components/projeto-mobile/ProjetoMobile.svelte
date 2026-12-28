@@ -227,15 +227,16 @@
 		if (podeEditar) novaEtapaAberta = true;
 	}
 
-	/** "Importar modelo" da aba Etapas (no desktop, o botão da seção Etapas). */
+	/** "Importar modelo" do "⋯" e do vazio da aba Etapas (no desktop, o botão da seção Etapas). */
 	function abrirImportarModelo(): void {
 		if (podeEditar) importarAberto = true;
 	}
 
-	/** Como o desktop: fecha, recarrega e conta as etapas que o servidor criou. */
+	/** Como o desktop: fecha, recarrega e conta as etapas criadas; daqui vai para elas. */
 	async function aoImportarModelo(criadas: number): Promise<void> {
 		importarAberto = false;
 		await onRecarregar();
+		if (vista.aba !== 'etapas') await irPara({ aba: 'etapas' }, true);
 		avisoMobile.mostrar({ texto: avisoDaImportacao(criadas) });
 	}
 
@@ -427,6 +428,7 @@
 		{dados}
 		onFechar={() => (acoesAbertas = false)}
 		{onRecarregar}
+		onImportarModelo={abrirImportarModelo}
 	/>
 	<NovaTarefaFolha
 		open={novaTarefa !== null}

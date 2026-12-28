@@ -10,8 +10,11 @@
 	 *   ("Limpar filtros"). Ex.: o filtro não achou nada.
 	 *
 	 * Sem `acao` (ex.: quem não pode criar), fica só o ícone e a frase.
-	 * `outraAcao` acrescenta uma 2ª linha, sem "+", abaixo da primeira (o vazio
-	 * de Etapas do desktop oferece "Adicionar etapa" e "Importar modelo").
+	 * `outraAcao` acrescenta uma 2ª linha, sem "+", abaixo da primeira (ex.: o
+	 * "Limpar filtros" dos Modelos de Etapas).
+	 * `acaoPrincipal` (só no cheio) põe um botão largo azul embaixo da frase, para
+	 * o vazio com um começo recomendado; a `acao` fica de 2ª opção, na linha (o
+	 * vazio de Etapas: "Importar modelo" e "Nova etapa").
 	 * `titulo` (só no cheio) põe uma frase 17 semibold acima do texto, para
 	 * vazios de duas linhas como os da tela Busca.
 	 *
@@ -23,6 +26,7 @@
 	 *   <CartaoVazio icone="busca" titulo="Nenhuma referência encontrada" texto="Nada corresponde a …" />
 	 */
 	import type { Snippet } from 'svelte';
+	import BotaoMostrarFolha from './BotaoMostrarFolha.svelte';
 	import LinhaAcaoMobile from './LinhaAcaoMobile.svelte';
 	import type { AcaoDoVazio, IconeDoVazio } from './tipos';
 
@@ -36,7 +40,9 @@
 		acao?: AcaoDoVazio;
 		/** Frase de destaque acima do texto (só no cheio). */
 		titulo?: string;
-		/** 2ª ação, em texto, abaixo da primeira (ex.: "Importar modelo"). */
+		/** Botão largo azul embaixo da frase, só no cheio (ex.: "Importar modelo"). */
+		acaoPrincipal?: AcaoDoVazio;
+		/** 2ª ação, em texto, abaixo da primeira (ex.: "Limpar filtros"). */
 		outraAcao?: AcaoDoVazio;
 	}
 
@@ -47,6 +53,7 @@
 		leve = false,
 		acao,
 		titulo,
+		acaoPrincipal,
 		outraAcao
 	}: Props = $props();
 
@@ -88,6 +95,15 @@
 			{#if iconeProprio}{@render iconeProprio()}{:else}{@render desenho()}{/if}
 			{#if titulo}<p class="titulo">{titulo}</p>{/if}
 			<p>{texto}</p>
+			{#if acaoPrincipal}
+				<div class="principal">
+					<BotaoMostrarFolha
+						rotulo={acaoPrincipal.rotulo}
+						abreDialogo={acaoPrincipal.abreDialogo ?? false}
+						onAcionar={acaoPrincipal.aoTocar}
+					/>
+				</div>
+			{/if}
 		</div>
 	{/if}
 	{#if acao}
@@ -148,6 +164,11 @@
 		line-height: 22px;
 		font-weight: 600;
 		color: var(--ds-color-neutral-900);
+	}
+	/* 20 da frase ao botão (10 do `gap` + 10); embaixo sobra o respiro do corpo. */
+	.principal {
+		width: 100%;
+		margin-top: 10px;
 	}
 	.icone {
 		flex: none;

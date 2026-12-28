@@ -262,7 +262,9 @@ Vazio dentro do cartão da lista (desenho 3C). Cheio: ícone 40 neutral-400 + fr
 neutral-600 centralizados (mín. 164) e, abaixo do fio, a ação com "+". `leve`: uma linha (ícone
 22 + frase) e a ação sem "+". Props: `texto`, `icone: 'documento' | 'etapas' | 'check' |
 'filtro' | 'busca' | 'sino'` (sino = o de traço do topo do Início, vazio de Notificações), `leve?`, `acao?: { rotulo; aoTocar; abreDialogo? }` (sem `acao` = só a frase),
-`titulo?` (só no cheio: frase 17 semibold acima do texto, ex.: os vazios da Busca).
+`titulo?` (só no cheio: frase 17 semibold acima do texto, ex.: os vazios da Busca),
+`acaoPrincipal?` (só no cheio: o `BotaoMostrarFolha` embaixo da frase, com a `acao` de 2ª opção
+na linha, ex.: o vazio de Etapas).
 
 ```svelte
 <CartaoVazio icone="documento" texto="Nenhuma tarefa neste projeto."
@@ -582,6 +584,7 @@ ações sumiu (`aoSumir`). Quem vê o quê, rótulos e textos do desktop: `$lib/
 
 | Ação | Quem vê (detalhe `permissions`) | O que faz |
 |---|---|---|
+| Importar modelo | quem edita, fora de Finalizado (`projetoEditavel`) | `ImportarModeloFolha`, a mesma do vazio de Etapas |
 | Compartilhar | `can_manage_members` | `CompartilharProjetoFolha` |
 | Projetos relacionados | todos (vincular: `can_edit`) | `RelacionadosFolha` |
 | Ver histórico | todos | link `/projetos/<id>/historico` |
@@ -682,8 +685,10 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
 - Regras: `$lib/utils/edicaoProjetoMobile` (`rascunhoDoProjeto`, `mudancasDoProjeto` — texto
   aparado e vazio = `null`, EEGD inteira quando um nível muda, link sem endereço sai e nome vazio
   mantém o gravado —, `podeSalvarProjeto`, `opcoesDeStatus`, `areasDoProjeto`, `siglaDaArea`).
-- **Importar modelo** — na aba Etapas, "Importar modelo" (sem "+") logo abaixo de "Nova etapa +";
-  no vazio, `CartaoVazio` com `outraAcao`. Só para quem cria etapas. Abre
+- **Importar modelo** — 2ª linha do "⋯" do projeto, em qualquer aba (saiu do fim da lista de etapas
+  em 28/12/2026); no projeto sem etapas, também o botão do vazio (`CartaoVazio` com
+  `acaoPrincipal`), com "Nova etapa +" embaixo. Só para quem cria etapas; ao importar, vai para a
+  aba Etapas. Abre
   `projeto-mobile/ImportarModeloFolha` ("Cancelar | Importar modelo | Importar"): Modelo
   (`FolhaEscolhaLista` com busca e `obrigatoria`), Data de início (`LinhaDataDoCadastro`, hoje por
   padrão), prévia "Etapas do modelo" com datas estimadas, total e a nota do desktop;

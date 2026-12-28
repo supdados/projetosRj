@@ -4,8 +4,9 @@
 	 * (`ProjetoAcoesFolha`), o "Editar projeto" (`EditarProjetoFolha`, gravado
 	 * pelo `/inline` do desktop só com o que mudou e com o aviso "Projeto
 	 * atualizado"), as folhas Compartilhar e Projetos relacionados, as
-	 * confirmações de Reabrir e Excluir e as chamadas de Concluir, Reabrir e
-	 * Excluir, com as MESMAS APIs, regras e textos do desktop.
+	 * confirmações de Reabrir e Excluir, o pedido de "Importar modelo" (a folha é
+	 * da tela, que também a abre pelo vazio de Etapas) e as chamadas de Concluir,
+	 * Reabrir e Excluir, com as MESMAS APIs, regras e textos do desktop.
 	 *
 	 * Nunca uma folha sobre outra: escolher uma ação fecha a folha de ações e a
 	 * próxima (folha ou confirmação) só abre quando ela sumiu (`aoSumir`).
@@ -14,7 +15,8 @@
 	 * Excluir leva de volta à lista de Projetos.
 	 *
 	 * Exemplo:
-	 *   <ProjetoAcoesMobile aberta={acoes} {projetoId} {dados} onFechar={() => (acoes = false)} {onRecarregar} />
+	 *   <ProjetoAcoesMobile aberta={acoes} {projetoId} {dados} onFechar={() => (acoes = false)}
+	 *     {onRecarregar} onImportarModelo={abrirImportar} />
 	 */
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -54,12 +56,14 @@
 		onFechar: () => void;
 		/** Re-busca o detalhe (status, relacionados) depois de uma mudança. */
 		onRecarregar: () => Promise<void>;
+		/** Abre a folha "Importar modelo", depois que a de ações sumiu. */
+		onImportarModelo: () => void;
 	}
 
-	let { aberta, projetoId, dados, onFechar, onRecarregar }: Props = $props();
+	let { aberta, projetoId, dados, onFechar, onRecarregar, onImportarModelo }: Props = $props();
 
 	/** O que abre depois que a folha de ações sumir. */
-	type Seguinte = 'editar' | 'compartilhar' | 'relacionados' | 'reabrir' | 'excluir';
+	type Seguinte = 'editar' | 'importar' | 'compartilhar' | 'relacionados' | 'reabrir' | 'excluir';
 
 	let proxima: Seguinte | null = null;
 	let folha = $state<'editar' | 'compartilhar' | 'relacionados' | null>(null);
@@ -88,6 +92,10 @@
 	function abrirProxima(): void {
 		const seguinte = proxima;
 		proxima = null;
+		if (seguinte === 'importar') {
+			onImportarModelo();
+			return;
+		}
 		if (seguinte === 'editar') erroDaEdicao = null;
 		if (seguinte === 'editar' || seguinte === 'compartilhar' || seguinte === 'relacionados') folha = seguinte;
 		else if (seguinte) pergunta = seguinte;
