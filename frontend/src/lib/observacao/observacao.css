@@ -1,0 +1,346 @@
+/* Conteúdo da Observação, igual na leitura e no editor. As duas raízes têm a classe `obs-rica`.
+   Fora de componente porque o editor cria os elementos dele sem passar pelo Svelte.
+   Medidas por variável: o padrão é o tamanho normal do computador; o expandido e o celular
+   trocam as delas em volta. */
+
+.obs-rica {
+	position: relative;
+	min-height: 100%;
+	outline: none;
+	color: var(--ds-color-text-primary);
+	font-size: var(--obs-fonte, 14px);
+	line-height: var(--obs-linha, 20px);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	white-space: break-spaces;
+	font-variant-ligatures: none;
+}
+.obs-rica [contenteditable='false'],
+.obs-rica .mencao {
+	white-space: normal;
+}
+.obs-rica img.ProseMirror-separator {
+	display: inline !important;
+	width: 0 !important;
+	height: 0 !important;
+	margin: 0 !important;
+	border: 0 !important;
+}
+.obs-rica p {
+	margin: 0;
+}
+.obs-rica strong {
+	font-weight: 700;
+}
+.obs-rica h4 {
+	margin: 0;
+	font-size: var(--obs-titulo, 15px);
+	font-weight: 700;
+	line-height: var(--obs-titulo-linha, 20px);
+}
+.obs-rica ul {
+	margin: 0;
+	padding: 0 0 0 var(--obs-recuo, 18px);
+	list-style: disc;
+}
+.obs-rica ol {
+	margin: 0;
+	padding: 0 0 0 var(--obs-recuo-num, 22px);
+	list-style: decimal;
+}
+.obs-rica ul ul {
+	list-style: circle;
+}
+.obs-rica ul ul ul {
+	list-style: square;
+}
+
+.obs-rica ul[data-type='taskList'] {
+	padding: 0;
+	list-style: none;
+}
+.obs-rica li[data-checked] {
+	display: flex;
+	gap: var(--obs-vao, 7px);
+}
+.obs-rica li[data-checked] > label {
+	position: relative;
+	display: flex;
+	align-items: center;
+	flex: none;
+	height: var(--obs-linha, 20px);
+	margin: 0;
+}
+.obs-rica li[data-checked] > div {
+	flex: 1;
+	min-width: 0;
+}
+.obs-rica li[data-checked='true'] > div > p {
+	color: var(--obs-feito, #686f76);
+}
+.obs-rica li[data-checked] input {
+	position: relative;
+	width: var(--obs-caixinha, 14px);
+	height: var(--obs-caixinha, 14px);
+	margin: 0;
+	accent-color: var(--ds-color-primary-600);
+	cursor: pointer;
+}
+/* Quem só lê: a caixinha não responde, e o toque nela vale como toque no texto. */
+.obs-rica.sem-marcar li[data-checked] > label {
+	pointer-events: none;
+}
+
+.obs-rica [data-cor='vermelho'],
+.obs-cor [data-cor='vermelho'] {
+	color: #b3261e;
+}
+.obs-rica [data-cor='laranja'],
+.obs-cor [data-cor='laranja'] {
+	color: #9a4a00;
+}
+.obs-rica [data-cor='verde'],
+.obs-cor [data-cor='verde'] {
+	color: #0a6b2d;
+}
+.obs-rica [data-cor='azul'],
+.obs-cor [data-cor='azul'] {
+	color: #1d4fb8;
+}
+.obs-rica mark {
+	padding: 0;
+	border-radius: 2px;
+	background: none;
+	color: inherit;
+}
+.obs-rica [data-marca='amarelo'],
+.obs-cor [data-marca='amarelo'] {
+	background: #ffeb9c;
+}
+.obs-rica [data-marca='verde'],
+.obs-cor [data-marca='verde'] {
+	background: #c9f0d1;
+}
+.obs-rica [data-marca='azul'],
+.obs-cor [data-marca='azul'] {
+	background: #cfe6ff;
+}
+.obs-rica [data-marca='rosa'],
+.obs-cor [data-marca='rosa'] {
+	background: #ffd6df;
+}
+
+/* Menção */
+.obs-rica .mencao {
+	color: var(--ds-color-primary-600);
+	font-weight: 500;
+}
+.obs-rica .mencao[role='link'] {
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.obs-rica .mencao[role='link']:hover {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+}
+.obs-rica .junto {
+	white-space: nowrap;
+}
+.obs-rica .mencao svg {
+	display: inline-block;
+	width: var(--obs-icone, 14px);
+	height: var(--obs-icone, 14px);
+	margin-right: 3px;
+	vertical-align: -2px;
+}
+.obs-rica .mencao .arte svg {
+	width: var(--obs-arte, 16px);
+	height: var(--obs-arte, 16px);
+	vertical-align: -3px;
+}
+.obs-rica .buscando {
+	border-radius: 3px;
+	background: #e6f1f9;
+}
+
+/* Cópia escondida que mede as linhas para dividir em duas colunas. */
+.obs-medida {
+	position: absolute;
+	visibility: hidden;
+	width: calc(50% - 32px);
+}
+.obs-medida .obs-rica {
+	min-height: 0;
+	padding-right: 0 !important;
+}
+
+/* O item a que a menção levou */
+.destaque {
+	outline: 2px solid var(--ds-color-primary-500);
+	outline-offset: 3px;
+	border-radius: 4px;
+	background: var(--ds-color-primary-100);
+}
+.project-header .destaque {
+	outline-color: var(--ds-color-primary-200);
+	background: rgb(255 255 255 / 0.2);
+}
+
+/* Lista de menções: junto do cursor no computador */
+.obs-sugestoes {
+	z-index: 50;
+	width: 340px;
+	max-height: 290px;
+	padding: 0 4px 4px;
+	overflow-y: auto;
+	border: 1px solid var(--ds-color-neutral-200);
+	border-radius: 8px;
+	background: var(--ds-color-neutral-0);
+	box-shadow: 0 8px 24px rgb(28 30 33 / 0.16);
+	font-size: 14px;
+	line-height: 1.45;
+	scrollbar-width: thin;
+}
+.obs-sugestoes .grupo {
+	position: sticky;
+	top: 0;
+	padding: 8px 8px 4px;
+	background: var(--ds-color-neutral-0);
+	color: #686f76;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 16px;
+}
+.obs-sugestoes [role='option'] {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 30px;
+	padding: 0 8px;
+	border-radius: 5px;
+	color: var(--ds-color-neutral-900);
+	cursor: pointer;
+}
+.obs-sugestoes:not(.celular) [role='option']:hover {
+	background: var(--ds-color-neutral-50);
+}
+.obs-sugestoes:not(.celular) [aria-selected='true'] {
+	background: #e2e8f0 !important;
+}
+.obs-sugestoes svg {
+	display: block;
+	flex: none;
+	color: #686f76;
+}
+.obs-sugestoes .arte {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: 0 -1px;
+}
+.obs-sugestoes .arte svg {
+	width: 100%;
+	height: 100%;
+}
+.obs-sugestoes [role='option'] > span:not(.arte) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.obs-sugestoes small {
+	flex: none;
+	max-width: 50%;
+	margin-left: auto;
+	overflow: hidden;
+	color: #686f76;
+	font-size: 12px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* No celular, com "@": no lugar da barra de comandos, na largura toda. `--lista` é a altura. */
+.obs-sugestoes.celular {
+	width: auto;
+	max-height: var(--lista, 50vh);
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	overscroll-behavior: contain;
+	box-shadow: inset 0 0.5px 0 #c7cdd2;
+	font-size: 17px;
+	line-height: 22px;
+	touch-action: pan-y;
+}
+.obs-sugestoes.celular .grupo {
+	z-index: 1;
+	padding: 11px 16px 5px;
+	color: var(--ds-color-neutral-600);
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 18px;
+}
+.obs-sugestoes.celular [role='option'] {
+	gap: 10px;
+	height: auto;
+	min-height: 46px;
+	padding: 0 16px;
+	border-radius: 0;
+}
+.obs-sugestoes.celular [role='option']:active,
+.obs-sugestoes.celular [aria-selected='true'] {
+	background: var(--ds-color-neutral-100);
+}
+.obs-sugestoes.celular svg {
+	width: 20px;
+	height: 20px;
+	color: var(--ds-color-neutral-600);
+}
+.obs-sugestoes.celular .arte,
+.obs-sugestoes.celular .arte svg {
+	width: 22px;
+	height: 22px;
+}
+.obs-sugestoes.celular [role='option'] > span:not(.arte) {
+	flex: 1 1 auto;
+}
+.obs-sugestoes.celular small {
+	flex: 0 1 auto;
+	max-width: 48%;
+	margin-left: 0;
+	color: var(--ds-color-neutral-600);
+	font-size: 15px;
+}
+
+/* No celular, com "SEI" ou número: uma faixa de uma linha acima da barra. */
+.obs-sugestoes.celular.faixa {
+	display: flex;
+	padding: 6px 10px;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	touch-action: pan-x;
+}
+.obs-sugestoes.celular.faixa::-webkit-scrollbar {
+	display: none;
+}
+.obs-sugestoes.celular.faixa > div {
+	display: flex;
+	gap: 8px;
+}
+.obs-sugestoes.celular.faixa .grupo {
+	display: none;
+}
+.obs-sugestoes.celular.faixa [role='option'] {
+	flex: none;
+	gap: 6px;
+	min-height: 40px;
+	padding: 0 12px 0 10px;
+	border-radius: 12px;
+	background: var(--ds-color-neutral-100);
+	font-size: 15px;
+}
+.obs-sugestoes.celular.faixa svg {
+	width: 18px;
+	height: 18px;
+}

@@ -5,7 +5,7 @@
  * E do `get` no 401: navega para /login levando a tela atual como `next`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, get, getQuiet } from './client';
+import { ApiClientError, get, getQuiet, putQuiet } from './client';
 
 /** Resposta mínima de `fetch` com status e corpo JSON. */
 class RespostaFalsa {
@@ -61,6 +61,37 @@ describe('getQuiet', () => {
 		const erro = (await getQuiet('/x').catch((e: unknown) => e)) as ApiClientError;
 		expect(erro.code).toBe('internal');
 		expect(erro.status).toBe(500);
+	});
+});
+
+describe('putQuiet', () => {
+	it('401 sobe como unauthenticated e NÃO redireciona para o login', async () => {
+		const resposta = new RespostaFalsa(401, {
+			ok: false,
+			error: { code: 'unauthenticated', message: 'Sessão expirada.' }
+		});
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resposta));
+		const erro = (await putQuiet('/x', { a: 1 }).catch((e: unknown) => e)) as ApiClientError;
+		expect(erro.code).toBe('unauthenticated');
+		expect(assign).not.toHaveBeenCalled();
+	});
+
+	it('repete uma vez na falha de CSRF e mantém o keepalive', async () => {
+		const csrf = new RespostaFalsa(400, { ok: false, error: { code: 'csrf', message: 'CSRF.' } });
+		const token = { ok: true, json: async () => ({ ok: true, data: { token: 'novo' } }) };
+		const fetchFalso = vi
+			.fn()
+			.mockResolvedValueOnce(csrf)
+			.mockResolvedValueOnce(token)
+			.mockResolvedValueOnce(new RespostaFalsa(200, { ok: true, data: { versao: 2 } }));
+		vi.stubGlobal('fetch', fetchFalso);
+		expect(await putQuiet('/x', { a: 1 }, { keepalive: true })).toEqual({ versao: 2 });
+		expect(fetchFalso).toHaveBeenCalledTimes(3);
+		expect(fetchFalso.mock.calls[2][1]).toMatchObject({
+			method: 'PUT',
+			keepalive: true,
+			headers: { 'X-CSRFToken': 'novo' }
+		});
 	});
 });
 

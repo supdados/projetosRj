@@ -56,6 +56,20 @@ export function peekProjectDetail(projectId: number): ProjectDetailData | null {
 	return projectDetailCache.peek(String(projectId));
 }
 
+/**
+ * Muda o detalhe guardado, se houver, para uma gravação que não relê o projeto (observação,
+ * documentos): reabrir a tela não mostra o que já mudou.
+ *
+ * Exemplo: `patchProjectDetailCache(42, (d) => ({ ...d, documentos }))`
+ */
+export function patchProjectDetailCache(
+	projectId: number,
+	muda: (detalhe: ProjectDetailData) => ProjectDetailData
+): void {
+	const guardado = peekProjectDetail(projectId);
+	if (guardado) projectDetailCache.store(String(projectId), muda(guardado));
+}
+
 /** Carrega o payload completo do Detalhe de Projeto. */
 export async function fetchProjectDetail(
 	projectId: number,

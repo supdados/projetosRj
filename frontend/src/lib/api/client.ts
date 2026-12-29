@@ -110,6 +110,10 @@ interface RequestConfig {
 	/** Corpo multipart pre-montado (UPLOAD). Mutuamente exclusivo com `body`. */
 	formData?: FormData;
 	signal?: AbortSignal;
+	/** O pedido termina mesmo que a página feche (corpo de até 64 KiB). */
+	keepalive?: boolean;
+	/** 401 sobe como erro em vez de navegar para /login. */
+	quiet?: boolean;
 }
 
 const NON_GET = (method: string): boolean => method.toUpperCase() !== 'GET';
@@ -144,7 +148,8 @@ async function sendOnce<T>(path: string, config: RequestConfig): Promise<ApiResu
 		credentials: 'include',
 		headers,
 		body: payload,
-		signal: config.signal
+		signal: config.signal,
+		...(config.keepalive ? { keepalive: true } : {})
 	});
 
 	// Respostas sem corpo JSON (ex.: 204) — devolve envelope vazio.
@@ -169,7 +174,7 @@ async function request<T>(path: string, config: RequestConfig): Promise<T> {
 		const { code, message } = parsed.error;
 
 		if (status === 401 || code === 'unauthenticated') {
-			redirectToLogin();
+			if (!config.quiet) redirectToLogin();
 			throw new ApiClientError('unauthenticated', message, status);
 		}
 
@@ -301,6 +306,22 @@ export function put<T>(path: string, body?: unknown, signal?: AbortSignal): Prom
 }
 
 /**
+ * PUT de FUNDO (gravação automática): igual a `put<T>`, com a repetição de CSRF, mas o 401 NÃO
+ * navega para /login — sobe como `ApiClientError('unauthenticated')`. Pelo mesmo motivo do
+ * `getQuiet`: ir para o login no meio da digitação apagaria o que a pessoa escreveu.
+ *
+ * Exemplo:
+ *   await putQuiet('/api/projetos/42/observacao', { doc, versao }, { keepalive: true });
+ */
+export function putQuiet<T>(
+	path: string,
+	body?: unknown,
+	options: { keepalive?: boolean } = {}
+): Promise<T> {
+	return request<T>(path, { method: 'PUT', body, quiet: true, keepalive: options.keepalive });
+}
+
+/**
  * DELETE tipado (exclusão RESTful de recurso): devolve `data`.
  *
  * Nomeado `del` porque `delete` é palavra reservada em JS. Mesmo pipeline de
@@ -418,4 +439,4 @@ export async function postFormRaw<T>(
 	return result.json;
 }
 
-export const apiClient = { get, getWithMeta, post, put, del, postForm, postFormRaw };
+export const apiClient = { get, getWithMeta, post, put, putQuiet, del, postForm, postFormRaw };

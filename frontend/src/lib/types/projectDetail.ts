@@ -22,13 +22,20 @@
 
 import type { Project } from './entities';
 import type { ValueLabelOption, AbepIndicadorOption } from './projects';
+import type { DocumentoDoProjeto } from '$lib/documentos/tipos';
+import type { DocObservacao, TarefaParaMencao } from '$lib/observacao/tipos';
 
 /**
  * Projeto no formato "detalhe" (serialize_project_detail). Reusa o card
  * (`Project`) e soma os campos editáveis inline que NÃO estão no card.
  */
 export interface ProjectDetail extends Project {
+	/** Texto puro, derivado do documento no servidor. */
 	observacao: string | null;
+	/** Observação formatada; ausente = null (backend do release anterior). */
+	observacao_doc?: DocObservacao | null;
+	/** Sobe a cada gravação da observação; ausente = 0. */
+	observacao_versao?: number;
 	/** Opcional: backend do release anterior não emite a chave (rolling deploy). */
 	sei_processes?: string[];
 	/** Compat 1 release: primeiro número da lista (o serializer segue emitindo). */
@@ -194,6 +201,10 @@ export interface ProjectDetailData {
 	permissions: ProjectDetailPermissions;
 	/** Opcional: backend do release anterior não emite a chave (rolling deploy). */
 	relacionados?: ProjetoRelacionado[];
+	/** Documentos do projeto, do mais novo ao mais antigo; ausente = []. */
+	documentos?: DocumentoDoProjeto[];
+	/** Tarefas do projeto para as menções da observação; ausente = []. */
+	tarefas_para_mencao?: TarefaParaMencao[];
 }
 
 /**
