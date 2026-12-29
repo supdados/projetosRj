@@ -24,7 +24,7 @@
 	 */
 	import { getContext, tick, untrack } from 'svelte';
 	import type { BoardCard } from '$lib/types/board';
-	import { priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
+	import { PRIORIDADE_LABEL, priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
 	import StateIcon from '$lib/components/StateIcon.svelte';
 	import { flash } from '$lib/stores/flash';
 	import AssigneeAvatar from '$lib/components/AssigneeAvatar.svelte';
@@ -77,14 +77,6 @@
 		ondragend,
 		onkeydown
 	}: Props = $props();
-
-	/** Rótulos PT das prioridades (espelham `prioridade_labels` do hub Jinja). */
-	const PRIORIDADE_LABEL: Record<string, string> = {
-		baixa: 'Baixa',
-		media: 'Média',
-		alta: 'Alta',
-		urgente: 'Urgente'
-	};
 
 	/** Rótulos PT dos tipos de pedido (espelham `tipo_labels` do hub Jinja). */
 	const TIPO_LABEL: Record<string, string> = {

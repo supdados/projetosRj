@@ -77,7 +77,7 @@
 	import { orgaoScope } from '$lib/stores/orgaoScope';
 	import type { BoardCard } from '$lib/types/board';
 	import { normalizeStatus, type TaskStatus } from '$lib/utils/taskStatus';
-	import { priorityDotColor, priorityIconId, statusIconId } from '$lib/utils/taskLabels';
+	import { opcoesDePrioridadeDoMenu, statusIconId } from '$lib/utils/taskLabels';
 	import {
 		triggerTaskFinalizeConfetti,
 		type CelebrationOriginLike
@@ -428,13 +428,6 @@
 		{ value: 'para_ajustes', label: 'Para ajustes' },
 		{ value: 'finalizada', label: 'Finalizada' }
 	];
-	const ADD_PRIORIDADE_OPTIONS: { value: string; label: string }[] = [
-		{ value: '', label: 'Prioridade' },
-		{ value: 'baixa', label: 'Baixa' },
-		{ value: 'media', label: 'Média' },
-		{ value: 'alta', label: 'Alta' },
-		{ value: 'urgente', label: 'Urgente' }
-	];
 	// Sem "implementacao": é tipo LEGADO (`LEGACY_TIPOS`) — a criação via
 	// /api/tarefas só aceita VALID_TIPOS e descartaria o valor silenciosamente.
 	const ADD_TIPO_OPTIONS: { value: string; label: string }[] = [
@@ -446,7 +439,7 @@
 	];
 	const FILTER_TIPO_OPTIONS: { value: string; label: string }[] = ADD_TIPO_OPTIONS.slice(1);
 
-	// Dots dos SelectMenu: prioridade via priorityDotColor (taskLabels.ts);
+	// Dots dos SelectMenu: prioridade via opcoesDePrioridadeDoMenu (taskLabels.ts);
 	// status com as mesmas cores da barra da lista (STATUS_TONE/STATUS_BAR_CLASS),
 	// via tokens do design system (sem hex hardcoded).
 	const STATUS_DOT: Record<string, string> = {
@@ -459,14 +452,7 @@
 
 	// Opções dos SelectMenu — derivadas das constantes acima (sem duplicar dados).
 	// Prioridade e Status são compartilhadas entre o filtro (allowAll) e o form inline.
-	const prioridadeSelectOptions = $derived<SelectMenuOption[]>(
-		ADD_PRIORIDADE_OPTIONS.slice(1).map((o) => ({
-			value: o.value,
-			label: o.label,
-			dot: priorityDotColor(o.value),
-			icon: priorityIconId(o.value)
-		}))
-	);
+	const prioridadeSelectOptions = opcoesDePrioridadeDoMenu();
 	const statusSelectOptions = $derived<SelectMenuOption[]>(
 		ADD_STATUS_OPTIONS.map((o) => ({
 			value: o.value,

@@ -13,6 +13,7 @@
 	import { confirmAction } from '$lib/stores/confirm';
 	import { animateHeight } from '$lib/utils/animateHeight';
 	import { delayedPending, type DelayedPending } from '$lib/utils/delayedPending';
+	import { OPCOES_DE_PRIORIDADE } from '$lib/utils/taskLabels';
 	import { countMapped, hasField, hasTitulo, type ImportFieldMapping } from '$lib/utils/importMappingState';
 	import type { AnaliseImportacao, ImportModo, ImportProjectsResultV2 } from '$lib/types/importExport';
 	import type { OrgaoOption, ProjectsListOptions } from '$lib/types/projects';
@@ -43,12 +44,7 @@
 		Suspenso: 'var(--ds-color-fill-warning)',
 		Finalizado: 'var(--ds-color-status-finalizada)'
 	};
-	const PRIORIDADE_OPTIONS: SelectMenuOption[] = [
-		{ value: 'baixa', label: 'Baixa' },
-		{ value: 'media', label: 'Média' },
-		{ value: 'alta', label: 'Alta' },
-		{ value: 'urgente', label: 'Urgente' }
-	];
+	const PRIORIDADE_OPTIONS: SelectMenuOption[] = [...OPCOES_DE_PRIORIDADE];
 	const PRIORIDADE_PADRAO = 'media';
 	const CLASSE_ESTADO = 'flex flex-col gap-3 focus:outline-none [grid-area:1/1]';
 	const CLASSE_LINK =

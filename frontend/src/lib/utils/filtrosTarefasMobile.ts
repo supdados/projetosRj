@@ -17,6 +17,7 @@
 
 import { TASK_STATUS_ORDER, normalizeStatus, type TaskStatus } from '$lib/utils/taskStatus';
 import { initialsFromName } from '$lib/utils/commentPresentation';
+import { PRIORIDADE_LABEL } from '$lib/utils/taskLabels';
 import { plural } from '$lib/utils/colecaoCapa';
 import type { TaskAssignee, TaskCard } from '$lib/types/tasks';
 
@@ -56,12 +57,9 @@ export interface FiltrosDeTarefas {
 export const PRIORIDADES_ALTAS: readonly string[] = ['urgente', 'alta'];
 
 /** Ordem dos chips de PRIORIDADE na folha (desenho 6B: da mais à menos urgente). */
-export const PRIORIDADES_DA_FOLHA: readonly { valor: string; rotulo: string }[] = [
-	{ valor: 'urgente', rotulo: 'Urgente' },
-	{ valor: 'alta', rotulo: 'Alta' },
-	{ valor: 'media', rotulo: 'Média' },
-	{ valor: 'baixa', rotulo: 'Baixa' }
-];
+export const PRIORIDADES_DA_FOLHA: readonly { valor: string; rotulo: string }[] = ['urgente', 'alta', 'media', 'baixa'].map(
+	(valor) => ({ valor, rotulo: PRIORIDADE_LABEL[valor] })
+);
 
 /** Filtros zerados (cópia nova a cada chamada). */
 export function filtrosVazios(): FiltrosDeTarefas {

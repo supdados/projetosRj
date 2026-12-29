@@ -27,6 +27,7 @@
 import type { ProjectDetail, ProjectInlinePayload } from '$lib/types/projectDetail';
 import type { ValueLabelOption } from '$lib/types/projects';
 import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
+import { SEM_PRIORIDADE } from '$lib/utils/taskLabels';
 import type { TextosDosLinks } from '$lib/utils/cadastroProjeto';
 
 /** Link personalizado no rascunho; `nomeAnterior` = o nome gravado (links que já existiam). */
@@ -62,7 +63,7 @@ export interface RascunhoDoProjeto {
 
 /** Textos de valor vazio do desktop (chips do `ProjectHeader` e células do detalhe). */
 export const VAZIOS_DO_PROJETO = {
-	prioridade: 'Sem prioridade',
+	prioridade: SEM_PRIORIDADE,
 	tipoDeEntrega: 'Sem tipo',
 	projetoEspecial: 'Sem categoria',
 	campo: 'Não informado',

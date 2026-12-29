@@ -22,7 +22,7 @@
 	import ProjectIcon from '$lib/components/ProjectIcon.svelte';
 	import StateIcon from '$lib/components/StateIcon.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
-	import { priorityIconId } from '$lib/utils/taskLabels';
+	import { PRIORIDADE_LABEL, SEM_PRIORIDADE, priorityIconId } from '$lib/utils/taskLabels';
 	import { formatIsoDateBR } from '$lib/utils/dateFormat';
 	import {
 		deliveryIconId,
@@ -287,12 +287,6 @@
 	const statusKey = $derived((project.status ?? '').toLowerCase() || 'na');
 	const prioKey = $derived(project.prioridade ?? 'na');
 
-	const PRIO_LABEL: Record<string, string> = {
-		urgente: 'Urgente',
-		alta: 'Alta',
-		media: 'Média',
-		baixa: 'Baixa'
-	};
 	const PRIO_DOT: Record<string, string> = {
 		urgente: 'var(--ds-color-priority-urgente)',
 		alta: 'var(--ds-color-priority-alta)',
@@ -550,7 +544,7 @@
 						value={project.prioridade}
 						onSelect={(v) => selectChip('prioridade', v ?? '')}
 						allowAll
-						allLabel="Sem prioridade"
+						allLabel={SEM_PRIORIDADE}
 						unstyled
 						ariaLabel="Prioridade do projeto"
 						trigger={prioChipContent}
@@ -649,12 +643,12 @@
 
 	{#snippet prioChipContent()}
 		<span class="ph-chip ph-chip--prio ph-chip--prio-{prioKey}">
-			{#if project.prioridade && PRIO_LABEL[project.prioridade]}
-				<StateIcon id={priorityIconId(project.prioridade)} size={16} />{PRIO_LABEL[
+			{#if project.prioridade && PRIORIDADE_LABEL[project.prioridade]}
+				<StateIcon id={priorityIconId(project.prioridade)} size={16} />{PRIORIDADE_LABEL[
 					project.prioridade
 				]}
 			{:else}
-				Sem prioridade
+				{SEM_PRIORIDADE}
 			{/if}
 			{#if canEdit}<i class="ph-chip-caret fas fa-chevron-down" aria-hidden="true"></i>{/if}
 		</span>
@@ -702,12 +696,12 @@
 					{/if}
 				</span>
 				<span class="pc-chip pc-chip--prio pc-chip--prio-{prioKey}">
-					{#if project.prioridade && PRIO_LABEL[project.prioridade]}
-						<StateIcon id={priorityIconId(project.prioridade)} size={14} />{PRIO_LABEL[
+					{#if project.prioridade && PRIORIDADE_LABEL[project.prioridade]}
+						<StateIcon id={priorityIconId(project.prioridade)} size={14} />{PRIORIDADE_LABEL[
 							project.prioridade
 						]}
 					{:else}
-						Sem prioridade
+						{SEM_PRIORIDADE}
 					{/if}
 				</span>
 				<span class="pc-chip" class:pc-chip--delivery={project.delivery_type}>

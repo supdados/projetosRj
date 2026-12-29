@@ -43,7 +43,7 @@
 	import PendentesMobile from '$lib/components/pendentes-mobile/PendentesMobile.svelte';
 	import { telaMobile } from '$lib/stores/telaMobile';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
-	import { priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
+	import { opcoesDePrioridadeDoMenu } from '$lib/utils/taskLabels';
 	import {
 		ORDEM_PADRAO_DE_PENDENTES,
 		ORDENS_DE_PENDENTES,
@@ -96,19 +96,7 @@
 	const DEBOUNCE_MS = 300;
 
 	/** Opções de prioridade (lista canônica; o backend filtra por igualdade). */
-	const PRIORIDADE_OPTIONS: SelectMenuOption[] = (
-		[
-			['baixa', 'Baixa'],
-			['media', 'Média'],
-			['alta', 'Alta'],
-			['urgente', 'Urgente']
-		] as const
-	).map(([value, label]) => ({
-		value,
-		label,
-		dot: priorityDotColor(value),
-		icon: priorityIconId(value)
-	}));
+	const PRIORIDADE_OPTIONS: SelectMenuOption[] = opcoesDePrioridadeDoMenu();
 
 	// Filtros controlados pela UI; a busca acontece server-side.
 	let periodo = $state<PendingPeriodo>('atrasados');

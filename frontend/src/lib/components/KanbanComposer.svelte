@@ -32,7 +32,7 @@
 	import TaskTipoIcon from '$lib/components/TaskTipoIcon.svelte';
 	import StateBanner from '$lib/components/StateBanner.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
-	import { priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
+	import { opcoesDePrioridadeDoMenu } from '$lib/utils/taskLabels';
 
 	interface Props {
 		/** Status (coluna) onde a tarefa será criada. */
@@ -95,19 +95,7 @@
 	// valor congelado divergiria do `aria-label` (reativo) se isso mudar.
 	const PROJECT_TRIGGER_ID = $derived(`kanban-composer-project-${status}`);
 
-	const PRIORIDADE_OPTIONS: SelectMenuOption[] = (
-		[
-			['baixa', 'Baixa'],
-			['media', 'Média'],
-			['alta', 'Alta'],
-			['urgente', 'Urgente']
-		] as const
-	).map(([value, label]) => ({
-		value,
-		label,
-		dot: priorityDotColor(value),
-		icon: priorityIconId(value)
-	}));
+	const PRIORIDADE_OPTIONS: SelectMenuOption[] = opcoesDePrioridadeDoMenu();
 	// Sem "implementacao": é tipo LEGADO (`LEGACY_TIPOS`) — a criação via
 	// /api/tarefas só aceita VALID_TIPOS e descartaria o valor silenciosamente.
 	const TIPO_OPTIONS: SelectMenuOption[] = [

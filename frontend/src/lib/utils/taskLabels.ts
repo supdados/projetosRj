@@ -42,12 +42,25 @@ const STATUS_BAR_CLASS: Record<string, string> = {
 	finalizada: 'bg-success'
 };
 
-const PRIORIDADE_LABEL: Record<string, string> = {
+/**
+ * Nomes das prioridades (valor gravado → nome na tela): o ÚNICO lugar do
+ * frontend em que são escritos, do projeto e da tarefa, celular e computador
+ * (fora o CSV de exemplo da importação, `importTemplates`: vocabulário do servidor).
+ */
+export const PRIORIDADE_LABEL: Readonly<Record<string, string>> = {
 	baixa: 'Baixa',
 	media: 'Média',
 	alta: 'Alta',
 	urgente: 'Urgente'
 };
+
+/** Nome da ausência de prioridade (no projeto; menus de tarefa usam "—"). */
+export const SEM_PRIORIDADE = 'Sem prioridade';
+
+/** As prioridades como opções de menu, da menos à mais urgente. */
+export const OPCOES_DE_PRIORIDADE: readonly { value: string; label: string }[] = Object.entries(
+	PRIORIDADE_LABEL
+).map(([value, label]) => ({ value, label }));
 
 /* Ponto sólido de prioridade — hoje só nos dots dos menus (SelectMenu) e nos
    rodapés do kanban; a célula da lista usa `prioridadeChipClass`. */
@@ -109,6 +122,26 @@ const STATUS_ICON_ID: Record<string, StateIconId> = {
 export function priorityIconId(value: string | null | undefined): StateIconId {
 	if (!value) return 'prio-sem';
 	return PRIORIDADE_ICON_ID[value] ?? 'prio-sem';
+}
+
+/**
+ * As opções de prioridade com o ponto e o anel do `SelectMenu`.
+ *
+ * Exemplo: `opcoesDePrioridadeDoMenu()[0]`
+ *          → `{ value: 'baixa', label: 'Baixa', dot: 'var(--ds-color-priority-baixa)', icon: 'prio-baixa' }`
+ */
+export function opcoesDePrioridadeDoMenu(): {
+	value: string;
+	label: string;
+	dot: string | undefined;
+	icon: StateIconId;
+}[] {
+	return OPCOES_DE_PRIORIDADE.map(({ value, label }) => ({
+		value,
+		label,
+		dot: priorityDotColor(value),
+		icon: priorityIconId(value)
+	}));
 }
 
 /** Ícone do estágio de status; valor desconhecido cai em "não iniciada". */

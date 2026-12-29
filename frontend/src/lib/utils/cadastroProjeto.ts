@@ -12,6 +12,7 @@
  */
 
 import { addBusinessDays, nextBusinessDay } from '$lib/utils/businessDays';
+import { OPCOES_DE_PRIORIDADE, PRIORIDADE_LABEL } from '$lib/utils/taskLabels';
 import type { TemplateStage } from '$lib/api/projects';
 
 export interface OpcaoDePrioridade {
@@ -19,12 +20,7 @@ export interface OpcaoDePrioridade {
 	label: string;
 }
 
-export const PRIORIDADES_DO_PROJETO: readonly OpcaoDePrioridade[] = [
-	{ value: 'baixa', label: 'Baixa' },
-	{ value: 'media', label: 'Média' },
-	{ value: 'alta', label: 'Alta' },
-	{ value: 'urgente', label: 'Urgente' }
-];
+export const PRIORIDADES_DO_PROJETO: readonly OpcaoDePrioridade[] = OPCOES_DE_PRIORIDADE;
 
 export interface SecaoDoCadastro {
 	title: string;
@@ -86,7 +82,7 @@ export function semNumeroInicial(descricao: string): string {
 
 /** Rótulo da prioridade; valor desconhecido cai em "Baixa" (o padrão da criação). */
 export function rotuloDaPrioridade(valor: string): string {
-	return PRIORIDADES_DO_PROJETO.find((p) => p.value === valor)?.label ?? 'Baixa';
+	return PRIORIDADES_DO_PROJETO.find((p) => p.value === valor)?.label ?? PRIORIDADE_LABEL.baixa;
 }
 
 /** Etapa da prévia do modelo: "início DD mmm" cumulativo (vazio sem data). */

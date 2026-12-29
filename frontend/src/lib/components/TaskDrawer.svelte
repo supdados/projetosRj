@@ -28,7 +28,7 @@
 	import type { TaskDrawerPayload } from '$lib/types/taskDrawer';
 	import type { TaskAssignee } from '$lib/types/tasks';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
-	import { priorityDotColor, priorityIconId } from '$lib/utils/taskLabels';
+	import { opcoesDePrioridadeDoMenu } from '$lib/utils/taskLabels';
 	import { formatIsoDateBRLocalTz } from '$lib/utils/dateFormat';
 	import { ApiClientError } from '$lib/api/client';
 	import { fetchProjectDetail } from '$lib/api/projectDetail';
@@ -51,19 +51,7 @@
 
 	let { store }: Props = $props();
 
-	const PRIORIDADE_OPTIONS: SelectMenuOption[] = (
-		[
-			['baixa', 'Baixa'],
-			['media', 'Média'],
-			['alta', 'Alta'],
-			['urgente', 'Urgente']
-		] as const
-	).map(([value, label]) => ({
-		value,
-		label,
-		dot: priorityDotColor(value),
-		icon: priorityIconId(value)
-	}));
+	const PRIORIDADE_OPTIONS: SelectMenuOption[] = opcoesDePrioridadeDoMenu();
 
 	// Sem "implementacao" por padrão: é tipo LEGADO (`LEGACY_TIPOS`) e o save
 	// rejeita com 422 ("Tipo inválido."). A opção entra SÓ quando a tarefa já

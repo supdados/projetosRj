@@ -37,7 +37,7 @@
 	import type { ArchiveFinalizadasResult, TaskAssignee, TaskCard } from '$lib/types/tasks';
 	import type { TaskDrawerStore } from '$lib/stores/taskDrawer';
 	import { normalizeStatus } from '$lib/utils/taskStatus';
-	import { priorityDotColor, priorityIconId, statusIconId } from '$lib/utils/taskLabels';
+	import { opcoesDePrioridadeDoMenu, statusIconId } from '$lib/utils/taskLabels';
 	import TaskHubTaskRow from '$lib/components/TaskHubTaskRow.svelte';
 	import ArchiveFinalizadasDialog from '$lib/components/ArchiveFinalizadasDialog.svelte';
 	import FeedbackIcon from '$lib/components/FeedbackIcon.svelte';
@@ -223,13 +223,6 @@
 		{ value: 'para_ajustes', label: 'Para ajustes' },
 		{ value: 'finalizada', label: 'Finalizada' }
 	];
-	const ADD_PRIORIDADE_OPTIONS: { value: string; label: string }[] = [
-		{ value: '', label: 'Prioridade' },
-		{ value: 'baixa', label: 'Baixa' },
-		{ value: 'media', label: 'Média' },
-		{ value: 'alta', label: 'Alta' },
-		{ value: 'urgente', label: 'Urgente' }
-	];
 	// Sem "implementacao": é tipo LEGADO (`LEGACY_TIPOS`) — a criação via
 	// /api/tarefas só aceita VALID_TIPOS e descartaria o valor silenciosamente.
 	const ADD_TIPO_OPTIONS: { value: string; label: string }[] = [
@@ -240,7 +233,7 @@
 		{ value: 'outros', label: 'Outros' }
 	];
 
-	// Dots: prioridade via priorityDotColor (taskLabels.ts); status com os tons
+	// Dots: prioridade via opcoesDePrioridadeDoMenu (taskLabels.ts); status com os tons
 	// já usados no hub (STATUS_TONE/STATUS_BAR_CLASS), não inventados aqui.
 	const STATUS_DOT: Record<string, string> = {
 		nao_iniciada: 'var(--ds-color-text-muted)',
@@ -251,14 +244,7 @@
 	};
 
 	// Placeholder "" vira `SelectMenu` sem opção (value null = mostra o placeholder).
-	const PRIORIDADE_MENU_OPTIONS: SelectMenuOption[] = ADD_PRIORIDADE_OPTIONS.filter(
-		(opt) => opt.value
-	).map((opt) => ({
-		value: opt.value,
-		label: opt.label,
-		dot: priorityDotColor(opt.value),
-		icon: priorityIconId(opt.value)
-	}));
+	const PRIORIDADE_MENU_OPTIONS: SelectMenuOption[] = opcoesDePrioridadeDoMenu();
 	const TIPO_MENU_OPTIONS: SelectMenuOption[] = ADD_TIPO_OPTIONS.filter((opt) => opt.value).map(
 		(opt) => ({ value: opt.value, label: opt.label })
 	);

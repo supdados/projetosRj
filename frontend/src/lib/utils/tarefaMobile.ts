@@ -19,7 +19,7 @@ import {
 	type TaskStatus
 } from '$lib/utils/taskStatus';
 import { formatIsoDateBRLocalTz } from '$lib/utils/dateFormat';
-import { prioridadeLabel } from '$lib/utils/taskLabels';
+import { OPCOES_DE_PRIORIDADE, prioridadeLabel } from '$lib/utils/taskLabels';
 import type { TaskAssignee, TaskCard, TaskHubData } from '$lib/types/tasks';
 
 /** Opção de escolha única (chips e folhas): valor real do backend + rótulo. */
@@ -40,12 +40,9 @@ export interface OpcaoDaFolha {
 }
 
 /** Prioridades aceitas pelo backend (`VALID_PRIORIDADES`), na ordem do desenho. */
-export const PRIORIDADES_DA_TAREFA: readonly OpcaoDeTarefa[] = [
-	{ valor: 'baixa', rotulo: 'Baixa' },
-	{ valor: 'media', rotulo: 'Média' },
-	{ valor: 'alta', rotulo: 'Alta' },
-	{ valor: 'urgente', rotulo: 'Urgente' }
-];
+export const PRIORIDADES_DA_TAREFA: readonly OpcaoDeTarefa[] = OPCOES_DE_PRIORIDADE.map(
+	({ value, label }) => ({ valor: value, rotulo: label })
+);
 
 /** Tipos aceitos pelo backend (`VALID_TIPOS`; o legado `implementacao` não é oferecido). */
 export const TIPOS_DA_TAREFA: readonly OpcaoDeTarefa[] = [

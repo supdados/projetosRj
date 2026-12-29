@@ -27,7 +27,8 @@
 		statusIconId,
 		chipClass,
 		tipoChipClass,
-		prioridadeChipClass
+		prioridadeChipClass,
+		OPCOES_DE_PRIORIDADE
 	} from '$lib/utils/taskLabels';
 	import { saveFields } from '$lib/api/taskDrawer';
 	import { updateTaskStatus } from '$lib/api/board';
@@ -64,10 +65,7 @@
 
 	const PRIORIDADE_OPTS = [
 		{ value: '', label: '—' },
-		{ value: 'baixa', label: 'Baixa' },
-		{ value: 'media', label: 'Média' },
-		{ value: 'alta', label: 'Alta' },
-		{ value: 'urgente', label: 'Urgente' }
+		...OPCOES_DE_PRIORIDADE
 	];
 	const TIPO_OPTS = [
 		{ value: '', label: '—' },
