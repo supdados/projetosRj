@@ -25,7 +25,7 @@ NÃO altera as rotas Jinja/legadas (coexistência via strangler).
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, TypedDict
 
 from flask import Response, g, request
 
@@ -48,9 +48,11 @@ from ..projects.ajax import (
     apply_project_inline_partial,
 )
 from ..shared import log_project_action
+from ..tasks.constants import _preview_text
 from .envelope import fail, ok, fail_internal
 from .etapa_payload import project_etapas_payload
 from .negotiation import api_login_required
+from .project_documents import serializar_documentos
 from .serializers import serialize_project_detail, serialize_task_card
 
 # Status selecionáveis no dropdown. "Finalizado" NUNCA é ofertado aqui: a única
@@ -72,6 +74,38 @@ _DELIVERY_TYPE_OPTIONS = [
     "Eventos",
     "Outro",
 ]
+
+
+class TarefaParaMencao(TypedDict):
+    """Tarefa que a Observação pode mencionar."""
+
+    id: int
+    nome: str
+    etapa_id: int | None
+    arquivada: bool
+
+
+def _tarefas_para_mencao(project: Project) -> list[TarefaParaMencao]:
+    """Todas as tarefas do projeto, só com o que a menção precisa (uma consulta).
+
+    Quem lê o projeto já vê as tarefas dele (``_can_view_task``). As arquivadas vêm
+    para o texto continuar resolvendo o nome; o menu da tela é que as esconde.
+    """
+    tarefas = (
+        db.session.query(Task.id, Task.descricao, Task.etapa_id, Task.is_archived)
+        .filter(Task.project_id == project.id)
+        .order_by(Task.ordem.asc(), Task.id.asc())
+        .all()
+    )
+    return [
+        {
+            "id": tarefa.id,
+            "nome": _preview_text(tarefa.descricao, 200),
+            "etapa_id": tarefa.etapa_id,
+            "arquivada": bool(tarefa.is_archived),
+        }
+        for tarefa in tarefas
+    ]
 
 
 def _serialize_detail(project: Project) -> dict[str, Any]:
@@ -97,6 +131,8 @@ def _serialize_detail(project: Project) -> dict[str, Any]:
         "project": serialize_project_detail(project),
         "etapas": project_etapas_payload(project, _connection_for_current_user()),
         "relacionados": listar_relacionados_payload(project, g.user),
+        "documentos": serializar_documentos(project, g.user),
+        "tarefas_para_mencao": _tarefas_para_mencao(project),
         # Derivados read-only computados no backend (NÃO recalcular no cliente).
         "derived": {
             "data_inicio_projeto": (

@@ -58,6 +58,7 @@ from services.project_creation import (
     StageDraft,
     create_project_record,
 )
+from services.project_documents import arquivos_do_projeto, remover_arquivos
 from services.project_relations import remover_relacoes_do_projeto
 from services.link_validation import LinkValidationError, normalize_link_url
 from services.project_custom_links import (
@@ -286,7 +287,8 @@ def api_projeto_excluir(project_id: int) -> Response | tuple[Response, int]:
     Exclusão exige rank ``gestor`` no projeto (``require_project_rank`` =>
     404 para rank 0, 403 para leitor/editor),
     registro no histórico antes da exclusão e exclusão em cascata
-    (``db.session.delete``). Antes a SPA só "apagava" no cliente; agora a
+    (``db.session.delete``), inclusive dos documentos, cujos arquivos saem do
+    disco só depois do commit. Antes a SPA só "apagava" no cliente; agora a
     remoção persiste.
 
     Returns:
@@ -304,6 +306,7 @@ def api_projeto_excluir(project_id: int) -> Response | tuple[Response, int]:
 
     titulo = project.titulo
     try:
+        arquivos = arquivos_do_projeto(project)
         log_project_action(
             project_id=project.id,
             action_type="delete",
@@ -319,6 +322,7 @@ def api_projeto_excluir(project_id: int) -> Response | tuple[Response, int]:
             "api_projeto_excluir",
             public_message="Erro ao excluir projeto. Tente novamente em instantes.",
         )
+    remover_arquivos(arquivos)
 
     return ok({"deleted": True, "id": project_id})
 

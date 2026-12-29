@@ -11,6 +11,7 @@ Códigos de erro canônicos (``code``):
     "unauthenticated" | "forbidden" | "not_found" | "validation" | "server"
     Rotas podem usar códigos de domínio além desses quando o cliente precisa
     distinguir o caso (ex.: "csrf" em ``routes/api/errors.py``,
+    "conflito" (409) em ``routes/api/project_observacao.py``,
     "sugestoes_indisponiveis" em ``routes/api/collection_suggestions.py``).
 
 NÃO ENVELOPAR (exceções deliberadas):

@@ -9,6 +9,7 @@ Semântica igual à rota ``DELETE /api/projetos/<id>`` (cascade ORM leva etapas,
 indicadores, SEI, links e histórico), com uma diferença deliberada: as tarefas
 do projeto são excluídas junto — o delete da rota as deixaria órfãs
 (``project_id=NULL``) e elas ressurgiriam como tarefas pessoais do criador.
+Os arquivos dos documentos do projeto saem do disco depois do commit do lote.
 
 Dry-run por padrão; ``--apply`` grava em lotes com commit por lote.
 Pré-requisito em produção: mysqldump antes de rodar com --apply.
@@ -45,16 +46,25 @@ def conferir_projeto(project, titulo_planilha: str) -> str | None:
     if project is None:
         return "id inexistente no banco"
     if _normalizar_titulo(project.titulo) != _normalizar_titulo(titulo_planilha):
-        return f'título divergente: banco="{project.titulo}" planilha="{titulo_planilha}"'
+        return (
+            f'título divergente: banco="{project.titulo}" planilha="{titulo_planilha}"'
+        )
     return None
 
 
 def excluir_projetos(apply: bool, caminho_csv: Path) -> dict:
     from models import Project, Task, db
+    from services.project_documents import arquivos_do_projeto, remover_arquivos
 
     lista = carregar_lista_exclusao(caminho_csv)
-    resumo = {"planilha": len(lista), "excluidos": 0, "tarefas_excluidas": 0, "pulados": []}
+    resumo = {
+        "planilha": len(lista),
+        "excluidos": 0,
+        "tarefas_excluidas": 0,
+        "pulados": [],
+    }
     pendentes_no_lote = 0
+    arquivos_no_lote: list[str] = []
 
     for project_id, titulo_planilha in lista:
         project = db.session.get(Project, project_id)
@@ -66,7 +76,7 @@ def excluir_projetos(apply: bool, caminho_csv: Path) -> dict:
 
         tarefas = Task.query.filter_by(project_id=project_id).all()
         print(
-            f"  excluir #{project_id} \"{project.titulo[:60]}\" · "
+            f'  excluir #{project_id} "{project.titulo[:60]}" · '
             f"etapas={len(project.etapas)} tarefas={len(tarefas)} historico={len(project.history)}"
         )
         resumo["excluidos"] += 1
@@ -74,16 +84,20 @@ def excluir_projetos(apply: bool, caminho_csv: Path) -> dict:
 
         if not apply:
             continue
+        arquivos_no_lote += arquivos_do_projeto(project)
         for tarefa in tarefas:
             db.session.delete(tarefa)
         db.session.delete(project)
         pendentes_no_lote += 1
         if pendentes_no_lote >= TAMANHO_LOTE:
             db.session.commit()
+            remover_arquivos(arquivos_no_lote)
             pendentes_no_lote = 0
+            arquivos_no_lote = []
 
     if apply and pendentes_no_lote:
         db.session.commit()
+        remover_arquivos(arquivos_no_lote)
     return resumo
 
 
@@ -103,7 +117,9 @@ def main() -> None:
     modo = "APLICADO" if args.apply else "DRY-RUN (nada gravado; use --apply)"
     print(f"\n{modo}")
     print(f"  na planilha: {resumo['planilha']}")
-    print(f"  excluídos:   {resumo['excluidos']} (com {resumo['tarefas_excluidas']} tarefas)")
+    print(
+        f"  excluídos:   {resumo['excluidos']} (com {resumo['tarefas_excluidas']} tarefas)"
+    )
     print(f"  pulados:     {len(resumo['pulados'])}")
     if resumo["pulados"]:
         print("\nPulados exigem decisão humana — nada deles foi tocado:")

@@ -65,6 +65,8 @@ from . import projects_write  # noqa: F401,E402
 from . import projects_import  # noqa: F401,E402
 from . import projects_export  # noqa: F401,E402
 from . import project_detail  # noqa: F401,E402
+from . import project_observacao  # noqa: F401,E402
+from . import project_documents  # noqa: F401,E402
 from . import project_members  # noqa: F401,E402
 from . import project_relations  # noqa: F401,E402
 from . import collections  # noqa: F401,E402

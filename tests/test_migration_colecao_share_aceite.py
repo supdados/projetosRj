@@ -108,6 +108,8 @@ def test_share_legado_continua_valendo_e_novo_nasce_pendente(tmp_path: Path) -> 
     assert _executar(
         banco, "SELECT added_by_user_id, rank_teto FROM project_collection_item"
     ) == [(None, None)]
+    # Os modelos de hoje leem colunas de revisões posteriores.
+    _alembic(banco, "upgrade", "head")
     with _app_em(banco).test_request_context("/"):
         legado, novo = db.session.get(User, 2), db.session.get(User, 3)
         # Item legado sem teto = editor: o rank de hoje é preservado no deploy.

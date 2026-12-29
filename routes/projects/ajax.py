@@ -26,6 +26,7 @@ from services.project_custom_links import (
     parse_custom_links_payload,
     replace_project_custom_links,
 )
+from services.project_observacao import definir_observacao_texto
 from services.sei_process import (
     SEI_MAX_PER_PROJECT,
     SeiProcessValidationError,
@@ -379,7 +380,7 @@ def _apply_inline_fields(project_to_edit: Project, data: dict) -> list[str]:
         _apply_custom_links_change(project_to_edit, data["custom_links"], changes)
 
     if "observacao" in data:
-        project_to_edit.observacao = data["observacao"] or None
+        definir_observacao_texto(project_to_edit, data["observacao"])
 
     goal_fields_present = any(
         field in data

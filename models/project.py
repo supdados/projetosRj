@@ -16,7 +16,15 @@ class Project(db.Model):
     orgao_ref = db.relationship("OrgaoUnidade")
     prioridade = db.Column(db.String(20))
     status = db.Column(db.String(20), default="Vigente", nullable=False)
+    # Texto puro, derivado do documento: é o que busca, CSV e telas antigas leem.
     observacao = db.Column(db.Text)
+    # Documento formatado (JSON). Só vale se o hash abaixo confere com o texto acima
+    # (services/project_observacao.py), para os dois nunca divergirem.
+    observacao_doc = db.Column(db.Text, nullable=True)
+    observacao_doc_hash = db.Column(db.String(64), nullable=True)
+    observacao_versao = db.Column(
+        db.Integer, nullable=False, default=0, server_default="0"
+    )
     objetivo_id = db.Column(db.Integer, db.ForeignKey("objetivo.id"), nullable=True)
     resultado_esperado_id = db.Column(
         db.Integer, db.ForeignKey("resultado_esperado.id"), nullable=True
@@ -65,6 +73,12 @@ class Project(db.Model):
         lazy=True,
         cascade="all, delete-orphan",
         order_by="ProjectCustomLink.ordem",
+    )
+    documentos = db.relationship(
+        "ProjectDocument",
+        back_populates="project",
+        lazy=True,
+        cascade="all, delete-orphan",
     )
     # P1-01 (revisão 2026-09-25): as FKs SQLite podem estar desligadas. O ORM
     # deve remover os filhos na mesma transação, antes de o ID ser reutilizado.

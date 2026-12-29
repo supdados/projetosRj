@@ -20,6 +20,12 @@ IGNORED_PROJECT_ACTION_TYPES = {
     "cascade_update",
     "relacionar_projeto",
     "desrelacionar_projeto",
+    # Observação grava sozinha (avisaria com texto pela metade) e dez arquivos
+    # enviados dariam dez avisos.
+    "edit_observacao",
+    "add_documento",
+    "delete_documento",
+    "restore_documento",
 }
 
 # Mesmos rótulos da SPA (routes/(app)/colecoes/[id]/+page.svelte::PAPEL_LABEL).

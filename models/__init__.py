@@ -17,6 +17,7 @@ from .task import (
     TaskAssignee,
 )
 from .siorg_sync import SiorgSyncLog, SIORG_SYNC_STATUSES
+from .project_document import ProjectDocument
 from .project_member import ORIGEM_CONVITE, ProjectMember, papeis_de_convite
 from .project_relation import ProjectRelation
 from .novidade import SLUG_NOVIDADE_MAX, Novidade, NovidadeVista
@@ -99,6 +100,7 @@ __all__ = [
     "OrgaoUnidade",
     "SiorgSyncLog",
     "SIORG_SYNC_STATUSES",
+    "ProjectDocument",
     "ProjectMember",
     "ProjectRelation",
     "Novidade",

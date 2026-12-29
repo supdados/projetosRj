@@ -25,6 +25,7 @@ from services.etapa_responsaveis import responsavel_display, responsavel_label
 from services.etapas_mutation import etapa_tem_responsavel
 from services.card_statistics import ProjectCardStatistics, TaskCardCounts
 from services.project_collections import PAPEL_COLECAO_DONO
+from services.project_observacao import documento_para_leitura
 from services.project_membership import project_access_via, project_permission_flags
 from time_utils import iso_utc
 
@@ -387,7 +388,8 @@ def serialize_project_detail(project: Any, *, viewer: Any = None) -> dict[str, A
 
     Reusa ``serialize_project_card`` (id/titulo/status/derivados read-only) e
     soma os demais campos editáveis inline do projeto que NÃO estão no card —
-    ``observacao``, ``sei_processes``, ``delivery_type``, ``abep_indicator``,
+    ``observacao`` (texto puro, mais ``observacao_doc`` com a formatação e
+    ``observacao_versao``), ``sei_processes``, ``delivery_type``, ``abep_indicator``,
     ``github_link``, ``documentation_link``, ``product_link``, ``custom_links``
     e a seleção de objetivo/resultado/indicadores. NUNCA expõe segredos.
 
@@ -403,6 +405,8 @@ def serialize_project_detail(project: Any, *, viewer: Any = None) -> dict[str, A
     card.update(
         {
             "observacao": project.observacao,
+            "observacao_doc": documento_para_leitura(project),
+            "observacao_versao": project.observacao_versao,
             "sei_processes": [item.numero for item in project.sei_processes],
             # Compat 1 release: bundle SPA cacheado pré-deploy lê o escalar antigo.
             "sei_process": (

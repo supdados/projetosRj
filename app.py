@@ -46,7 +46,7 @@ def _extract_origin(url):
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
-def _build_csp_header(nonce, chatbot_origin):
+def _build_csp_header(nonce, chatbot_origin, frame_ancestors="'none'"):
     """CSP restritiva: só executa JS com nonce ou de 'self'; iframes/imgs do chatbot permitidos."""
     frame_extra = f" {chatbot_origin}" if chatbot_origin else ""
     img_extra = f" {chatbot_origin}" if chatbot_origin else ""
@@ -61,7 +61,7 @@ def _build_csp_header(nonce, chatbot_origin):
         "base-uri 'self'; "
         "form-action 'self'; "
         "object-src 'none'; "
-        "frame-ancestors 'none'"
+        f"frame-ancestors {frame_ancestors}"
     )
 
 
@@ -122,7 +122,12 @@ def _register_request_hooks(app):
     @app.after_request
     def set_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
+        # Só o PDF aberto na tela marca isto (routes/api/project_documents.py): o
+        # próprio sistema precisa embuti-lo num iframe. O resto segue proibido.
+        moldura_propria = getattr(g, "permite_moldura_propria", False)
+        response.headers["X-Frame-Options"] = (
+            "SAMEORIGIN" if moldura_propria else "DENY"
+        )
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         if app.config.get("SESSION_COOKIE_SECURE"):
             response.headers["Strict-Transport-Security"] = (
@@ -132,7 +137,7 @@ def _register_request_hooks(app):
         if nonce:
             chatbot_origin = _extract_origin(app.config.get("CHATBOT_BASE_URL", ""))
             response.headers["Content-Security-Policy"] = _build_csp_header(
-                nonce, chatbot_origin
+                nonce, chatbot_origin, "'self'" if moldura_propria else "'none'"
             )
         return response
 
