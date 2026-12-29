@@ -345,7 +345,7 @@
 	}
 	.nome::placeholder,
 	.comentario::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 		font-weight: inherit;
 	}
 	/* Campo de texto em folha iOS: o cursor é o sinal de foco (sem anel). */

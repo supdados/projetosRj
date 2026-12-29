@@ -25,7 +25,7 @@
 	interface Props {
 		rotulo: string;
 		valor?: string | number | null;
-		/** `perigo` = vermelho (atraso, prioridade alta); `apagado` = neutral-400 ("Escolher"). */
+		/** `perigo` = vermelho (atraso, prioridade alta); `apagado` = `--texto-suave-mobile` ("Escolher"). */
 		tomValor?: 'padrao' | 'perigo' | 'apagado';
 		href?: string;
 		onEscolher?: () => void;
@@ -39,16 +39,16 @@
 		semFio?: boolean;
 		/** Rótulo sempre inteiro: o `valor`/`fim` encolhe no lugar dele. */
 		rotuloInteiro?: boolean;
-		/** Rótulo em neutral-400: o item ainda não tem nome ("Nome da etapa"). */
+		/** Rótulo em `--texto-suave-mobile`: o item ainda não tem nome ("Nome da etapa"). */
 		rotuloApagado?: boolean;
 		/**
 		 * Código à esquerda (etapa "114.3", como na tabela do desktop), em
-		 * neutral-400; a lista alinha os nomes com `--numero-largura` (ex.: `6ch`).
+		 * `--texto-suave-mobile`; a lista alinha os nomes com `--numero-largura` (ex.: `6ch`).
 		 */
 		numero?: string | null;
 		/**
 		 * Código na mesma linha do rótulo, "3.19 - Nome da etapa", como na tabela do
-		 * desktop: em neutral-500 e sem se partir. O rótulo passa a ter até 3 linhas.
+		 * desktop: em `--texto-suave-mobile` e sem se partir. O rótulo passa a ter até 3 linhas.
 		 */
 		codigo?: string | null;
 		/** Ícone de 22 à esquerda. */
@@ -187,7 +187,7 @@
 		font-size: 15px;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.icone {
 		flex: none;
@@ -224,10 +224,10 @@
 		white-space: nowrap;
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
-		color: var(--ds-color-neutral-500);
+		color: var(--texto-suave-mobile);
 	}
 	.rotulo.apagado {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.detalhe {
 		font-size: 15px;
@@ -247,7 +247,14 @@
 		color: var(--ds-color-danger-600);
 	}
 	.tom-apagado {
+		color: var(--texto-suave-mobile);
+	}
+	/* Linha desativada não precisa de contraste: segue nos cinzas claros. */
+	.linha:is(:disabled, .desativada) :is(.numero, .rotulo.apagado, .tom-apagado) {
 		color: var(--ds-color-neutral-400);
+	}
+	.linha:is(:disabled, .desativada) .codigo {
+		color: var(--ds-color-neutral-500);
 	}
 	.check {
 		flex: none;

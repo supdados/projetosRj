@@ -116,7 +116,7 @@
 	}
 	.cab h2 span {
 		font-weight: 600;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	/* Alvo de 44px sem mexer no alinhamento da linha (margem negativa). */
 	.cab a {

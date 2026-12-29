@@ -8,7 +8,7 @@
 	 * - `numero`: coluna à esquerda ("01", "1") — primary-600 quando marcada;
 	 * - `marcada` definido: escolha única (`role="radio"`); com `multipla`,
 	 *   escolha múltipla (`role="checkbox"`);
-	 * - `apagado`: texto neutral-400 (campo ainda vazio, ex.: "Selecione o tipo");
+	 * - `apagado`: texto em `--texto-suave-mobile` (campo ainda vazio, ex.: "Selecione o tipo");
 	 * - `fim`: conteúdo à direita (selo "7 dias", cadeado).
 	 *
 	 * Exemplo:
@@ -138,7 +138,7 @@
 		line-height: 22px;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.numero.marcado {
 		color: var(--ds-color-primary-600);
@@ -162,6 +162,10 @@
 		overflow-wrap: anywhere;
 	}
 	.texto.apagado {
+		color: var(--texto-suave-mobile);
+	}
+	/* Linha desativada não precisa de contraste: segue no cinza claro. */
+	.linha:is(:disabled, .desativada) :is(.numero:not(.marcado), .texto.apagado) {
 		color: var(--ds-color-neutral-400);
 	}
 	.detalhe {

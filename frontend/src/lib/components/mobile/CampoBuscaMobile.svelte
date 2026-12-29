@@ -119,7 +119,7 @@
 		appearance: none;
 	}
 	input::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	input::-webkit-search-cancel-button,
 	input::-webkit-search-decoration {

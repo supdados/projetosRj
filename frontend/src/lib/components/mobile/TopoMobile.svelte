@@ -139,7 +139,7 @@
 	}
 	/* O tom do ID em Pendentes e nas linhas (`codigo` da LinhaLista). */
 	.codigo {
-		color: var(--ds-color-neutral-500);
+		color: var(--texto-suave-mobile);
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}

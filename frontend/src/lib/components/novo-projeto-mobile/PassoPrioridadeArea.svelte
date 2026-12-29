@@ -70,7 +70,7 @@
 <CampoDoCadastro titulo="Área responsável" erro={erroArea}>
 	{#snippet children()}
 		{#if areas.length === 0}
-			<LinhaDoCadastro texto="Nenhuma área atribuída" desativada />
+			<LinhaDoCadastro texto="Nenhuma área atribuída" apagado />
 		{:else if unica}
 			<LinhaDoCadastro texto={unica.sigla ?? unica.label} detalhe={unica.nome}>
 				{#snippet fim()}

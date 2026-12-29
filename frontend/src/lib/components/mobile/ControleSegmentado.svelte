@@ -130,7 +130,7 @@
 	}
 	.contagem {
 		flex: none;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 		font-weight: 400;
 	}
 	.item:focus-visible {

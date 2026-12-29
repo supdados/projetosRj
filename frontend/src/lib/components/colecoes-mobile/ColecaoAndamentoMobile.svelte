@@ -127,6 +127,6 @@
 	}
 	.item.zerada .valor,
 	.item.zerada .nome {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 </style>

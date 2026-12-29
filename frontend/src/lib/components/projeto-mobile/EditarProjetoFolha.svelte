@@ -423,7 +423,7 @@
 	}
 	.titulo::placeholder,
 	.descricao::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	/* Campo de texto em cartão iOS: o cursor é o sinal de foco (sem anel). */
 	.titulo:focus,

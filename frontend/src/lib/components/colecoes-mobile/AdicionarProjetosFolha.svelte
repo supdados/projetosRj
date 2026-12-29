@@ -253,7 +253,7 @@
 		appearance: none;
 	}
 	.busca input::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.busca input:focus {
 		outline: 2px solid var(--ds-color-focus-ring);

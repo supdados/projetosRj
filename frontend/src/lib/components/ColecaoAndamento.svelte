@@ -36,7 +36,7 @@
 	<dl class="m-0 grid grid-cols-3 gap-1.5">
 		{#each numeros as numero (numero.faixa)}
 			<div class="flex min-w-0 flex-col">
-				<dt class="order-2 truncate text-2xs text-text-muted">{numero.rotulo}</dt>
+				<dt class="order-2 truncate text-2xs text-text-muted max-md:text-[color:var(--texto-suave-mobile)] dark:text-text-muted">{numero.rotulo}</dt>
 				<dd
 					class="order-1 m-0 flex items-center gap-1.5 text-md font-bold tabular-nums text-text-primary"
 				>

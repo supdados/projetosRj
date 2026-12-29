@@ -225,7 +225,7 @@
 		font-size: 17px;
 	}
 	.busca::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.busca:focus {
 		outline: 2px solid var(--ds-color-focus-ring);
@@ -308,11 +308,11 @@
 		overflow: visible;
 		overflow-wrap: anywhere;
 	}
-	/* 3ª linha do resultado: caminho curto, 13 neutral-400, 1 linha. */
+	/* 3ª linha do resultado: caminho curto, 13 em `--texto-suave-mobile`, 1 linha. */
 	.caminho {
 		font-size: 13px;
 		line-height: 18px;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -333,7 +333,7 @@
 	.vazio {
 		padding: 24px 8px;
 		text-align: center;
-		color: var(--ds-color-text-muted);
+		color: var(--texto-suave-mobile);
 	}
 	.chevron:focus-visible,
 	.escolher:focus-visible {

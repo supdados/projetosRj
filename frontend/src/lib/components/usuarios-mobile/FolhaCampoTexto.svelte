@@ -101,7 +101,7 @@
 		font-size: 17px;
 	}
 	input::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	input:focus {
 		outline: 2px solid var(--ds-color-focus-ring);

@@ -241,7 +241,7 @@
 		outline: none;
 	}
 	.descricao::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.descricao:focus-visible {
 		box-shadow: 0 0 0 3px var(--ds-color-focus-ring);

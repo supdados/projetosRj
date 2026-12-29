@@ -43,7 +43,7 @@
 			<ColecaoIconTile icone="camadas" cor="primary" size={40} />
 			<div class="min-w-0">
 				<div class="text-md font-extrabold text-text-primary">Transformação Digital</div>
-				<div class="mt-0.5 text-xs text-text-muted">Ana convidou você como Leitor</div>
+				<div class="mt-0.5 text-xs text-text-muted max-md:text-[color:var(--texto-suave-mobile)] dark:text-text-muted">Ana convidou você como Leitor</div>
 			</div>
 		</div>
 		<div class="flex justify-end gap-2">

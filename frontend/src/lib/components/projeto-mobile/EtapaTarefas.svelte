@@ -141,7 +141,7 @@
 		font-weight: 700;
 	}
 	.numero {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.cartao {
 		border-radius: 16px;

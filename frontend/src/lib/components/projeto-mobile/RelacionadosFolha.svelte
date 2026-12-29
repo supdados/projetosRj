@@ -387,7 +387,7 @@
 		white-space: nowrap;
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
-		color: var(--ds-color-neutral-500);
+		color: var(--texto-suave-mobile);
 	}
 	.detalhe {
 		font-size: 15px;

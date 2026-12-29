@@ -142,7 +142,7 @@
 			icone: 'flex w-[46px] shrink-0 justify-start pl-4 text-text-faint',
 			tamanhoIcone: 20,
 			input:
-				'h-full min-w-0 flex-1 border-0 bg-transparent p-0 pr-2 text-[17px] text-text-primary outline-none placeholder:text-text-muted',
+				'h-full min-w-0 flex-1 border-0 bg-transparent p-0 pr-2 text-[17px] text-text-primary outline-none placeholder:text-[color:var(--texto-suave-mobile)] dark:placeholder:text-text-muted',
 			olho: 'mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-label transition-ui duration-fast hover:text-brand focus:outline-none focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-brand',
 			tamanhoOlho: 22,
 			enviar:

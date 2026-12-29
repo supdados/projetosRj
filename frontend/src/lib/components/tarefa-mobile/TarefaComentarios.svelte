@@ -120,7 +120,7 @@
 		letter-spacing: 0;
 	}
 	.contagem {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.vazio {
 		margin: 0;

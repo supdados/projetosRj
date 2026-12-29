@@ -155,7 +155,7 @@
 		font-size: 17px;
 	}
 	.busca::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.busca:focus {
 		outline: 2px solid var(--ds-color-focus-ring);

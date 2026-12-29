@@ -165,7 +165,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.campo::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.campo:focus {
 		outline: none;

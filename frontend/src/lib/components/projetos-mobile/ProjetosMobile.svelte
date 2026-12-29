@@ -513,7 +513,7 @@
 		appearance: none;
 	}
 	.busca input::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.busca input::-webkit-search-cancel-button,
 	.busca input::-webkit-search-decoration {

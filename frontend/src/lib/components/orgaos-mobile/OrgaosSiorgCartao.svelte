@@ -114,7 +114,7 @@
 		padding: 10px 16px;
 		font-size: 17px;
 		line-height: 22px;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.ocupada::before {
 		content: '';

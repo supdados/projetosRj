@@ -179,7 +179,7 @@
 		line-height: 22px;
 	}
 	.nome::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.nome:focus {
 		outline: none;

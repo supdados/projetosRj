@@ -272,6 +272,13 @@
 	/* Altura da barra superior fixa. Fonte única: AppTopnav aplica, FlashToasts
 	   ancora abaixo (o toast tem z maior que o topnav e o cobriria). */
 	--app-topnav-height: 3rem; /* 48px */
+
+	/* Texto suave do CELULAR (#61676e): IDs, contagens, campos vazios e caminhos.
+	   Passa em 4,5:1 até sobre o campo de busca (`--campo-mobile`), o fundo claro
+	   mais escuro em que aparece; neutral-400/500 reprovam e lá ficam só em seta,
+	   ícone e item desativado. Mora aqui, e não no ShellMobile, porque o login do
+	   celular também usa. O desktop não lê. */
+	--texto-suave-mobile: color-mix(in oklab, var(--ds-color-neutral-500) 30%, var(--ds-color-neutral-600));
 }
 
 /* ============================================================================

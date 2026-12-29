@@ -155,7 +155,7 @@
 		font-size: 17px;
 	}
 	.busca::placeholder {
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.busca:focus {
 		outline: 2px solid var(--ds-color-focus-ring);
@@ -251,13 +251,13 @@
 	.caminho {
 		font-size: 13px;
 		line-height: 18px;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.via {
 		flex: none;
 		font-size: 13px;
 		line-height: 18px;
-		color: var(--ds-color-neutral-500);
+		color: var(--texto-suave-mobile);
 	}
 	.caixa {
 		flex: none;

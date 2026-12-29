@@ -158,7 +158,7 @@
 	/* O mesmo tom do código da etapa (`codigo` da LinhaLista): o "114" do cabeçalho
 	   e o "114.3" da linha se leem como a mesma numeração do desktop. */
 	.id {
-		color: var(--ds-color-neutral-500);
+		color: var(--texto-suave-mobile);
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 	}

@@ -157,7 +157,7 @@
 		justify-content: center;
 		font-size: 13px;
 		font-weight: 600;
-		color: var(--ds-color-neutral-400);
+		color: var(--texto-suave-mobile);
 	}
 	.casa {
 		position: relative;
