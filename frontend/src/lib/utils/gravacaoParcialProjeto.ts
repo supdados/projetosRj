@@ -41,8 +41,7 @@ const CHAVES_DO_CAMPO: Readonly<Record<string, readonly ChaveDoRascunho[]>> = {
 	github_link: ['github'],
 	documentation_link: ['documentacao'],
 	product_link: ['produto'],
-	custom_links: ['personalizados'],
-	observacao: ['observacao']
+	custom_links: ['personalizados']
 };
 
 /** Os que têm onde mostrar a mensagem na folha; a dos outros vai para o topo. */

@@ -90,6 +90,12 @@
 		accessErrorMessage,
 		type AccessErrorKind
 	} from '$lib/utils/accessErrorMessages';
+	import ObservacaoComputador from '$lib/components/projeto-computador/ObservacaoComputador.svelte';
+	import DocumentosComputador from '$lib/components/projeto-computador/DocumentosComputador.svelte';
+	import { OBSERVACAO_POR_SALVAR } from '$lib/observacao/documento';
+	import { ancora, destacarMencao } from '$lib/observacao/mencoesNaTela';
+	import type { ObservacaoSalva, RefDaMencao } from '$lib/observacao/tipos';
+	import type { DocumentoDoProjeto } from '$lib/documentos/tipos';
 	import MeetingDisplay from '$lib/components/MeetingDisplay.svelte';
 	import ProjetoMobile from '$lib/components/projeto-mobile/ProjetoMobile.svelte';
 	import { telaMobile } from '$lib/stores/telaMobile';
@@ -236,6 +242,14 @@
 		celebrationMessage = 'Aguarde um instante.';
 		celebrationActive = true;
 		try {
+			// Projeto finalizado recusa a gravação: o que a pessoa acabou de escrever vai antes.
+			const observacaoSalva = (await observacaoDaTela?.gravarPendente()) ?? true;
+			if (!context.isCurrent()) return;
+			if (!observacaoSalva) {
+				celebrationActive = false;
+				flash.warning(OBSERVACAO_POR_SALVAR);
+				return;
+			}
 			const result = await concludeProject(context.projectId);
 			if (!context.isCurrent()) return;
 			celebrationPhase = 'success';
@@ -633,6 +647,48 @@
 		focusEtapaConsumed = false;
 		if (highlightTimer) clearTimeout(highlightTimer);
 		highlightTimer = null;
+	}
+
+	// --- Observação e Documentos ----------------------------------------------
+	// Quem grava são os componentes; a página só guarda o resultado, no computador
+	// e no celular.
+
+	function onObservacaoSalva(salva: ObservacaoSalva): void {
+		if (!hasCurrentProjectData() || !data) return;
+		data = { ...data, project: { ...data.project, ...salva } };
+	}
+
+	function onDocumentosMudaram(lista: DocumentoDoProjeto[]): void {
+		if (!hasCurrentProjectData() || !data) return;
+		data = { ...data, documentos: lista };
+	}
+
+	/**
+	 * A última gravação de um projeto pode terminar com outro já na tela: a resposta só vale
+	 * para o projeto em que nasceu.
+	 */
+	function doProjeto<T>(id: number, guardar: (valor: T) => void): (valor: T) => void {
+		return (valor) => {
+			if (id === projectId) guardar(valor);
+		};
+	}
+
+	let molduraDoCartao = $state<HTMLElement | null>(null);
+	/** O `<section>` do Card, que a Observação cobre ao expandir. */
+	const cartaoDoProjeto = $derived(
+		(molduraDoCartao?.firstElementChild as HTMLElement | null | undefined) ?? null
+	);
+	let observacaoDaTela = $state<ReturnType<typeof ObservacaoComputador> | null>(null);
+	let documentosDaTela = $state<ReturnType<typeof DocumentosComputador> | null>(null);
+	let campoSei = $state<ReturnType<typeof SeiProcessField> | null>(null);
+
+	/** Leva ao item mencionado na Observação, pela navegação que a página já tem. */
+	async function irAteMencao(ref: RefDaMencao): Promise<void> {
+		if (ref.tipo === 'documento') return documentosDaTela?.abrir(Number(ref.id));
+		if (ref.tipo === 'tarefa') return void drawer.open(Number(ref.id), { mode: 'etapa' });
+		if (ref.tipo === 'etapa') return focusEtapaRow(Number(ref.id));
+		if (ref.tipo === 'sei') await campoSei?.mostrarNumero(ref.id);
+		destacarMencao(document, ref);
 	}
 
 	function setProjectFieldState(field: string, next: FieldState): void {
@@ -1392,6 +1448,8 @@
 		mensagemDeErro={errorMessage}
 		onTentarDeNovo={load}
 		onRecarregar={() => refresh()}
+		onObservacaoSalva={doProjeto(projectId, onObservacaoSalva)}
+		onDocumentosMudaram={doProjeto(projectId, onDocumentosMudaram)}
 	/>
 {:else}
 <section aria-labelledby="project-detail-title" class="flex flex-col gap-6">
@@ -1495,6 +1553,7 @@
 		</div>
 
 		<!-- Detalhes editaveis do projeto (campos fora do cabecalho) -->
+		<div class="cartao-do-projeto" bind:this={molduraDoCartao}>
 		<Card labelId="project-details-title">
 			<!-- Ordem: identidade do projeto, depois o enquadramento estratégico
 			     (EEGD) e por fim links/observação. Ficha técnica: UMA moldura por
@@ -1508,6 +1567,7 @@
 					<!-- Área Responsável: seletor em árvore de órgãos (orgao_id). -->
 					<div class="ficha-campo">
 						<label for="project-orgao-id" class="ficha-rotulo">Área Responsável</label>
+						<div data-mencao={ancora({ tipo: 'area', id: 'area' })}>
 						<OrgaoTreeSelect
 							id="project-orgao-id"
 							value={data.project.orgao_id ?? null}
@@ -1518,6 +1578,7 @@
 							disabled={fieldsLocked || (projectFieldStates.orgao_id?.pending ?? false)}
 							onSelect={saveOrgao}
 						/>
+						</div>
 						{#if projectFieldStates.orgao_id?.error}
 							<span role="alert" class="text-xs text-danger"
 								>{projectFieldStates.orgao_id.error}</span
@@ -1527,6 +1588,7 @@
 					<!-- Órgão: texto livre legado (orgao). -->
 					<div class="ficha-campo">
 						<span class="ficha-rotulo">Órgão</span>
+						<div data-mencao={ancora({ tipo: 'area', id: 'orgao' })}>
 						<InlineEditField
 							fieldId="project-orgao"
 							label="Órgão"
@@ -1539,11 +1601,13 @@
 							error={projectFieldStates.orgao?.error}
 							onSave={(v) => saveProjectField('orgao', v)}
 						/>
+						</div>
 					</div>
 					<!-- Processo SEI mora na primeira linha (posição da tela antiga). -->
 					<div class="ficha-campo">
 						<span class="ficha-rotulo">Processo SEI</span>
 						<SeiProcessField
+							bind:this={campoSei}
 							fieldId="project-sei"
 							processes={data.project.sei_processes}
 							bare
@@ -1596,19 +1660,22 @@
 
 				<div class="flex flex-col gap-3">
 					<h3 class="font-heading text-md font-semibold text-text-primary">
-						Links e Observação
+						Links, Observação e Documentos
 					</h3>
 					<div class="ficha-bloco">
-					<!-- DUAS fileiras verticais: todos os links à esquerda (fixos e depois
-					     os personalizados), a observação sozinha à direita — é texto livre,
-					     entre os links lia como mais uma linha da lista. -->
+					<!-- TRÊS colunas: links (fixos e depois os personalizados), observação e
+					     documentos. A altura vem dos links; as outras duas não a esticam. -->
 					<div class="ficha-colunas">
 						<div class="ficha-coluna">
 						<div class="ficha-campo">
 							<span class="ficha-rotulo">
 								<i class="fab fa-github" aria-hidden="true"></i>Github
 							</span>
-							<div class="ficha-valor">
+							<div
+								class="ficha-valor"
+								title={data.project.github_link}
+								data-mencao={ancora({ tipo: 'link', id: 'github' })}
+							>
 							<InlineEditField
 								fieldId="project-github"
 								label="Link do GitHub"
@@ -1628,7 +1695,11 @@
 							<span class="ficha-rotulo">
 								<ProjectIcon id="documentacao" size={13} />Documentação
 							</span>
-							<div class="ficha-valor">
+							<div
+								class="ficha-valor"
+								title={data.project.documentation_link}
+								data-mencao={ancora({ tipo: 'link', id: 'documentacao' })}
+							>
 							<InlineEditField
 								fieldId="project-doc"
 								label="Link da documentação"
@@ -1648,7 +1719,11 @@
 							<span class="ficha-rotulo">
 								<ProjectIcon id="produto" size={13} />Produto
 							</span>
-							<div class="ficha-valor">
+							<div
+								class="ficha-valor"
+								title={data.project.product_link}
+								data-mencao={ancora({ tipo: 'link', id: 'produto' })}
+							>
 							<InlineEditField
 								fieldId="project-product"
 								label="Link do produto"
@@ -1684,7 +1759,11 @@
 										onSave={(v) => saveCustomLinkLabel(i, v)}
 									/>
 								</span>
-								<div class="ficha-valor">
+								<div
+									class="ficha-valor"
+									title={link.url}
+									data-mencao={ancora({ tipo: 'link', id: `url:${link.url}` })}
+								>
 									<div class="min-w-0 flex-1">
 									<InlineEditField
 										fieldId={`project-custom-link-${i}`}
@@ -1720,7 +1799,7 @@
 							{#if customLinkDraft}
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div
-									class="ficha-campo"
+									class="ficha-campo ficha-campo--novo"
 									onfocusout={onCustomLinkDraftFocusOut}
 								>
 									<!-- svelte-ignore a11y_autofocus -->
@@ -1786,30 +1865,26 @@
 						{/if}
 						</div>
 
-						<div class="ficha-coluna">
-							<div class="ficha-campo ficha-campo--observacao">
-								<span class="ficha-rotulo">
-									<ProjectIcon id="observacao" size={13} />Observação
-								</span>
-								<InlineEditField
-									fieldId="project-observacao"
-									label="Observação"
-									value={data.project.observacao}
-									kind="textarea"
-									variant="cell"
-									emptyLabel="Nenhuma observação registrada."
-									readonly={fieldsLocked}
-									pending={projectFieldStates.observacao?.pending}
-									error={projectFieldStates.observacao?.error}
-									onSave={(v) => saveProjectField('observacao', v)}
-								/>
-							</div>
-						</div>
+						<ObservacaoComputador
+							bind:this={observacaoDaTela}
+							dados={data}
+							podeEditar={!fieldsLocked}
+							cartao={cartaoDoProjeto}
+							onSalva={doProjeto(projectId, onObservacaoSalva)}
+							onMencao={(ref) => void irAteMencao(ref)}
+						/>
+						<DocumentosComputador
+							bind:this={documentosDaTela}
+							dados={data}
+							podeEditar={!fieldsLocked}
+							onMudou={doProjeto(projectId, onDocumentosMudaram)}
+						/>
 					</div>
 				</div>
 				</div>
 			</div>
 		</Card>
+		</div>
 
 		<!-- Título + linha + ações na MESMA linha: a linha (::after, order 1) termina
 		     antes dos botões (order 2). -->
@@ -2049,9 +2124,7 @@
 		border-radius: var(--ds-radius-lg, 12px);
 		background: var(--ds-color-surface-base);
 	}
-	/* Duas fileiras verticais (fixos | personalizados). O divisor é o vão de 1px
-	   mostrando o fundo — funciona com qualquer número de linhas, e os
-	   personalizados vão de 0 a 3. */
+	/* Links | Observação | Documentos. O divisor é o vão de 1px mostrando o fundo. */
 	.ficha-colunas {
 		display: grid;
 		grid-template-columns: 1fr;
@@ -2061,6 +2134,7 @@
 	/* A coluna pinta o fundo e estica na altura da linha: com o truque do vão de
 	   1px aqui dentro, a sobra da coluna mais curta virava uma faixa cinza. */
 	.ficha-coluna {
+		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
 		background: var(--ds-color-surface-base);
@@ -2079,25 +2153,38 @@
 	.ficha-coluna .ficha-campo {
 		flex-direction: row;
 		align-items: center;
-		gap: 0.75rem;
 		padding: 0.5rem 1rem;
 	}
 	.ficha-coluna .ficha-rotulo,
 	.ficha-rotulo-input {
-		width: 8.5rem;
+		width: 8rem;
 		flex: none;
 	}
-	/* A observação é texto livre, não um link: rótulo em cima, valor ocupando a
-	   coluna inteira e a célula esticando até a altura da fileira de links. */
-	.ficha-coluna .ficha-campo--observacao {
-		flex: 1;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 0.25rem;
-		padding: 0.875rem 1rem 1rem;
+	.ficha-rotulo-input {
+		margin-right: 0.5rem;
 	}
-	.ficha-campo--observacao .ficha-rotulo {
-		width: auto;
+	/* Coluna estreita: rótulo em cima, senão sobra lugar para duas ou três letras do endereço.
+	   O link novo tem dois campos e empilha antes. */
+	@container (max-width: 300px) {
+		.ficha-coluna .ficha-campo {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0.125rem;
+		}
+		.ficha-coluna .ficha-rotulo {
+			width: auto;
+		}
+	}
+	@container (max-width: 360px) {
+		.ficha-coluna .ficha-campo--novo {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0.375rem;
+		}
+		.ficha-rotulo-input {
+			width: 100%;
+			margin-right: 0;
+		}
 	}
 	.ficha-valor {
 		display: flex;
@@ -2135,6 +2222,27 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
+	/* Uma linha por link: endereço comprido termina em reticências (o campo aberto
+	   mostra tudo) e o ícone de abrir fica sempre à vista, no fim. */
+	.ficha-coluna .ficha-valor :global(.editable-field) {
+		position: relative;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ficha-coluna .ficha-valor :global(.editable-field:has(.cell-link-open)) {
+		padding-right: 1.75rem;
+	}
+	.ficha-coluna .ficha-valor :global(.cell-link-open) {
+		position: absolute;
+		top: 0.18rem;
+		right: 0.4rem;
+	}
+
+	/* A Observação expandida se mede por ele. */
+	.cartao-do-projeto > :global(section) {
+		position: relative;
+	}
 
 	@media (min-width: 768px) {
 		/* MESMAS trilhas da placa EEGD (EeggInlineEditor.svelte): os dois blocos
@@ -2150,7 +2258,15 @@
 			border-right: 1px solid var(--ds-color-border-base);
 		}
 		.ficha-colunas {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			/* Quatro linhas de link. Sem "Adicionar link" sobram três, e o nome do
+			   documento não caberia embaixo do desenho. */
+			grid-auto-rows: minmax(180px, auto);
+			gap: 0;
+		}
+		/* Divisória igual à da ficha de cima: com o vão de 1px, ficava meio pixel ao lado. */
+		.ficha-colunas > :global(:nth-child(-n + 2)) {
+			border-right: 1px solid var(--ds-color-border-base);
 		}
 	}
 

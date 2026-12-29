@@ -24,6 +24,7 @@
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
 	import { PRIORIDADE_LABEL, SEM_PRIORIDADE, priorityIconId } from '$lib/utils/taskLabels';
 	import { formatIsoDateBR } from '$lib/utils/dateFormat';
+	import { ancora } from '$lib/observacao/mencoesNaTela';
 	import {
 		deliveryIconId,
 		projectStatusIconId,
@@ -334,6 +335,8 @@
 		}))
 	);
 
+	const INICIO = ancora({ tipo: 'data', id: 'inicio' });
+	const FIM = ancora({ tipo: 'data', id: 'fim' });
 	const startBr = $derived(formatIsoDateBR(derivedData.data_inicio_projeto));
 	const endBr = $derived(formatIsoDateBR(derivedData.data_fim_projeto));
 
@@ -602,11 +605,13 @@
 			<span class="ph-chip-dates">
 				<span class="ph-date-range">
 					{#if startBr && endBr}
-						{startBr}<span class="ph-date-arrow" aria-hidden="true">→</span>{endBr}
+						<span data-mencao={INICIO}>{startBr}</span><span class="ph-date-arrow" aria-hidden="true"
+							>→</span
+						><span data-mencao={FIM}>{endBr}</span>
 					{:else if startBr}
-						Início {startBr}
+						<span data-mencao={INICIO}>Início {startBr}</span>
 					{:else}
-						Fim {endBr}
+						<span data-mencao={FIM}>Fim {endBr}</span>
 					{/if}
 				</span>
 				{#if durationLabel}

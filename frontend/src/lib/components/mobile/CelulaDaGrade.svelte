@@ -35,6 +35,8 @@
 		conteudo?: Snippet;
 		/** Linhas do `valor` antes de cortar com "…" (padrão 1); `todas` = não corta. */
 		linhas?: 1 | 2 | 'todas';
+		/** O que a célula mostra (`ancora`, `observacao/mencoesNaTela`): a menção da Observação a destaca. */
+		mencao?: string;
 	}
 
 	let {
@@ -46,14 +48,15 @@
 		onEscolher,
 		linkExterno = null,
 		conteudo,
-		linhas = 1
+		linhas = 1,
+		mencao
 	}: Props = $props();
 </script>
 
 {#snippet miolo()}
 	<span class="rotulo">{rotulo}</span>
 	<span class="valor tom-{tom}" class:duas-linhas={linhas === 2} class:inteiro={linhas === 'todas'}>
-		{#if conteudo}{@render conteudo()}{:else}<span class="texto">{valor ?? ''}</span>{/if}
+		{#if conteudo}{@render conteudo()}{:else}<span class="texto" data-mencao={mencao}>{valor ?? ''}</span>{/if}
 	</span>
 {/snippet}
 

@@ -56,7 +56,7 @@ describe('rascunhoDoProjeto', () => {
 		const rascunho = original();
 		expect(rascunho.prioridade).toBe('media');
 		expect(rascunho.projetoEspecial).toBe('');
-		expect(rascunho.observacao).toBe('');
+		expect(rascunho.descricao).toBe('Portal do conselho');
 		expect(rascunho.processosSei).toEqual(['SEI-150001/000123/2026']);
 		expect(rascunho.personalizados).toEqual([
 			{ label: 'Painel de BI', url: 'https://bi.rj.gov.br', nomeAnterior: 'Painel de BI' }
@@ -70,6 +70,13 @@ describe('rascunhoDoProjeto', () => {
 });
 
 describe('mudancasDoProjeto', () => {
+	it('nunca manda a observação: texto puro apagaria a formatação dela', () => {
+		const comTexto = rascunhoDoProjeto(projetoDeTeste({ observacao: 'Texto formatado' }));
+		expect(comTexto).not.toHaveProperty('observacao');
+		const tudoMudado = { ...comTexto, titulo: 'Novo', descricao: 'Nova', github: '', prioridade: '' };
+		expect(mudancasDoProjeto(comTexto, tudoMudado)).not.toHaveProperty('observacao');
+	});
+
 	it('sem mudança, corpo vazio', () => {
 		expect(mudancasDoProjeto(original(), original())).toEqual({});
 	});
@@ -129,12 +136,12 @@ describe('linksParaGravar', () => {
 
 describe('podeSalvarProjeto', () => {
 	it('acende com título e alguma mudança', () => {
-		expect(podeSalvarProjeto(original(), { ...original(), observacao: 'Nova' })).toBe(true);
+		expect(podeSalvarProjeto(original(), { ...original(), descricao: 'Nova' })).toBe(true);
 	});
 
 	it('apaga sem mudança ou com o título vazio', () => {
 		expect(podeSalvarProjeto(original(), original())).toBe(false);
-		expect(podeSalvarProjeto(original(), { ...original(), titulo: '', observacao: 'Nova' })).toBe(false);
+		expect(podeSalvarProjeto(original(), { ...original(), titulo: '', descricao: 'Nova' })).toBe(false);
 	});
 });
 

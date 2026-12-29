@@ -1,5 +1,6 @@
 /**
- * Teclado já aberto ao chegar numa tela de busca (a lupa do Início → `/busca`).
+ * Teclado já aberto ao chegar numa tela de escrever: a busca (a lupa do Início → `/busca`) e a
+ * Observação do projeto, cujo editor só é baixado depois do toque.
  *
  * Por quê: o Safari do iPhone só abre o teclado quando o `focus()` acontece
  * DENTRO do toque. A tela de busca monta depois da navegação, fora do toque,
@@ -39,7 +40,7 @@ function criarIsca(): HTMLInputElement {
 	return isca;
 }
 
-/** Chamar no próprio toque que leva à busca: sobe o teclado antes da troca de tela. */
+/** Chamar no próprio toque que leva à tela nova: sobe o teclado antes da troca de tela. */
 export function anteciparTeclado(): void {
 	if (typeof document === 'undefined') return;
 	removerIscas();
@@ -49,8 +50,8 @@ export function anteciparTeclado(): void {
 	setTimeout(() => isca.remove(), VIDA_DA_ISCA_MS);
 }
 
-/** Chamar quando a tela de busca montar: o foco (e o teclado) passa ao campo real. */
-export function entregarFocoAoCampo(campo: HTMLInputElement): void {
+/** Chamar quando a tela nova montar: o foco (e o teclado) passa ao campo real. */
+export function entregarFocoAoCampo(campo: HTMLElement): void {
 	campo.focus({ preventScroll: true });
 	removerIscas();
 }

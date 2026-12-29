@@ -20,6 +20,7 @@
 	import { tick } from 'svelte';
 	import { seiDigitsOnly, formatSeiDigits, hasMinimumSeiDigits } from '$lib/utils/seiFormat';
 	import { flash } from '$lib/stores/flash';
+	import { ancora } from '$lib/observacao/mencoesNaTela';
 
 	interface Props {
 		fieldId: string;
@@ -138,6 +139,16 @@
 		void tick().then(() => {
 			(draftInputEl ?? triggerEl)?.focus();
 		});
+	}
+
+	/** Deixa o número à vista: o primeiro já está na linha; os outros, na lista. */
+	export async function mostrarNumero(numero: string): Promise<void> {
+		const procurado = numero.toLowerCase();
+		if (shownList.findIndex((n) => n.toLowerCase() === procurado) < 1) return;
+		open = true;
+		await tick();
+		// O foco dentro do campo é o que faz a lista fechar ao clicar fora.
+		(draftInputEl ?? triggerEl)?.focus({ preventScroll: true });
 	}
 
 	function closePopover(): void {
@@ -297,7 +308,12 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="relative" onfocusout={onWrapperFocusOut} onkeydown={onWrapperKeydown}>
+<div
+	class="relative"
+	data-mencao={firstNumber ? ancora({ tipo: 'sei', id: firstNumber }) : undefined}
+	onfocusout={onWrapperFocusOut}
+	onkeydown={onWrapperKeydown}
+>
 	<!-- Linha fechada: visual de campo com o 1º número + copiar + chip +N + chevron. -->
 	<!-- Token de altura padrão de campo — linha de Detalhes alinhada. -->
 	<div
@@ -406,7 +422,10 @@
 			{#if shownList.length}
 				<ul class="flex flex-col">
 					{#each shownList as numero, index (numero)}
-						<li class="flex items-center gap-1.5 px-3 py-1.5 hover:bg-surface-muted">
+						<li
+							class="sei-item flex items-center gap-1.5 px-3 py-1.5 hover:bg-surface-muted"
+							data-mencao={index > 0 ? ancora({ tipo: 'sei', id: numero }) : undefined}
+						>
 							<span class="min-w-0 flex-1 truncate text-sm text-text-primary">{numero}</span>
 							<button
 								type="button"
@@ -514,6 +533,11 @@
 	.sei-vazio:hover:not(:disabled) {
 		background: var(--ds-color-surface-muted);
 		border-color: var(--ds-color-border-strong);
+	}
+
+	/* Destaque da menção: por dentro, senão a lista recorta o contorno. */
+	.sei-item:global(.destaque) {
+		outline-offset: -2px;
 	}
 
 	.sei-error {

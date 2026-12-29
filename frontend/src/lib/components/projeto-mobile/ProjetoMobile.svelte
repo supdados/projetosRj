@@ -18,9 +18,13 @@
 	 * `fieldsLocked` do desktop). Para os outros o "+" da barra nem aparece, como
 	 * o desktop esconde "Adicionar nova etapa"; enquanto o detalhe carrega ele
 	 * fica parado (`estadoDoMaisDoProjeto`).
+	 *
+	 * A Observação em tela cheia e o documento aberto são camadas: entram no
+	 * histórico com a mesma URL (`pushState`, `page.state.camada`), e o voltar do
+	 * aparelho fecha a camada em vez de sair do projeto.
 	 */
-	import { tick } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { tick, untrack } from 'svelte';
+	import { afterNavigate, goto, pushState } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import BarraAbasMobile from '$lib/components/mobile/BarraAbasMobile.svelte';
@@ -39,6 +43,9 @@
 	import ProjetoTarefasAba from './ProjetoTarefasAba.svelte';
 	import TarefaMobile from './TarefaMobile.svelte';
 	import NovaTarefaFolha from './NovaTarefaFolha.svelte';
+	import ObservacaoTelaCheia from './ObservacaoTelaCheia.svelte';
+	import DocumentoFolha from './DocumentoFolha.svelte';
+	import { anteciparTeclado } from '$lib/actions/tecladoAntecipado';
 	import {
 		fetchColecaoProjetos,
 		fetchColecoes,
@@ -66,6 +73,13 @@
 	} from '$lib/utils/projetoMobileVista';
 	import { siglaDaAreaDoCartao } from '$lib/utils/projetosMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
+	import { DocumentosDoProjeto } from '$lib/documentos/documentosDoProjeto.svelte';
+	import type { DocumentoDoProjeto } from '$lib/documentos/tipos';
+	import { documentoVazio } from '$lib/observacao/documento';
+	import { etapaDaMencao, itensDeMencao } from '$lib/observacao/itens';
+	import { destacarMencao } from '$lib/observacao/mencoesNaTela';
+	import { ObservacaoViva } from '$lib/observacao/observacaoViva.svelte';
+	import type { ObservacaoSalva, RefDaMencao } from '$lib/observacao/tipos';
 	import type { ProjectDetailData } from '$lib/types/projectDetail';
 
 	interface Props {
@@ -77,9 +91,21 @@
 		onTentarDeNovo: () => void;
 		/** Re-busca o detalhe depois de uma mutação. */
 		onRecarregar: () => Promise<void>;
+		/** A Observação foi gravada: a página guarda o texto novo. */
+		onObservacaoSalva: (salva: ObservacaoSalva) => void;
+		onDocumentosMudaram: (lista: DocumentoDoProjeto[]) => void;
 	}
 
-	let { projetoId, dados, estado, mensagemDeErro, onTentarDeNovo, onRecarregar }: Props = $props();
+	let {
+		projetoId,
+		dados,
+		estado,
+		mensagemDeErro,
+		onTentarDeNovo,
+		onRecarregar,
+		onObservacaoSalva,
+		onDocumentosMudaram
+	}: Props = $props();
 
 	/** Quanto tempo a etapa recém-criada fica destacada (o aviso some em 4s). */
 	const DESTAQUE_MS = 6000;
@@ -194,6 +220,149 @@
 			return;
 		}
 		void irPara(vista.tarefaId !== null ? { tarefaId: null } : { etapaId: null }, true);
+	}
+
+	// --- Observação e Documentos ------------------------------------------------
+
+	/** Tempo do "Desfazer" depois de excluir um documento. */
+	const DESFAZER_MS = 7000;
+
+	/** O recado sem "Desfazer" é sempre uma recusa ou falha: vai para o aviso de erro. */
+	function avisar(texto: string, desfazer?: () => void): void {
+		if (!desfazer) {
+			flash.danger(texto);
+			return;
+		}
+		avisoMobile.mostrar({ texto, acao: { rotulo: 'Desfazer', aoTocar: desfazer }, duracaoMs: DESFAZER_MS });
+	}
+
+	/** Uma gravação que termina depois de trocar de projeto não pode cair no novo. */
+	function criarConteudo(id: number): { id: number; viva: ObservacaoViva; documentos: DocumentosDoProjeto } {
+		const seForEste = <T,>(entregar: (valor: T) => void) => (valor: T): void => {
+			if (id === projetoId) entregar(valor);
+		};
+		return {
+			id,
+			viva: new ObservacaoViva({ projetoId: id, aoSalvar: seForEste((salva) => onObservacaoSalva(salva)) }),
+			documentos: new DocumentosDoProjeto({
+				projetoId: id,
+				avisar,
+				aoMudar: seForEste((lista) => onDocumentosMudaram(lista))
+			})
+		};
+	}
+
+	let conteudo = $state.raw(untrack(() => criarConteudo(projetoId)));
+	const itens = $derived(dados ? itensDeMencao(dados) : []);
+
+	$effect.pre(() => {
+		const id = projetoId;
+		const atual = dados;
+		untrack(() => {
+			if (conteudo.id !== id) {
+				conteudo.viva.destruir();
+				conteudo = criarConteudo(id);
+			}
+			if (atual?.project.id !== id) return;
+			conteudo.viva.receber(atual.project);
+			conteudo.documentos.receber(atual.documentos ?? []);
+		});
+	});
+
+	$effect(() => () => conteudo.viva.destruir());
+
+	// --- Camadas: Observação em tela cheia e documento aberto ---------------------
+
+	interface EstadoDaCamada {
+		camada?: 'observacao' | 'documento';
+		documentoId?: number;
+	}
+
+	const camada = $derived(page.state as EstadoDaCamada);
+	const noResumoDoProjeto = $derived(dados !== null && vista.tarefaId === null && etapaAberta === null);
+	const observacaoAberta = $derived(
+		camada.camada === 'observacao' &&
+			noResumoDoProjeto &&
+			(podeEditar || !documentoVazio(conteudo.viva.doc))
+	);
+	const documentoAberto = $derived(
+		camada.camada === 'documento'
+			? (conteudo.documentos.lista.find((d) => d.id === camada.documentoId) ?? null)
+			: null
+	);
+
+	let cobriu = $state(false);
+	/** A tela cheia tapou tudo: a página de trás sai do layout. */
+	const paginaCoberta = $derived(observacaoAberta && cobriu);
+	/** O toque que abriu a tela cheia; `null` quando ela volta pelo histórico. */
+	let abertura = $state.raw<{ comTeclado: boolean; quemAbriu: Element | null } | null>(null);
+
+	function empilhar(nova: EstadoDaCamada): void {
+		pushState('', { ...page.state, ...nova } as App.PageState);
+	}
+
+	function abrirObservacao(): void {
+		if (camada.camada) return;
+		const comTeclado = podeEditar && documentoVazio(conteudo.viva.doc);
+		abertura = { comTeclado, quemAbriu: document.activeElement };
+		avisoMobile.fechar();
+		// O iPhone só abre o teclado dentro do toque, e o editor ainda vai chegar.
+		if (comTeclado) anteciparTeclado();
+		empilhar({ camada: 'observacao' });
+	}
+
+	function abrirDocumento(documentoId: number): void {
+		if (!camada.camada) empilhar({ camada: 'documento', documentoId });
+	}
+
+	let fechando: Promise<void> | null = null;
+
+	/** Fecha pelo histórico, como o gesto de voltar; resolve com a página de volta na tela. */
+	function fecharCamada(): Promise<void> {
+		if (!camada.camada) return Promise.resolve();
+		fechando ??= new Promise<void>((resolver) => {
+			window.addEventListener('popstate', () => resolver(), { once: true });
+			history.back();
+		})
+			.then(tick)
+			.finally(() => (fechando = null));
+		return fechando;
+	}
+
+	// A página some atrás da tela cheia e volta à mesma rolagem quando ela fecha.
+	$effect(() => {
+		if (!observacaoAberta) return;
+		const rolagem = window.scrollY;
+		return () => {
+			const quemAbriu = untrack(() => abertura?.quemAbriu);
+			cobriu = false;
+			abertura = null;
+			// Depois de a página voltar ao layout: antes disso não há para onde rolar.
+			void tick().then(() => {
+				window.scrollTo({ top: rolagem, behavior: 'instant' });
+				if (!(quemAbriu instanceof HTMLElement) || quemAbriu === document.body) return;
+				quemAbriu.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+			});
+		};
+	});
+
+	async function excluirDocumento(documento: DocumentoDoProjeto): Promise<void> {
+		await fecharCamada();
+		await conteudo.documentos.excluir(documento);
+	}
+
+	/**
+	 * Toque numa menção: documento e tarefa abrem; etapa, e data ou responsável dela, abrem a etapa (a
+	 * concluída fica num grupo recolhido); o resto é destacado no Resumo.
+	 */
+	async function irParaMencao(ref: RefDaMencao): Promise<void> {
+		await fecharCamada();
+		if (!dados) return;
+		if (ref.tipo === 'documento') return abrirDocumento(Number(ref.id));
+		if (ref.tipo === 'tarefa') return abrirTarefa(Number(ref.id));
+		const etapaId = etapaDaMencao(dados, ref);
+		if (etapaId !== null) return abrirEtapa(etapaId);
+		destacarMencao(document, ref);
 	}
 
 	// --- Favorito (coleção de sistema "Favoritos") ----------------------------
@@ -351,7 +520,7 @@
 		{/key}
 	</div>
 {:else}
-	<section class="tela" aria-labelledby="projeto-mobile-titulo">
+	<section class="tela" aria-labelledby="projeto-mobile-titulo" hidden={paginaCoberta}>
 		<ProjetoCabecalho
 			{projetoId}
 			titulo={dados.project.titulo}
@@ -396,6 +565,14 @@
 						onAbrirEtapa={abrirEtapa}
 						onVerTodas={() => void verTodasAsEtapas()}
 						onRelacionados={() => acoesDoProjeto?.abrirRelacionados()}
+						{podeEditar}
+						viva={conteudo.viva}
+						documentos={conteudo.documentos}
+						{itens}
+						coberto={paginaCoberta}
+						onAbrirObservacao={abrirObservacao}
+						onAbrirDocumento={abrirDocumento}
+						onMencao={(ref) => void irParaMencao(ref)}
 					/>
 				{:else if montada}
 					<ProjetoEtapasAba
@@ -419,7 +596,7 @@
 <BarraAbasMobile
 	ativa="projetos"
 	rotuloMais="Criar no projeto"
-	oculta={dados !== null && (vista.tarefaId !== null || etapaAberta !== null)}
+	oculta={paginaCoberta || (dados !== null && (vista.tarefaId !== null || etapaAberta !== null))}
 	maisAberto={menuCriar}
 	maisOcupado={estadoDoMais === 'carregando'}
 	onMais={estadoDoMais === 'escondido' ? undefined : alternarMenuCriar}
@@ -458,6 +635,7 @@
 		{dados}
 		onFechar={() => (acoesAbertas = false)}
 		{onRecarregar}
+		gravarObservacao={() => conteudo.viva.tentarDeNovo()}
 		onImportarModelo={abrirImportarModelo}
 	/>
 	<NovaTarefaFolha
@@ -469,6 +647,23 @@
 		onFechar={() => (novaTarefa = null)}
 		onCriada={aoCriarTarefa}
 	/>
+	<DocumentoFolha
+		documento={documentoAberto}
+		onFechar={() => void fecharCamada()}
+		onExcluir={(documento) => void excluirDocumento(documento)}
+	/>
+	{#if observacaoAberta}
+		<ObservacaoTelaCheia
+			viva={conteudo.viva}
+			{itens}
+			{podeEditar}
+			comTeclado={abertura?.comTeclado ?? false}
+			animar={abertura !== null}
+			onCobriu={() => (cobriu = true)}
+			onFechar={() => void fecharCamada()}
+			onMencao={(ref) => void irParaMencao(ref)}
+		/>
+	{/if}
 {/if}
 
 <style>

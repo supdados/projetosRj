@@ -10,6 +10,7 @@
  *   linksDoProjeto(projeto); // [{ rotulo: 'Produto', texto: 'atendesei.rj.gov.br', href: 'https://…' }]
  */
 
+import { ancora } from '$lib/observacao/mencoesNaTela';
 import type { ProjectDetail, ProjectDetailData } from '$lib/types/projectDetail';
 import { semNumeroInicial } from './cadastroProjeto';
 import { TEXTOS_DOS_LINKS_DO_DETALHE, VAZIOS_DO_PROJETO } from './edicaoProjetoMobile';
@@ -62,6 +63,8 @@ export interface CampoDaFicha {
 	/** `valor` é o texto de vazio ("Não informado", "Sem prioridade", "Não definido"). */
 	vazio: boolean;
 	posicao: 'esquerda' | 'direita' | 'larga';
+	/** Itens que a menção da Observação destaca aqui (`ancora`). */
+	mencao?: string;
 }
 
 type DadosDaFicha = Pick<ProjectDetailData, 'project' | 'derived'>;
@@ -89,9 +92,12 @@ function emPares(campos: readonly CampoSemLugar[]): CampoDaFicha[] {
 	});
 }
 
+const processosSei = (projeto: ProjectDetail): string[] =>
+	projeto.sei_processes ?? (projeto.sei_process ? [projeto.sei_process] : []);
+
 /** O primeiro número e "+N" para os outros. */
 function processoSei(projeto: ProjectDetail): string {
-	const lista = projeto.sei_processes ?? (projeto.sei_process ? [projeto.sei_process] : []);
+	const lista = processosSei(projeto);
 	if (lista.length <= 1) return aparado(lista[0]);
 	return `${lista[0]} +${lista.length - 1}`;
 }
@@ -102,7 +108,7 @@ function processoSei(projeto: ProjectDetail): string {
  * preenchidos; EEGD, só quando falta (preenchida, é a trilha do alto).
  */
 export function camposDaFicha({ project, derived }: DadosDaFicha): CampoDaFicha[] {
-	const orgao = campo('Órgão', aparado(project.orgao));
+	const orgao = { ...campo('Órgão', aparado(project.orgao)), mencao: ancora({ tipo: 'area', id: 'orgao' }) };
 	const especial = campo('Projeto especial', aparado(project.special_project));
 	const curtos = [
 		campo('Status', aparado(project.status)),
@@ -115,8 +121,14 @@ export function camposDaFicha({ project, derived }: DadosDaFicha): CampoDaFicha[
 	if (trilhaDaEegd(project).length === 0) curtos.push(campo('EEGD', '', EEGD_VAZIA));
 
 	const longos = [
-		campo('Processo SEI', processoSei(project)),
-		campo('Período', periodoDoProjeto(derived.data_inicio_projeto, derived.data_fim_projeto))
+		{
+			...campo('Processo SEI', processoSei(project)),
+			mencao: ancora(...processosSei(project).map((id) => ({ tipo: 'sei' as const, id })))
+		},
+		{
+			...campo('Período', periodoDoProjeto(derived.data_inicio_projeto, derived.data_fim_projeto)),
+			mencao: ancora({ tipo: 'data', id: 'inicio' }, { tipo: 'data', id: 'fim' })
+		}
 	];
 	if (!orgao.vazio && !cabeEmMeiaColuna(orgao)) longos.unshift(orgao);
 	return [...emPares(curtos), ...longos.map((item) => ({ ...item, posicao: 'larga' as const }))];
@@ -130,6 +142,8 @@ export interface LinkDoProjeto {
 	texto: string;
 	/** `null` = o valor não é um endereço: aparece como texto, sem toque. */
 	href: string | null;
+	/** O link que a menção da Observação destaca aqui (`ancora`). */
+	mencao: string;
 }
 
 const COM_PROTOCOLO = /^https?:\/\//i;
@@ -148,14 +162,15 @@ function endereco(valor: string): URL | null {
 }
 
 /** Um campo pode guardar dois endereços ("https://… , https://…"): cada um vira um link. */
-function linksDoCampo(rotulo: string, gravado: string | null | undefined): LinkDoProjeto[] {
+function linksDoCampo(rotulo: string, gravado: string | null | undefined, id: string): LinkDoProjeto[] {
 	const valor = aparado(gravado);
 	if (valor === '') return [];
+	const mencao = ancora({ tipo: 'link', id });
 	const pedacos = valor.split(/\s+/).map((pedaco) => pedaco.replace(/[,;]+$/, '')).filter(Boolean);
 	const enderecos = pedacos.map(endereco);
-	if (enderecos.includes(null)) return [{ rotulo, texto: valor, href: null }];
+	if (enderecos.includes(null)) return [{ rotulo, texto: valor, href: null, mencao }];
 	return enderecos.flatMap((url) =>
-		url ? [{ rotulo, texto: url.host.replace(/^www\./, ''), href: url.href }] : []
+		url ? [{ rotulo, texto: url.host.replace(/^www\./, ''), href: url.href, mencao }] : []
 	);
 }
 
@@ -165,9 +180,11 @@ export function linksDoProjeto(
 ): LinkDoProjeto[] {
 	const { github, documentacao, produto, personalizado } = TEXTOS_DOS_LINKS_DO_DETALHE;
 	return [
-		...linksDoCampo(github.titulo, projeto.github_link),
-		...linksDoCampo(documentacao.titulo, projeto.documentation_link),
-		...linksDoCampo(produto.titulo, projeto.product_link),
-		...(projeto.custom_links ?? []).flatMap(({ label, url }) => linksDoCampo(aparado(label) || personalizado, url))
+		...linksDoCampo(github.titulo, projeto.github_link, 'github'),
+		...linksDoCampo(documentacao.titulo, projeto.documentation_link, 'documentacao'),
+		...linksDoCampo(produto.titulo, projeto.product_link, 'produto'),
+		...(projeto.custom_links ?? []).flatMap(({ label, url }) =>
+			linksDoCampo(aparado(label) || personalizado, url, `url:${url}`)
+		)
 	];
 }

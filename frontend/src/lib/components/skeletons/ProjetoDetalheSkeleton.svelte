@@ -65,26 +65,32 @@
 				</div>
 			</div>
 
-			<!-- Informacoes adicionais: links + observacao. -->
+			<!-- Links, Observacao e Documentos: tres colunas, na altura de quatro links. -->
 			<div class="flex flex-col gap-3">
-				<Skeleton class="h-4 w-52 rounded" />
-				<div class="rounded-md border border-border-subtle bg-surface p-5 shadow-sm">
-					<div class="flex flex-col gap-3">
-						{#each { length: 3 } as _, i (i)}
-							<div class="flex items-center gap-2">
-								<Skeleton class="h-4 w-4 rounded" />
-								<Skeleton class="h-3.5 w-24 rounded" />
-								<Skeleton class="h-3.5 w-40 rounded" />
+				<Skeleton class="h-4 w-64 rounded" />
+				<div class="skel-tres-colunas rounded-xl border border-border-subtle bg-surface">
+					<div>
+						{#each { length: 4 } as _, i (i)}
+							<div
+								class="flex h-[45px] items-center gap-2 px-4 {i > 0 ? 'border-t border-border-subtle' : ''}"
+							>
+								<Skeleton class="h-3 w-24 rounded" />
+								<Skeleton class="h-3.5 w-32 rounded" />
 							</div>
 						{/each}
 					</div>
-					<div class="my-4 border-t border-border-subtle"></div>
-					<div class="flex items-start justify-between gap-4">
-						<div class="flex min-w-0 flex-1 flex-col gap-2">
-							<Skeleton class="h-3.5 w-24 rounded" />
-							<Skeleton class="h-4 w-4/5 rounded" />
+					<div class="flex flex-col gap-2 border-l border-border-subtle px-4 py-3">
+						<Skeleton class="h-3 w-24 rounded" />
+						<Skeleton class="mt-1 h-3.5 w-4/5 rounded" />
+						<Skeleton class="h-3.5 w-3/5 rounded" />
+					</div>
+					<div class="flex flex-col gap-2 border-l border-border-subtle px-4 py-3">
+						<Skeleton class="h-3 w-24 rounded" />
+						<div class="mt-1 flex gap-3">
+							{#each { length: 3 } as _, i (i)}
+								<Skeleton class="h-20 w-20 rounded-md" />
+							{/each}
 						</div>
-						<Skeleton class="h-8 w-36 shrink-0 rounded-md" />
 					</div>
 				</div>
 			</div>
@@ -205,6 +211,11 @@
 		flex: 1;
 		height: 1px;
 		background: var(--ds-color-border-base);
+	}
+
+	.skel-tres-colunas {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 
 	.skel-stage-table {

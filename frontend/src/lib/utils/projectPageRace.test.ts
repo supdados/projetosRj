@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
+import type { DocumentoDoProjeto } from '$lib/documentos/tipos';
+import type { ObservacaoSalva } from '$lib/observacao/tipos';
 import type { ProjectDetailData, ProjectInlineResult } from '$lib/types/projectDetail';
 import { createProjectRequestScope } from './projectRequestScope';
 
@@ -25,7 +27,8 @@ function pageHarness() {
 	const parsed = ts.createSourceFile('page.ts', script, ts.ScriptTarget.Latest, true);
 	const selected = new Set([
 		'load', 'refresh', 'saveProjectField', 'hasCurrentProjectData',
-		'saveOrgao', 'saveSeiProcesses', 'saveCustomLinks', 'saveEegg', 'onReopenProject'
+		'saveOrgao', 'saveSeiProcesses', 'saveCustomLinks', 'saveEegg', 'onReopenProject', 'onConcludeProject',
+		'onObservacaoSalva', 'onDocumentosMudaram', 'doProjeto'
 	]);
 	const handlers = parsed.statements.filter((node) => ts.isFunctionDeclaration(node) && node.name && selected.has(node.name.text));
 	const compiled = ts.transpileModule(handlers.map((node) => node.getText(parsed)).join('\n'), {
@@ -40,20 +43,31 @@ function pageHarness() {
 		reopenInFlight: false, isFinalizado: true, canEdit: true,
 		confirmAction: vi.fn<() => Promise<boolean>>(),
 		saveProjectGoals: vi.fn<(id: number, fields: object) => Promise<ProjectInlineResult>>(),
+		canConclude: true, concludeInFlight: false, celebrationActive: false,
+		celebrationPhase: '', celebrationTitle: '', celebrationMessage: '', base: '',
+		observacaoDaTela: { gravarPendente: vi.fn(async () => true) },
+		OBSERVACAO_POR_SALVAR: 'Observação por salvar',
+		concludeProject: vi.fn(async () => ({ message: '', redirect_to: '/projetos/1' })),
+		playConcludeSuccessChime: vi.fn(), wait: async () => undefined, reduceMotion: () => true,
+		goto: vi.fn(async () => undefined),
 		ApiClientError: Error,
 		isUnauthenticated: () => false, accessErrorKind: () => 'generic',
 		accessErrorMessage: () => 'erro', MSG_PROJETO_INACESSIVEL: 'inacessível',
-		messageOf: () => 'erro', flash: { danger: vi.fn(), success: vi.fn() },
+		messageOf: () => 'erro', flash: { danger: vi.fn(), success: vi.fn(), warning: vi.fn(), show: vi.fn() },
 		flow: {} as {
 			load(): Promise<void>; refresh(): Promise<void>;
 			saveProjectField(field: string, value: string): Promise<void>;
 			saveOrgao(id: number): Promise<void>; saveSeiProcesses(values: string[]): Promise<void>;
 			saveCustomLinks(values: { label: string; url: string }[], key: string): Promise<boolean>;
 			onReopenProject(): Promise<void>;
+			onConcludeProject(): Promise<void>;
+			onObservacaoSalva(salva: ObservacaoSalva): void;
+			onDocumentosMudaram(lista: DocumentoDoProjeto[]): void;
+			doProjeto<T>(id: number, guardar: (valor: T) => void): (valor: T) => void;
 		}
 	};
 	const harness = Object.assign(state, { projectRequests: createProjectRequestScope(() => state.projectId) });
-	runInNewContext(`${compiled}\nflow = { load, refresh, saveProjectField, saveOrgao, saveSeiProcesses, saveCustomLinks, onReopenProject };`, harness);
+	runInNewContext(`${compiled}\nflow = { load, refresh, saveProjectField, saveOrgao, saveSeiProcesses, saveCustomLinks, onReopenProject, onConcludeProject, onObservacaoSalva, onDocumentosMudaram, doProjeto };`, harness);
 	return harness;
 }
 
@@ -184,6 +198,42 @@ describe('P2-08: respostas de outro projeto', () => {
 		previous.resolve({ project: projectData(1).project, changed: [field] });
 		await first;
 		expect(state.data?.project.id).toBe(2);
+	});
+
+	it('observação e documentos gravados de A não entram no projeto B', () => {
+		const state = pageHarness();
+		const salva: ObservacaoSalva = { observacao: 'De A', observacao_doc: null, observacao_versao: 3 };
+		const guardarObservacao = state.flow.doProjeto(1, state.flow.onObservacaoSalva);
+		const guardarDocumentos = state.flow.doProjeto(1, state.flow.onDocumentosMudaram);
+		state.data = projectData(1);
+		guardarObservacao(salva);
+		guardarDocumentos([]);
+		expect(state.data.project).toMatchObject({ titulo: 'Projeto 1', ...salva });
+		expect(state.data.documentos).toEqual([]);
+
+		state.projectId = 2;
+		guardarObservacao({ ...salva, observacao: 'Atrasada' });
+		expect(state.data.project.observacao).toBe('De A');
+		state.data = projectData(2);
+		guardarObservacao(salva);
+		guardarDocumentos([]);
+		expect(state.data.project.observacao).toBeUndefined();
+		expect(state.data.documentos).toBeUndefined();
+	});
+
+	it('concluir grava antes o que falta da observação e, se não der, não conclui', async () => {
+		const state = pageHarness();
+		state.data = projectData(1);
+		state.fetchProjectDetail.mockResolvedValue(projectData(1));
+		await state.flow.onConcludeProject();
+		const [gravou] = state.observacaoDaTela.gravarPendente.mock.invocationCallOrder;
+		expect(gravou).toBeLessThan(state.concludeProject.mock.invocationCallOrder[0]);
+
+		state.observacaoDaTela.gravarPendente.mockResolvedValueOnce(false);
+		await state.flow.onConcludeProject();
+		expect(state.concludeProject).toHaveBeenCalledOnce();
+		expect(state.flash.warning).toHaveBeenCalledWith('Observação por salvar');
+		expect([state.celebrationActive, state.concludeInFlight]).toEqual([false, false]);
 	});
 
 	it('desmontar aborta a leitura e ignora seu resultado', async () => {

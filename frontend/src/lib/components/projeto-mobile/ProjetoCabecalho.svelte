@@ -8,6 +8,7 @@
 	 */
 	import { base } from '$app/paths';
 	import BotaoIconeMobile from '$lib/components/mobile/BotaoIconeMobile.svelte';
+	import { ancora } from '$lib/observacao/mencoesNaTela';
 	import TopoMobile from '$lib/components/mobile/TopoMobile.svelte';
 
 	interface Props {
@@ -48,4 +49,4 @@
 	{/snippet}
 </TopoMobile>
 
-{#snippet linhaDaArea()}{area}{/snippet}
+{#snippet linhaDaArea()}<span data-mencao={ancora({ tipo: 'area', id: 'area' })}>{area}</span>{/snippet}

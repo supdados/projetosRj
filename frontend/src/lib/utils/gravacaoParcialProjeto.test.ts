@@ -74,8 +74,8 @@ describe('depois de uma gravação parcial', () => {
 
 	it('guarda o que a pessoa digitou enquanto salvava', () => {
 		const enviado = { ...original(), titulo: 'Novo', github: 'ftp://x' };
-		const volta = salvar(enviado, [recusa('github_link')], { titulo: 'Novo' }, { ...enviado, observacao: 'No meio' });
-		expect(volta.rascunho.observacao).toBe('No meio');
+		const volta = salvar(enviado, [recusa('github_link')], { titulo: 'Novo' }, { ...enviado, orgao: 'No meio' });
+		expect(volta.rascunho.orgao).toBe('No meio');
 		expect(volta.rascunho.titulo).toBe('Novo');
 	});
 
@@ -88,8 +88,8 @@ describe('depois de uma gravação parcial', () => {
 	});
 
 	it('EEGD recusada continua inteira no que falta salvar', () => {
-		const enviado = { ...original(), objetivoId: 3, resultadoId: 8, indicadoresIds: [], observacao: 'Nova' };
-		const volta = salvar(enviado, [recusa('eegd')], { observacao: 'Nova' });
+		const enviado = { ...original(), objetivoId: 3, resultadoId: 8, indicadoresIds: [], orgao: 'Nova' };
+		const volta = salvar(enviado, [recusa('eegd')], { orgao: 'Nova' });
 		expect(mudancasDoProjeto(volta.original, volta.rascunho)).toEqual({
 			objetivo_id: 3,
 			resultado_esperado_id: 8,

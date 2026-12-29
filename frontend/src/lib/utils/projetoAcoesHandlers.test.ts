@@ -43,12 +43,14 @@ describe('ProjetoAcoesMobile', () => {
 			erroDaEdicao: null as string | null,
 			AVISO_PROJETO_ATUALIZADO: 'Projeto atualizado',
 			FALHA_AO_ATUALIZAR_PROJETO: 'Erro',
+			OBSERVACAO_POR_SALVAR: 'Observação por salvar',
+			gravarObservacao: vi.fn(async () => true),
 			concludeProject: vi.fn(async () => ({})),
 			deleteProject: vi.fn(async () => ({})),
 			updateProjectInlineParcial: vi.fn(),
 			soltarConfeteDoProjeto: vi.fn(),
 			avisoMobile: { mostrar: vi.fn() },
-			flash: { show: vi.fn(), danger: vi.fn() },
+			flash: { show: vi.fn(), danger: vi.fn(), warning: vi.fn() },
 			goto: vi.fn(async () => undefined),
 			onFechar: vi.fn(),
 			onRecarregar: vi.fn(async () => undefined),
@@ -63,6 +65,19 @@ describe('ProjetoAcoesMobile', () => {
 		await chamar(tela, 'concluir');
 		expect(tela.avisoMobile.mostrar).toHaveBeenCalledWith({ texto: 'Objetivo concluído' });
 		expect(tela.soltarConfeteDoProjeto).toHaveBeenCalledOnce();
+	});
+
+	it('concluir grava antes o que falta da observação e, se não der, não conclui', async () => {
+		const tela = montar();
+		await chamar(tela, 'concluir');
+		const [gravou] = tela.gravarObservacao.mock.invocationCallOrder;
+		expect(gravou).toBeLessThan(tela.concludeProject.mock.invocationCallOrder[0]);
+
+		tela.gravarObservacao.mockResolvedValueOnce(false);
+		await chamar(tela, 'concluir');
+		expect(tela.concludeProject).toHaveBeenCalledOnce();
+		expect(tela.flash.warning).toHaveBeenCalledWith('Observação por salvar');
+		expect(tela.concluindo).toBe(false);
 	});
 
 	it('conclusão recusada não tem confete', async () => {

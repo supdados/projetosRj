@@ -59,7 +59,11 @@ const ROTULOS_DE_PROJETO: Readonly<Record<string, string>> = {
 	edit: 'Edição de projeto',
 	delete: 'Exclusão de projeto',
 	finalize: 'Conclusão de projeto',
-	reactivate: 'Reativação de projeto'
+	reactivate: 'Reativação de projeto',
+	edit_observacao: 'Edição de observação',
+	add_documento: 'Novo documento',
+	delete_documento: 'Exclusão de documento',
+	restore_documento: 'Restauração de documento'
 };
 
 const ROTULOS_DE_ETAPA: Readonly<Record<string, string>> = {

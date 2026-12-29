@@ -9,6 +9,9 @@
  * corpo o que a pessoa mudou — o histórico do projeto registra as mesmas linhas.
  * O que o servidor recusa fica na folha: `utils/gravacaoParcialProjeto`.
  *
+ * A Observação fica de fora de propósito: ela tem formatação e tela própria
+ * (`projeto-mobile/ObservacaoTelaCheia`), e um texto puro mandado por aqui a apagaria.
+ *
  * Normalização igual à do desktop:
  * - texto é aparado e vazio vira `null` (`saveProjectField`), exceto o título,
  *   que é obrigatório (o desktop cancela a edição com o título vazio);
@@ -58,7 +61,6 @@ export interface RascunhoDoProjeto {
 	documentacao: string;
 	produto: string;
 	personalizados: LinkDoRascunho[];
-	observacao: string;
 }
 
 /** Textos de valor vazio do desktop (chips do `ProjectHeader` e células do detalhe). */
@@ -66,13 +68,12 @@ export const VAZIOS_DO_PROJETO = {
 	prioridade: SEM_PRIORIDADE,
 	tipoDeEntrega: 'Sem tipo',
 	projetoEspecial: 'Sem categoria',
-	campo: 'Não informado',
-	observacao: 'Nenhuma observação registrada.'
+	campo: 'Não informado'
 } as const;
 
 /**
- * Links no "Editar projeto": os rótulos do bloco "Links e Observação" do
- * detalhe do desktop; o vazio dele ("Não informado") é o placeholder.
+ * Links no "Editar projeto": os rótulos dos links no detalhe do
+ * desktop; o vazio dele ("Não informado") é o placeholder.
  */
 export const TEXTOS_DOS_LINKS_DO_DETALHE: TextosDosLinks = {
 	github: { titulo: 'Github', placeholder: VAZIOS_DO_PROJETO.campo },
@@ -120,8 +121,7 @@ export function rascunhoDoProjeto(projeto: ProjectDetail): RascunhoDoProjeto {
 		github: texto(projeto.github_link),
 		documentacao: texto(projeto.documentation_link),
 		produto: texto(projeto.product_link),
-		personalizados: (projeto.custom_links ?? []).map((link) => ({ ...link, nomeAnterior: link.label })),
-		observacao: texto(projeto.observacao)
+		personalizados: (projeto.custom_links ?? []).map((link) => ({ ...link, nomeAnterior: link.label }))
 	};
 }
 
@@ -173,8 +173,7 @@ const CAMPOS_DE_TEXTO: readonly [string, (r: RascunhoDoProjeto) => string][] = [
 	['orgao', (r) => r.orgao],
 	['github_link', (r) => r.github],
 	['documentation_link', (r) => r.documentacao],
-	['product_link', (r) => r.produto],
-	['observacao', (r) => r.observacao]
+	['product_link', (r) => r.produto]
 ];
 
 function mudancasDeTexto(original: RascunhoDoProjeto, rascunho: RascunhoDoProjeto): ProjectInlinePayload {

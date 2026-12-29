@@ -148,6 +148,28 @@ describe('camposDaFicha', () => {
 	});
 });
 
+describe('lugar das menções da Observação', () => {
+	it('SEI (todos na mesma célula), órgão e as duas datas', () => {
+		const campos = ficha({ sei_processes: ['SEI-1/2', 'SEI-3/4'] });
+		expect(valorDe(campos, 'Processo SEI')?.mencao).toBe('sei:sei-1%2F2 sei:sei-3%2F4');
+		expect(valorDe(campos, 'Órgão')?.mencao).toBe('area:orgao');
+		expect(valorDe(campos, 'Período')?.mencao).toBe('data:inicio data:fim');
+	});
+
+	it('cada link com o identificador da menção', () => {
+		const projeto = projetoFalso({
+			github_link: 'https://github.com/x',
+			product_link: 'https://p.example.com',
+			custom_links: [{ label: 'Painel', url: 'https://bi.example.com' }]
+		});
+		expect(linksDoProjeto(projeto).map((link) => link.mencao)).toEqual([
+			'link:github',
+			'link:produto',
+			`link:${encodeURIComponent('url:https://bi.example.com')}`
+		]);
+	});
+});
+
 describe('linksDoProjeto', () => {
 	it('sem links, nada', () => {
 		expect(linksDoProjeto(projetoFalso())).toEqual([]);
@@ -183,7 +205,7 @@ describe('linksDoProjeto', () => {
 		['https://']
 	])('"%s" não é endereço: texto, sem link', (gravado) => {
 		expect(linksDoProjeto(projetoFalso({ documentation_link: gravado }))).toEqual([
-			{ rotulo: 'Documentação', texto: gravado, href: null }
+			{ rotulo: 'Documentação', texto: gravado, href: null, mencao: 'link:documentacao' }
 		]);
 	});
 

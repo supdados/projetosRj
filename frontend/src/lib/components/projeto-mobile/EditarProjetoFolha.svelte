@@ -10,8 +10,10 @@
 	 * 4. "EEGD - Estratégia Estadual de Governo Digital": a cascata objetivo →
 	 *    resultado esperado → até 4 indicadores (trocar o de cima apaga os de
 	 *    baixo, como no desktop);
-	 * 5. "Links e Observação": Github, Documentação, Produto, até 3 links
-	 *    personalizados e Observação.
+	 * 5. "Links": Github, Documentação, Produto e até 3 links personalizados.
+	 *
+	 * A Observação não está aqui: ela tem formatação e se edita na tela dela, no
+	 * Resumo (`ObservacaoTelaCheia`).
 	 *
 	 * O período não aparece: é derivado das etapas. As peças são as do Novo
 	 * projeto do celular (`novo-projeto-mobile/`); as escolhas abrem folhas por
@@ -320,7 +322,7 @@
 		{#if erros.campos.eegd}<p class="erro da-eegd" role="alert">{erros.campos.eegd}</p>{/if}
 		<SecaoObjetivosMobile {objetivos} {cascata} podeRemover={false} />
 
-		<h3 class="grupo">Links e Observação</h3>
+		<h3 class="grupo">Links</h3>
 		<SecaoLinksMobile
 			bind:github={rascunho.github}
 			bind:documentacao={rascunho.documentacao}
@@ -334,18 +336,6 @@
 				personalizados: erros.personalizados
 			}}
 		/>
-		<CampoDoCadastro titulo="Observação">
-			{#snippet children(idDoRotulo)}
-				<textarea
-					class="texto-longo observacao"
-					rows="3"
-					bind:value={rascunho.observacao}
-					use:crescerComTexto={rascunho.observacao}
-					placeholder={VAZIOS_DO_PROJETO.observacao}
-					aria-labelledby={idDoRotulo}
-				></textarea>
-			{/snippet}
-		</CampoDoCadastro>
 	</div>
 </FolhaPagina>
 
@@ -449,8 +439,5 @@
 	/* O campo seguinte já encosta no título do grupo. */
 	.grupo + :global(.campo) {
 		margin-top: 0;
-	}
-	.observacao {
-		min-height: 96px;
 	}
 </style>

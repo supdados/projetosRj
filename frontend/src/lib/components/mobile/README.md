@@ -43,7 +43,7 @@ Os nomes das prioridades moram só em `$lib/utils/taskLabels` (`PRIORIDADE_LABEL
 - Nunca um fixo de largura total colado embaixo (o Safari do iOS 26 vira barra sólida).
 
 Camadas (z-index): barra de abas 30 · aviso 35 · véu do menu de criar 40 · "×" do menu
-aberto 45 · folhas 1050.
+aberto 45 · Observação em tela cheia 1040 · folhas 1050.
 
 ### Tema claro: superfícies, fios e sombras
 
@@ -633,7 +633,7 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
 ## Resumo do projeto (`projeto-mobile/ProjetoResumo`)
 
 Proposta D, "EEGD primeiro", escolhida em 28/12/2026 (só no celular), em cima da "Objeto" do mesmo
-dia. Aparece igual para quem só lê e em projeto Finalizado: antes, a EEGD, a observação e o status só
+dia. Aparece igual para quem só lê e em projeto Finalizado (menos o que está em "Observação e Documentos", abaixo): antes, a EEGD, a observação e o status só
 existiam em "Editar projeto". No topo, embaixo do nome, vai a sigla da área responsável
 (`siglaDaAreaDoCartao`, a do cartão da lista), não o texto antigo de órgão. Regras em
 `$lib/utils/resumoProjetoMobile` (etapas) e `$lib/utils/fichaDoProjeto` (o resto). De cima para baixo:
@@ -655,13 +655,37 @@ existiam em "Editar projeto". No topo, embaixo do nome, vai a sigla da área res
   SEI (o primeiro e "+N") e Período. Órgão e Projeto especial só quando preenchidos; sem EEGD, entra
   "EEGD: Não definido". Os curtos vão dois a dois e o que sobra ocupa a linha inteira; órgão com mais
   de 23 letras ou quebra de linha também, sem corte.
-- Descrição e, com título, Observação: `CartaoDeTexto`, 3 linhas e "Ler mais".
+- Descrição: `CartaoDeTexto`, 3 linhas e "Ler mais".
 - Links (`linksDoProjeto`), quando houver: rótulos do desktop e o site ("docs.google.com"), em nova
   aba. O que não é endereço http(s) aparece como texto; dois endereços no mesmo campo, dois links.
+- Observação e Documentos, nessa ordem depois de Links: seção abaixo.
 - "Projetos relacionados N ›", quando houver: a folha do "⋯" (`ProjetoAcoesMobile.abrirRelacionados`).
 - Carregando: `ProjetoEsqueleto`, com o topo, o controle e, no Resumo, blocos cinza nas medidas das peças reais. Vindo
   da lista ou de uma coleção, o nome e a área já são os de verdade (`cabecalhoConhecido`); senão, 3 faixas
   (`linhasCinza`). URL que abre direto numa etapa ou tarefa mostra só o topo (`telaSemDados`).
+
+## Observação e Documentos do projeto (`projeto-mobile/`)
+
+O que é comum ao computador mora em `$lib/observacao` e `$lib/documentos`; aqui ficam só as telas.
+`ProjetoMobile` cria um `ObservacaoViva` e um `DocumentosDoProjeto` por projeto e entrega o que foi gravado à página
+(`onObservacaoSalva`, `onDocumentosMudaram`).
+
+- **`ObservacaoCartao`**: o texto formatado, até 200px, com degradê quando há mais. O toque no cartão ou o botão ao lado
+  do título abre a tela cheia. Vazia: "Nenhuma observação registrada." para quem edita; para os outros a seção some.
+- **`ObservacaoTelaCheia`** (z-index 1040, fora de `AbasDeslizantes`: o `transform` das abas prende o fixo): "Desfazer",
+  "Refazer" e "Concluir" no alto, o texto, a faixa do SEI ou a lista do "@", e `ObservacaoComandosMobile` colada ao teclado.
+  Quem só lê vê o texto e "Concluir". Texto pronto abre para ler; em branco, já com o teclado. O editor só é baixado
+  aqui, depois do toque: `anteciparTeclado()` no toque e `entregarFocoAoCampo()` quando ele chega. A altura segue o
+  `visualViewport`, e a página de trás sai do layout (`hidden`) enquanto a tela a cobre.
+- **`DocumentosSecao`**: desenhos de 56px numa fileira que rola para o lado; "Adicionar" ou, sem nenhum, "Adicionar
+  documento". **`DocumentoFolha`**: `FolhaInferior` com a prévia, "Excluir" (`pode_excluir`), "Abrir em nova aba" e
+  "Baixar". Excluir dá 7 segundos de "Desfazer" no `AvisoMobile`; recusa ou falha vai no `flash`.
+- **Voltar fecha a camada:** a tela cheia e o documento entram no histórico com a mesma URL (`pushState` com
+  `{ ...page.state, camada }`, que preserva `interno`) e fecham sempre por `fecharCamada()` (`history.back()`), que
+  resolve com a página de volta na tela e na rolagem de antes.
+- **Toque numa menção** (`irParaMencao`): documento abre a folha; tarefa e etapa, a tela delas; data e responsável de
+  etapa, a etapa; SEI, área, órgão, período e links são destacados no Resumo. O lugar é marcado com
+  `data-mencao={ancora(…)}`: prop `mencao` da `CelulaDaGrade`, preenchida por `camposDaFicha` e `linksDoProjeto`.
 
 ## "⋯" do detalhe do projeto (`projeto-mobile/ProjetoAcoesMobile`)
 
@@ -767,8 +791,8 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
   categoria" do menu do desktop; Status sem "Finalizado"); "Informações Adicionais" (Área
   responsável na `InicioFolhaArea`, Órgão, Processo SEI); "EEGD - Estratégia Estadual de Governo
   Digital" (`SecaoObjetivosMobile` com `podeRemover={false}`, cascata restaurada por
-  `CascataEegd.restaurar`); "Links e Observação" (`SecaoLinksMobile` com
-  `TEXTOS_DOS_LINKS_DO_DETALHE`). O período não aparece (é derivado). `ProjetoAcoesMobile` grava
+  `CascataEegd.restaurar`); "Links" (`SecaoLinksMobile` com
+  `TEXTOS_DOS_LINKS_DO_DETALHE`). A Observação não entra: tem formatação e tela própria. O período não aparece (é derivado). `ProjetoAcoesMobile` grava
   um `POST /inline?parcial=1` só com o que mudou e mostra "Projeto atualizado". **Gravação parcial** (só o celular
   pede; `$lib/utils/gravacaoParcialProjeto`): o que está certo entra, a EEGD inteira ou nada dela, e a folha segue
   aberta com o erro em cada campo recusado; o próximo "Salvar" manda só o que falta. "Cancelar" pergunta

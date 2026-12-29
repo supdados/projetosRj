@@ -49,7 +49,7 @@
 		maxDate?: string | null;
 		/** Classe FontAwesome completa (ex.: "fab fa-github") exibida antes do valor. */
 		icon?: string;
-		/** Trata o valor como URL: exibe ícone ao final do texto que abre em nova guia. */
+		/** Trata o valor como URL: texto sem protocolo e ícone no fim, que abre em nova guia. */
 		linkify?: boolean;
 		display?: import('svelte').Snippet<[string | null]>;
 		onSave: (value: string) => void;
@@ -99,6 +99,11 @@
 
 	const externalHref = $derived(
 		linkify && hasValue ? (/^https?:\/\//i.test(shownValue!) ? shownValue! : `https://${shownValue}`) : null
+	);
+
+	/** O endereço como se lê: sem protocolo e sem "www.". O campo aberto mostra o valor inteiro. */
+	const shownText = $derived(
+		linkify ? (shownValue ?? '').replace(/^https?:\/\/(www\.)?(?=.)/i, '') : shownValue
 	);
 
 	function openExternalLink(event: MouseEvent): void {
@@ -248,7 +253,7 @@
 			aria-expanded={kind === 'date' ? editing : undefined}
 			onclick={() => (editing ? cancel() : void enterEdit())}
 		>
-			{#if display}{@render display(shownValue)}{:else if hasValue}{shownValue}{#if externalHref}<span
+			{#if display}{@render display(shownValue)}{:else if hasValue}{shownText}{#if externalHref}<span
 						class="cell-link-open"
 						title="Abrir link em nova guia"
 						aria-hidden="true"

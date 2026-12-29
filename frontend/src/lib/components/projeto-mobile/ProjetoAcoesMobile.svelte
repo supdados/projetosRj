@@ -18,7 +18,7 @@
 	 *
 	 * Exemplo:
 	 *   <ProjetoAcoesMobile aberta={acoes} {projetoId} {dados} onFechar={() => (acoes = false)}
-	 *     {onRecarregar} onImportarModelo={abrirImportar} />
+	 *     {onRecarregar} {gravarObservacao} onImportarModelo={abrirImportar} />
 	 */
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -30,6 +30,7 @@
 	import { concludeProject, updateProjectInline, updateProjectInlineParcial } from '$lib/api/projectDetail';
 	import { deleteProject } from '$lib/api/projects';
 	import { soltarConfeteDoProjeto } from '$lib/celebration/projetoConcluido';
+	import { OBSERVACAO_POR_SALVAR } from '$lib/observacao/documento';
 	import { avisoMobile } from '$lib/stores/avisoMobile';
 	import { flash } from '$lib/stores/flash';
 	import { invalidateAssigneeCandidates } from '$lib/utils/assigneeCandidates';
@@ -58,11 +59,13 @@
 		onFechar: () => void;
 		/** Re-busca o detalhe (status, relacionados) depois de uma mudança. */
 		onRecarregar: () => Promise<void>;
+		/** Manda o que falta gravar da Observação; `false` se não deu. */
+		gravarObservacao: () => Promise<boolean>;
 		/** Abre a folha "Importar modelo", depois que a de ações sumiu. */
 		onImportarModelo: () => void;
 	}
 
-	let { aberta, projetoId, dados, onFechar, onRecarregar, onImportarModelo }: Props = $props();
+	let { aberta, projetoId, dados, onFechar, onRecarregar, gravarObservacao, onImportarModelo }: Props = $props();
 
 	/** O que abre depois que a folha de ações sumir. */
 	type Seguinte = 'editar' | 'importar' | 'compartilhar' | 'relacionados' | 'reabrir' | 'excluir';
@@ -141,6 +144,12 @@
 		if (concluindo) return;
 		concluindo = true;
 		try {
+			// Projeto finalizado recusa a gravação: o que a pessoa acabou de escrever vai antes.
+			if (!(await gravarObservacao())) {
+				onFechar();
+				flash.warning(OBSERVACAO_POR_SALVAR);
+				return;
+			}
 			await concludeProject(projetoId);
 			onFechar();
 			// O texto da celebração do desktop vira o aviso do rodapé; do resto, só o confete.

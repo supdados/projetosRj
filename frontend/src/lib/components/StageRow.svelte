@@ -25,6 +25,7 @@
 	import type { EtapaDetail, EtapaInlineField } from '$lib/types/projectDetail';
 	import { etapaTemResponsavel, podeConcluirEtapa } from '$lib/utils/etapaPrecondicoes';
 	import { formatIsoDateBR } from '$lib/utils/dateFormat';
+	import { ancora } from '$lib/observacao/mencoesNaTela';
 	import '$lib/styles/stage-chips.css';
 
 	interface FieldState {
@@ -154,6 +155,19 @@
 	}
 
 	const formatDateBr = (iso: string | null): string => formatIsoDateBR(iso, 'Sem data');
+
+	/** Onde a menção a uma área responsável acende; mesmos ids de `itensDeMencao`. */
+	const ancoraDasAreas = $derived.by(() => {
+		const areas = etapa.responsaveis?.length
+			? etapa.responsaveis
+			: [{ area_id: null, label: etapa.responsavel ?? '' }];
+		return ancora(
+			...areas.map(({ area_id, label }) => ({
+				tipo: 'area' as const,
+				id: area_id === null ? `nome:${label.replace(/\s+/g, ' ').trim()}` : `area:${area_id}`
+			}))
+		);
+	});
 
 	function dateContext(field: 'data_inicio' | 'data_fim', event: MouseEvent): void {
 		if (locked || etapa.done) return;
@@ -318,7 +332,7 @@
 		</td>
 
 		<!-- Responsável (áreas) -->
-		<td class="cell-responsavel {rowTextClass}">
+		<td class="cell-responsavel {rowTextClass}" data-mencao={ancoraDasAreas}>
 			{#if locked || etapa.done}
 				{#if etapa.responsaveis.length > 0}
 					<span class="stage-resp-chips" aria-label="Áreas responsáveis">
@@ -343,6 +357,7 @@
 		<!-- Data início -->
 		<td
 			class="cell-date {rowTextClass}"
+			data-mencao={ancora({ tipo: 'data', id: `inicio-${etapa.id}` })}
 			oncontextmenu={(e) => dateContext('data_inicio', e)}
 		>
 			{#if locked || etapa.done}
@@ -373,6 +388,7 @@
 		<!-- Data fim -->
 		<td
 			class="cell-date {rowTextClass}"
+			data-mencao={ancora({ tipo: 'data', id: `fim-${etapa.id}` })}
 			oncontextmenu={(e) => dateContext('data_fim', e)}
 		>
 			{#if locked || etapa.done}

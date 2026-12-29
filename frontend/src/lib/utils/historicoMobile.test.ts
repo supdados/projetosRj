@@ -105,6 +105,10 @@ describe('rótulos e categorias do evento', () => {
 	it.each([
 		['create', 'project', 'Criação de projeto'],
 		['finalize', 'project', 'Conclusão de projeto'],
+		['edit_observacao', 'project', 'Edição de observação'],
+		['add_documento', 'project', 'Novo documento'],
+		['delete_documento', 'project', 'Exclusão de documento'],
+		['restore_documento', 'project', 'Restauração de documento'],
 		['edit_etapa_inline', 'stage', 'Edição rápida de etapa'],
 		['toggle_done', 'stage', 'Mudança de conclusão da etapa'],
 		['relacionar_projeto', 'system', 'Evento de sistema'],

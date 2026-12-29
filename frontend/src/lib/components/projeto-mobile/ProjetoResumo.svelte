@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Aba "Resumo" do projeto no celular (proposta D, "EEGD primeiro", de
-	 * 28/12/2026). Igual para quem só lê e em projeto Finalizado: nada depende de
-	 * poder editar. De cima para baixo:
+	 * 28/12/2026). Quem só lê e projeto Finalizado veem o mesmo, sem "Adicionar" em
+	 * Documentos e sem as seções de Observação e Documentos vazias. De cima para baixo:
 	 *
 	 * 1. `ProjetoAndamento`: "18 de 22", o objeto 3D do tipo de entrega e um
 	 *    tijolo por etapa;
@@ -11,11 +11,14 @@
 	 *    elas, "A fazer" (`secaoDoResumo`). Até 3 linhas; "Ver todas (N)" leva à
 	 *    aba Etapas, que começa pelo mesmo grupo. Tudo concluído: sem a seção;
 	 * 4. os dados em grade (`camposDaFicha`) e a descrição;
-	 * 5. quando houver: Observação, Links e Projetos relacionados.
+	 * 5. Links, quando houver; Observação (`ObservacaoCartao`) e Documentos
+	 *    (`DocumentosSecao`); Projetos relacionados, quando houver.
 	 *
 	 * Exemplo:
 	 *   <ProjetoResumo {dados} {codigos} {hojeIso} onAbrirEtapa={abrirEtapa}
-	 *     onVerTodas={verTodasAsEtapas} onRelacionados={abrirRelacionados} />
+	 *     onVerTodas={verTodasAsEtapas} onRelacionados={abrirRelacionados}
+	 *     {podeEditar} {viva} {documentos} {itens} coberto={paginaCoberta}
+	 *     onAbrirObservacao={abrirObservacao} onAbrirDocumento={abrirDocumento} onMencao={irParaMencao} />
 	 */
 	import CelulaDaGrade from '$lib/components/mobile/CelulaDaGrade.svelte';
 	import GradeDeCampos from '$lib/components/mobile/GradeDeCampos.svelte';
@@ -24,12 +27,18 @@
 	import LinhaLista from '$lib/components/mobile/LinhaLista.svelte';
 	import TituloDoGrupo from '$lib/components/mobile/TituloDoGrupo.svelte';
 	import CartaoDeTexto from './CartaoDeTexto.svelte';
+	import DocumentosSecao from './DocumentosSecao.svelte';
+	import ObservacaoCartao from './ObservacaoCartao.svelte';
 	import ProjetoAndamento from './ProjetoAndamento.svelte';
 	import ProjetoEegd from './ProjetoEegd.svelte';
 	import { situacaoDaEtapa } from '$lib/utils/situacaoMobile';
 	import { legendaDoPrazo, siglasDosResponsaveis } from '$lib/utils/etapasMobile';
 	import { camposDaFicha, linksDoProjeto, trilhaDaEegd } from '$lib/utils/fichaDoProjeto';
 	import { ETAPAS_A_VISTA, secaoDoResumo } from '$lib/utils/resumoProjetoMobile';
+	import { documentoVazio } from '$lib/observacao/documento';
+	import type { DocumentosDoProjeto } from '$lib/documentos/documentosDoProjeto.svelte';
+	import type { ObservacaoViva } from '$lib/observacao/observacaoViva.svelte';
+	import type { ItemDeMencao, RefDaMencao } from '$lib/observacao/tipos';
 	import type { EtapaDetail, ProjectDetailData } from '$lib/types/projectDetail';
 
 	interface Props {
@@ -42,16 +51,41 @@
 		onVerTodas: () => void;
 		/** "Projetos relacionados": a folha do "⋯". */
 		onRelacionados: () => void;
+		podeEditar: boolean;
+		viva: ObservacaoViva;
+		documentos: DocumentosDoProjeto;
+		/** O que a Observação pode mencionar. */
+		itens: readonly ItemDeMencao[];
+		/** A Observação em tela cheia escondeu esta página. */
+		coberto: boolean;
+		onAbrirObservacao: () => void;
+		onAbrirDocumento: (documentoId: number) => void;
+		onMencao: (ref: RefDaMencao) => void;
 	}
 
-	let { dados, codigos, hojeIso, onAbrirEtapa, onVerTodas, onRelacionados }: Props = $props();
+	let {
+		dados,
+		codigos,
+		hojeIso,
+		onAbrirEtapa,
+		onVerTodas,
+		onRelacionados,
+		podeEditar,
+		viva,
+		documentos,
+		itens,
+		coberto,
+		onAbrirObservacao,
+		onAbrirDocumento,
+		onMencao
+	}: Props = $props();
 
 	const projeto = $derived(dados.project);
 	const eegd = $derived(trilhaDaEegd(projeto));
 	const secao = $derived(secaoDoResumo(dados.etapas, hojeIso));
 	const campos = $derived(camposDaFicha(dados));
 	const descricao = $derived((projeto.short_description ?? '').trim());
-	const observacao = $derived((projeto.observacao ?? '').trim());
+	const temObservacao = $derived(podeEditar || !documentoVazio(viva.doc));
 	const links = $derived(linksDoProjeto(projeto));
 	const relacionados = $derived(dados.relacionados?.length ?? 0);
 </script>
@@ -105,6 +139,7 @@
 					tom={campo.vazio ? 'apagado' : 'padrao'}
 					posicao={campo.posicao}
 					linhas={campo.posicao === 'larga' ? 'todas' : 2}
+					mencao={campo.mencao}
 					fio={i < campos.length - 1}
 				/>
 			{/each}
@@ -113,13 +148,6 @@
 
 	{#if descricao}
 		<section aria-label="Descrição"><CartaoDeTexto texto={descricao} /></section>
-	{/if}
-
-	{#if observacao}
-		<section class="secao" aria-labelledby="projeto-resumo-observacao">
-			<TituloDoGrupo id="projeto-resumo-observacao" rotulo="Observação" />
-			<CartaoDeTexto texto={observacao} />
-		</section>
 	{/if}
 
 	{#if links.length > 0}
@@ -133,11 +161,20 @@
 						linkExterno={link.href}
 						posicao="larga"
 						linhas="todas"
+						mencao={link.mencao}
 						fio={i < links.length - 1}
 					/>
 				{/each}
 			</GradeDeCampos>
 		</section>
+	{/if}
+
+	{#if temObservacao}
+		<ObservacaoCartao {viva} {itens} pausada={coberto} onAbrir={onAbrirObservacao} {onMencao} />
+	{/if}
+
+	{#if podeEditar || documentos.lista.length > 0}
+		<DocumentosSecao {documentos} {podeEditar} onAbrir={onAbrirDocumento} />
 	{/if}
 
 	{#if relacionados > 0}

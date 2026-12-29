@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Cartão de texto livre do Resumo do projeto (descrição, observação): 3 linhas
+	 * Cartão de texto livre do Resumo do projeto (a descrição): 3 linhas
 	 * e, só quando o texto passa delas, "Ler mais", que o abre no próprio cartão
 	 * ("Ler menos" recolhe sem o cartão fugir da tela, como o topo da etapa).
 	 *

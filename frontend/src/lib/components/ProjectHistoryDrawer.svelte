@@ -65,7 +65,11 @@
 		edit: { label: 'Edição de projeto', tone: 'neutral' },
 		delete: { label: 'Exclusão de projeto', tone: 'destructive' },
 		finalize: { label: 'Conclusão de projeto', tone: 'positive' },
-		reactivate: { label: 'Reativação de projeto', tone: 'neutral' }
+		reactivate: { label: 'Reativação de projeto', tone: 'neutral' },
+		edit_observacao: { label: 'Edição de observação', tone: 'neutral' },
+		add_documento: { label: 'Novo documento', tone: 'neutral' },
+		delete_documento: { label: 'Exclusão de documento', tone: 'destructive' },
+		restore_documento: { label: 'Restauração de documento', tone: 'neutral' }
 	};
 
 	const STAGE_ACTIONS: Record<string, { label: string; tone: DotTone }> = {
