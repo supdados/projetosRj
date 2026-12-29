@@ -10,7 +10,7 @@
 	 *
 	 * Exemplo: `<ol class="cartao">{#each eventos as e (e.id)}<HistoricoEventoMobile evento={e} />{/each}</ol>`
 	 */
-	import { autorDoEvento, horaDoEvento, rotuloDoEvento } from '$lib/utils/historicoMobile';
+	import { autorDoEvento, descricaoDoEvento, horaDoEvento, rotuloDoEvento } from '$lib/utils/historicoMobile';
 	import type { HistoryEntry } from '$lib/types/history';
 
 	interface Props {
@@ -26,7 +26,7 @@
 		<time class="hora" datetime={evento.timestamp ?? undefined}>{horaDoEvento(evento.timestamp)}</time>
 	</div>
 	{#if evento.action_description}
-		<p class="descricao">{evento.action_description}</p>
+		<p class="descricao">{descricaoDoEvento(evento)}</p>
 	{/if}
 	<p class="autor">por {autorDoEvento(evento)}</p>
 	{#if evento.old_value || evento.new_value}

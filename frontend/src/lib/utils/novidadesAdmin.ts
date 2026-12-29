@@ -1,7 +1,6 @@
 /**
- * Regras PURAS de Admin › Novidades (`/admin/novidades`). `percentualDeVistas` e
- * `dataDaPublicacao` servem ao desktop e ao celular; as frases são só do celular,
- * que corrige o plural ("para 1 pessoa") sem mexer nos textos do desktop.
+ * Regras PURAS de Admin › Novidades (`/admin/novidades`), comuns ao desktop e ao
+ * celular, menos `contagemDeNovidades` e `alcanceDaNovidade`, que são só do celular.
  *
  * Exemplo:
  *   alcanceDaNovidade({ vistas: 1, concluidas: 1 }, 68) // → '1 de 68 pessoas viram · 1 até o fim'

@@ -34,7 +34,12 @@
 	import { telaMobile } from '$lib/stores/telaMobile';
 	import type { NovidadeAdmin, NovidadesAdminData } from '$lib/types/novidades';
 	import { accessErrorKind, type AccessErrorKind } from '$lib/utils/accessErrorMessages';
-	import { avisoDeMostradaDeNovo, dataDaPublicacao, percentualDeVistas } from '$lib/utils/novidadesAdmin';
+	import {
+		avisoDeMostradaDeNovo,
+		dataDaPublicacao,
+		mensagemDeMostrarDeNovo,
+		percentualDeVistas
+	} from '$lib/utils/novidadesAdmin';
 
 	let dados = $state<NovidadesAdminData | null>(null);
 	let estado = $state<'loading' | 'ready' | 'error'>('loading');
@@ -91,7 +96,7 @@
 	async function mostrarDeNovo(item: NovidadeAdmin): Promise<void> {
 		const confirmado = await confirmAction({
 			title: `Mostrar "${item.titulo}" de novo?`,
-			description: `Ela volta a abrir sozinha para as ${item.vistas} pessoas que já viram, na próxima vez que entrarem.`,
+			description: mensagemDeMostrarDeNovo(item.vistas),
 			confirmLabel: 'Mostrar de novo',
 			tone: 'warning'
 		});
@@ -103,11 +108,7 @@
 		ocupado = item.slug;
 		try {
 			const removidas = await mostrarNovidadeDeNovo(item.slug);
-			avisarSucesso(
-				get(telaMobile)
-					? avisoDeMostradaDeNovo(item.titulo, removidas)
-					: `"${item.titulo}" vai aparecer de novo para ${removidas} pessoas.`
-			);
+			avisarSucesso(avisoDeMostradaDeNovo(item.titulo, removidas));
 			await Promise.all([carregar(), novidadesSessao.carregar()]);
 		} catch (err) {
 			flash.danger(err instanceof Error ? err.message : 'Não foi possível reiniciar a novidade.');

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ApiClientError } from '$lib/api/client';
 import type { HistoryEntry } from '$lib/types/history';
@@ -8,6 +9,7 @@ import {
 	autorDoEvento,
 	erroDoHistorico,
 	categoriaDoEvento,
+	descricaoDoEvento,
 	eventoNoPeriodo,
 	eventoTemOTermo,
 	filtrarEventos,
@@ -43,6 +45,61 @@ function evento(extra: Partial<HistoryEntry> = {}): HistoryEntry {
 }
 
 const AGORA = local(2026, 12, 6, 15, 0);
+
+const edicao = (action_description: string, action_type = 'edit'): HistoryEntry =>
+	evento({ action_type, action_description, old_value: null, new_value: null });
+
+describe('prioridade na descrição', () => {
+	it.each([
+		[
+			'Editou o projeto (inline): alterou prioridade de "media" para "alta"',
+			'Editou o projeto (inline): alterou prioridade de "Média" para "Alta"'
+		],
+		[
+			'Editou o projeto: alterou status de "Suspenso" para "Vigente", prioridade de "baixa" para "urgente", órgão de "vazio" para "CGE"',
+			'Editou o projeto: alterou status de "Suspenso" para "Vigente", prioridade de "Baixa" para "Urgente", órgão de "vazio" para "CGE"'
+		],
+		// Título com o nome de uma prioridade: só o trecho da prioridade muda.
+		[
+			'Editou o projeto (inline): alterou título de "alta" para "media", prioridade de "None" para "media"',
+			'Editou o projeto (inline): alterou título de "alta" para "media", prioridade de "None" para "Média"'
+		]
+	])('%s', (gravada, naTela) => {
+		expect(descricaoDoEvento(edicao(gravada))).toBe(naTela);
+	});
+
+	it.each([
+		['edit', 'Editou o projeto (inline): alterou título de "prioridade de "media" para "alta"" para "Obra"'],
+		['edit', 'Editou o projeto (inline): alterou título de "A" para "B, prioridade de "media" para "alta""'],
+		[
+			'edit',
+			'Editou o projeto (inline): alterou título de "Rever prioridade de "media" para "alta", fase de "teste"" para "Obra"'
+		],
+		['delete_etapa', 'Excluiu a etapa "Rever prioridade de "media" para "alta""'],
+		['edit_etapa_comentario', 'Editou o projeto: alterou prioridade de "media" para "alta"']
+	])('texto escrito por alguém fica como está (%s)', (tipo, gravada) => {
+		expect(descricaoDoEvento(edicao(gravada, tipo))).toBe(gravada);
+	});
+
+	it('a busca acha pelo nome da tela e pelo valor gravado', () => {
+		const troca = edicao('Editou o projeto (inline): alterou prioridade de "media" para "alta"');
+		expect(['Média', 'média', 'media', 'Alta'].map((termo) => eventoTemOTermo(troca, termo))).toEqual([
+			true,
+			true,
+			true,
+			true
+		]);
+		expect(eventoTemOTermo(troca, 'urgente')).toBe(false);
+	});
+
+	it('o celular e o drawer do desktop mostram a descrição tratada', () => {
+		const fonte = (caminho: string): string =>
+			readFileSync(new URL(`../components/${caminho}`, import.meta.url), 'utf8');
+		expect(fonte('historico-mobile/HistoricoEventoMobile.svelte')).toContain('{descricaoDoEvento(evento)}');
+		expect(fonte('ProjectHistoryDrawer.svelte')).toContain('{descricaoDoEvento(entry)}');
+		expect(fonte('ProjectHistoryDrawer.svelte')).toContain('eventoTemOTermo(entry, searchTerm)');
+	});
+});
 
 describe('rótulos e categorias do evento', () => {
 	it.each([

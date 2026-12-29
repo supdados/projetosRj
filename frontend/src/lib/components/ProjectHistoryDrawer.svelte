@@ -27,6 +27,7 @@
 		accessErrorMessage,
 		type AccessErrorKind
 	} from '$lib/utils/accessErrorMessages';
+	import { descricaoDoEvento, eventoTemOTermo } from '$lib/utils/historicoMobile';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
@@ -130,17 +131,6 @@
 		)
 	);
 
-	function entryTextBlob(entry: HistoryEntry): string {
-		return [
-			entry.action_description ?? '',
-			actorName(entry),
-			entry.old_value ?? '',
-			entry.new_value ?? ''
-		]
-			.join(' ')
-			.toLowerCase();
-	}
-
 	function inPeriod(iso: string | null): boolean {
 		if (periodFilter === 'all') return true;
 		if (!iso) return true;
@@ -152,11 +142,10 @@
 	}
 
 	const filteredHistory = $derived.by<HistoryEntry[]>(() => {
-		const term = searchTerm.trim().toLowerCase();
 		return history.filter((entry) => {
 			const category = presentAction(entry.action_type).category;
 			const typeOk = typeFilter === 'all' || category === typeFilter;
-			const searchOk = !term || entryTextBlob(entry).includes(term);
+			const searchOk = eventoTemOTermo(entry, searchTerm);
 			const periodOk = inPeriod(entry.timestamp);
 			return typeOk && searchOk && periodOk;
 		});
@@ -410,7 +399,7 @@
 
 									{#if entry.action_description}
 										<p class="m-0 text-sm leading-snug text-text-primary">
-											{entry.action_description}
+											{descricaoDoEvento(entry)}
 										</p>
 									{/if}
 

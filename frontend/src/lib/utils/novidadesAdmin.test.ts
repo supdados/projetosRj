@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
 	alcanceDaNovidade,
@@ -36,4 +37,14 @@ describe('plurais', () => {
 		);
 		expect(avisoDeMostradaDeNovo('Coleções', 2)).toContain('2 pessoas.');
 	});
+});
+
+/** Sem DOM nos testes: a página não pode voltar a escrever o plural por conta própria. */
+it('o desktop usa as mesmas frases ao mostrar de novo', () => {
+	const pagina = readFileSync(
+		new URL('../../routes/(app)/admin/novidades/+page.svelte', import.meta.url),
+		'utf8'
+	);
+	expect(pagina).toContain('description: mensagemDeMostrarDeNovo(item.vistas)');
+	expect(pagina).toContain('avisarSucesso(avisoDeMostradaDeNovo(item.titulo, removidas))');
 });
