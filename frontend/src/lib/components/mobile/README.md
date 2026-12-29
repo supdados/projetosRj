@@ -3,6 +3,8 @@
 Peças do app mobile (≤767px, `$telaMobile`) no desenho aprovado
 (`~/Downloads/projetosrj-mobile/CONHECIMENTO.md`). Fonte do sistema, tokens `--ds-color-*`,
 alvos de toque ≥44px. O desktop não usa nada daqui.
+Os nomes das prioridades moram só em `$lib/utils/taskLabels` (`PRIORIDADE_LABEL`, `SEM_PRIORIDADE`,
+`OPCOES_DE_PRIORIDADE`), comum ao desktop.
 
 ## Shell: como uma tela vira "mobile"
 
@@ -27,7 +29,8 @@ alvos de toque ≥44px. O desktop não usa nada daqui.
   ("3 - Painel DEGASE", `codigo`), preso à 1ª palavra para nunca ficar sozinho numa linha. Com `codigo`, a
   letra é a maior entre 22, 20 e 18 (até 359px: 18, 17 e 16) que não parte palavra e mostra o nome inteiro;
   se nenhum tamanho evita o "…", fica o maior que não parte palavra. Hífen só na palavra que não cabe nem no
-  menor (`utils/tituloDoTopo`, medido por `actions/ajustarTitulo` antes da primeira pintura). Na Busca, o campo faz o papel do título.
+  menor (`utils/tituloDoTopo`, medido por `actions/ajustarTitulo` antes da primeira pintura). `titulo` nulo =
+  carregando: `linhasCinza` faixas na altura das linhas do nome (padrão 1). Na Busca, o campo faz o papel do título.
   A tela usa `padding-top: var(--topo-titulo-mobile)` (= área segura + 24). O Safari do iOS 26 desenha sob
   a barra de status uma borda suave (desfoque) que avança ~20px página adentro mesmo parada; com
   o título a 10–12px o alto das letras ficava embaçado (07/12). Topo
@@ -60,8 +63,13 @@ misturas da régua `neutral`/`primary` (sem hex novo) e valem só no celular: os
 | `--campo-mobile` | `#e4e7ea` = `color-mix(in oklab, neutral-100 70%, neutral-200)` | campo de busca, trilho do `ControleSegmentado`, selo de contagem |
 | `--fio-mobile` | `#c7cdd2` = `color-mix(in oklab, neutral-200 50%, neutral-300)` | fio entre linhas, sempre com **1 pixel físico** |
 | `--selecao-mobile` | `#e6f4ff` = `color-mix(in srgb, primary-100 75%, neutral-0)` | aba ativa da `BarraAbasMobile` |
+| `--texto-suave-mobile` | `#61676e` = `color-mix(in oklab, neutral-500 30%, neutral-600)` | texto claro: IDs, contagens, placeholder, valor de campo vazio, caminho da área |
 | `--sombra-flutuante-mobile` | aresta `0 0 0 .5px` 6% + `0 1px 2px` 6% + `0 8px 24px` 10%, em `neutral-900` | a ÚNICA sombra do que flutua: barra de abas e "+" (sem halo azul), círculos do menu de criar, `AvisoMobile`, `BotaoAcaoRodape`, erro do rodapé da tarefa |
 
+- **Texto claro (28/12/2026):** `--texto-suave-mobile` passa em 4,5:1 em todas as superfícies (4,61 no campo, a mais
+  escura; 5,05 no fundo; 5,72 no cartão). neutral-400 e neutral-500 reprovam: no celular ficam só em seta, ícone, traço
+  e item desativado, e `textoSuave.test.ts` recusa a volta deles em texto. A cor é definida no `app.css`, e não no
+  `ShellMobile`, porque o login do celular também usa. Input novo precisa da regra `::placeholder`.
 - Estados `:active` seguem em `neutral-50`/`neutral-100`; esqueletos de carregamento sobre o
   cartão branco seguem em `neutral-100`.
 - Outras sombras, todas em `neutral-900` (nunca preto puro nem azul): contato do item
@@ -193,7 +201,9 @@ avisoMobile.mostrar({ texto: 'Etapa adicionada', acao: { rotulo: 'Ver', aoTocar:
 avisoMobile.mostrar({ texto: 'Tarefa criada', acao: { rotulo: 'Ver', href: `/projetos/${id}` } });
 avisoMobile.fechar();
 ```
-`PedidoDeAviso = { texto; acao?: { rotulo; href?; aoTocar? }; duracaoMs? }`. Tela sem barra de
+`PedidoDeAviso = { texto; fim?; acao?: { rotulo; href?; aoTocar? }; duracaoMs?; quebra? }`. `fim` é o
+fim da frase que nunca é cortado: quem encolhe é o `texto` ("Portal de Transpar… excluído"). Nenhum aviso do
+celular termina com ponto: ele sai ao mostrar (`utils/pontoFinal`, também no `FlashToasts`), não na origem. Tela sem barra de
 abas: `document.documentElement.style.setProperty('--aviso-base', '…')` enquanto montada.
 
 ### `IconeSituacao`
@@ -218,7 +228,7 @@ início). Rótulos: `ROTULOS_SITUACAO_ETAPA`; tarefa:
 ```
 
 ### `ControleSegmentado` (genérico em `T extends string`)
-Trilho `--campo-mobile` raio 12; escolhido branco raio 9 com sombra de contato; contagem em neutral-400.
+Trilho `--campo-mobile` raio 12; escolhido branco raio 9 com sombra de contato; contagem em `--texto-suave-mobile`.
 Abas acessíveis (setas, Home/End).
 
 Props: `itens: { valor: T; rotulo; contagem? }[]`, `valor: T`, `onEscolher(valor: T)`,
@@ -335,7 +345,7 @@ Rótulo 17, valor 17 neutral-600, chevron 7×12 neutral-400, mínimo 50, fio de 
 (some no `:last-child`; ponha as linhas como filhas diretas do cartão). Link com `href`,
 botão com `onEscolher`, texto parado sem os dois.
 
-Props: `rotulo`, `codigo?` (na mesma linha do rótulo, "3.19 - Nome", em neutral-500), `valor?`,
+Props: `rotulo`, `codigo?` (na mesma linha do rótulo, "3.19 - Nome", em `--texto-suave-mobile`), `valor?`,
 `tomValor?: 'padrao' | 'perigo' | 'apagado'`, `href?`,
 `onEscolher?`, `marcada?` (escolha única: rádio + check), `multipla?` (com `marcada`:
 `role="checkbox"`, contêiner `role="group"`), `chevron?`, `desativada?`,
@@ -414,7 +424,7 @@ rascunho com "Mostrar N projetos" e "Limpar". Saíram em 07/12/2026, a pedido do
 "N projetos no foco" (com o "· Limpar") e o "Maior atraso: N dias" do cabeçalho do projeto (o
 atraso já está em cada etapa). Sem resultado com filtro ou busca, o vazio é o leve com "Limpar
 filtros"; sem filtro, os dois textos do desktop. Lista = um grupo por projeto na ordem do backend
-(`PendentesProjetoMobile`: "3 - Painel DEGASE" 20 bold com o ID em neutral-500 e a sigla da área em cinza no fim do nome, link
+(`PendentesProjetoMobile`: "3 - Painel DEGASE" 20 bold com o ID em `--texto-suave-mobile` e a sigla da área em cinza no fim do nome, link
 ao projeto), etapas da janela com ícone de situação, "114.3 - Nome da etapa" (`codigo` da
 `LinhaLista`: na coluna `numero` os ids de 4 dígitos espremiam o nome) e, embaixo, "Venceu há 12
 dias · SUPIM", e "+ N etapas fora do
@@ -442,10 +452,11 @@ cache: fica só "Pendentes ›".
 - `$lib/utils/inicioMobile`: `hrefProjetosVigentes(base)` → `/projetos`,
   `hrefProjetosComAtraso(base)` → `/projetos?atraso=atrasado` (valores aceitos por
   `GET /api/projetos`: `atrasado` | `no_prazo`); `contagemDePendentes` → o número do atalho
-  "Pendentes N ›" (ver Pendentes, acima).
+  "Pendentes N ›" (ver Pendentes, acima). "Minhas tarefas N" conta pela pessoa (`responsavel_id`), com a regra da
+  lista que o atalho abre (`contarMinhasAbertas`).
 - `$lib/utils/filtrosTarefasMobile`: estado único dos filtros da aba Tarefas do projeto
   (`FiltrosDeTarefas`), pílulas rápidas (`alternarMinhas`, `alternarAltaPrioridade` = Urgente +
-  Alta, `alternarCriadasPorMim`), `filtrarTarefas`, selo (`contarCamposAtivos`), contagens da
+  Alta, `alternarCriadasPorMim`; a fileira `TarefasFiltrosLinha` não tem linha de contagem), `filtrarTarefas`, selo (`contarCamposAtivos`), contagens da
   folha e memória por projeto (`lembrarFiltros`/`filtrosLembrados`, zera ao recarregar).
 - `$lib/utils/tarefasPaginaMobile`: página Tarefas (`/tarefas` no celular) sobre o MESMO
   `FiltrosDeTarefas` (+ `projeto` do escopo): `tarefasDoHub` (hub de `?todas=1` achatado, com
@@ -475,7 +486,8 @@ cache: fica só "Pendentes ›".
 - `$lib/utils/buscaGlobal`: regras da Busca comuns ao desktop e ao celular (termo mínimo, tipos e
   rótulos, `tiposDoParametro`, `alternarTipoDaBusca`, `rotuloDosTiposEscolhidos`, `segmentosDaMeta`,
   `textoDeReferencias`); `$lib/utils/buscaMobile`: `destinoDoResultado(item, base)`,
-  `juntarPaginasDaBusca`, `temMaisResultados`, `hrefDaBusca`.
+  `juntarPaginasDaBusca`, `temMaisResultados`, `hrefDaBusca`. A tarefa abre direto: o `project_id` vem na busca (sem
+  projeto, abre o `url` do servidor).
 - `$lib/utils/pendentesMobile`: Pendentes no celular — filtros (`FiltrosDePendentes`,
   `consultaDePendentes`, `contarFiltrosDePendentes`, escolhas e ordem lembradas na sessão), rótulos do
   backend com reserva (`opcoesDosPendentes`), `projetosDaPagina` (linhas prontas: código, situação,
@@ -554,14 +566,17 @@ projeto (28/12); o resto do app segue em linhas (`LinhaLista`).
   primary-600); `conteudo` troca o valor (avatares, ícone
   + texto); `tom` padrão/perigo/apagado (neutral-600). Com o rótulo em cima, o rótulo nunca corta.
 - **Tarefa** (`tarefa-mobile/TarefaCabecalho` + `TarefaCartaoDetalhes`): "Tarefa #N" (o título do
-  drawer do desktop); a descrição como foi gravada, sem nome derivado (`comNome={false}`); a pílula abre a folha de situação para todos (como a linha de antes); pé
+  drawer do desktop); a descrição como foi gravada, sem nome derivado (`comNome={false}`); a pílula abre a folha de situação para quem edita o projeto; pé
   "projeto · 3.19 ›" abre a etapa da tarefa ou, sem etapa, o Resumo do projeto. Sem aviso de
   atraso (a tarefa não tem prazo). Grade (ajuste de 07/12): Etapa na largura toda (nome em até 2
   linhas; "Nenhuma" sem etapa), Prioridade | Tipo (com o ícone), Responsável(is) | Criada em.
   Responsáveis mostra SÓ os avatares (`TarefaResponsaveisResumo pilha`: até 3 de 24 empilhados e
   "+N" para o resto, `responsaveisDaGrade`; nome acessível com todos os nomes; sem ninguém,
   "Adicionar" para quem edita, "Nenhum" para os outros). Mesmas folhas e travas de antes
-  (`can_edit`; Etapa só abre "ligar etapa" quando a tarefa não tem etapa).
+  (`can_edit`; Etapa só abre "ligar etapa" quando a tarefa não tem etapa). Arquivada, "Arquivada em" na última linha.
+- **Quem pode o quê na tarefa**: `$lib/utils/permissaoDaTarefa`, sobre duas permissões independentes do servidor:
+  `can_edit` (autor ou admin) e `can_edit_project` (edita o projeto da tarefa). Situação e "Adicionar anexo" pedem a
+  segunda; ligar etapa e desarquivar, as duas. Sem ela, a situação é texto parado e o rodapé não aparece.
 - **Etapa** (`projeto-mobile/EtapaMobile`): o aviso de vencida (danger-50, raio 12) logo abaixo da
   barra, acima do cartão; no cartão, "Etapa P.N" e a pílula (botão só para quem pode mudar a
   situação); pé "projeto · 10 de 14" com as setas ‹ › para a etapa de fluxo vizinha (sem trilha
@@ -596,7 +611,8 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
   `edicao` (nome, Início/Fim, Responsável, Posição; o comentário fica na linha do detalhe) com
   "Salvar"; grava só o que mudou pelos endpoints da tabela do desktop
   (`$lib/utils/edicaoEtapaMobile`: `update-field`, `responsaveis`, `etapas/reordenar`) e, se o
-  início andou, oferece a cascata do desktop ("Atualizar datas subsequentes?"). "Excluir etapa"
+  início andou, oferece a cascata do desktop ("Atualizar datas subsequentes?"). Mudar o início leva o fim junto,
+  pelos mesmos dias úteis (`fimComInicioNovo`), e o fim ainda pode ser ajustado. "Excluir etapa"
   confirma com o texto do desktop (código "114.3", tarefas que ficam sem etapa) e cai na aba
   Etapas (volta pelo histórico quando veio dela; senão troca a entrada).
 - **Tarefa** (`tarefa-mobile/TarefaAcoesMobile`, "⋯" pelo `onAcoes` do `TarefaCabecalho`):
@@ -609,6 +625,7 @@ de confirmação do desktop: `$lib/utils/acoesDoDetalheMobile` (`acoesDaEtapa`, 
   comentário" reabre a `TarefaComentarioFolha` com `valorInicial` e "Salvar"; "Abrir em nova
   aba" abre no próprio toque; "Excluir comentário"/"Excluir anexo" confirmam com o texto do
   desktop). Sem ação, o comentário fica parado e o anexo abre o arquivo.
+- Excluir e editar avisam: "Etapa excluída", "Tarefa excluída", "Etapa atualizada", "Tarefa atualizada".
 - **Áreas da etapa**: Nova etapa e Editar etapa aceitam várias áreas (`EscolherAreaFolha` em
   escolha múltipla com caixa, "OK" apagado sem nenhuma, as marcadas ao abrir no topo; regras em
   `$lib/utils/areasDaEtapaMobile`). A `AcoesDoDetalheFolha` recebe `itens` (`itensDaFolha`).
@@ -642,6 +659,9 @@ existiam em "Editar projeto". No topo, embaixo do nome, vai a sigla da área res
 - Links (`linksDoProjeto`), quando houver: rótulos do desktop e o site ("docs.google.com"), em nova
   aba. O que não é endereço http(s) aparece como texto; dois endereços no mesmo campo, dois links.
 - "Projetos relacionados N ›", quando houver: a folha do "⋯" (`ProjetoAcoesMobile.abrirRelacionados`).
+- Carregando: `ProjetoEsqueleto`, com o topo, o controle e, no Resumo, blocos cinza nas medidas das peças reais. Vindo
+  da lista ou de uma coleção, o nome e a área já são os de verdade (`cabecalhoConhecido`); senão, 3 faixas
+  (`linhasCinza`). URL que abre direto numa etapa ou tarefa mostra só o topo (`telaSemDados`).
 
 ## "⋯" do detalhe do projeto (`projeto-mobile/ProjetoAcoesMobile`)
 
@@ -656,7 +676,7 @@ ações sumiu (`aoSumir`). Quem vê o quê, rótulos e textos do desktop: `$lib/
 | Compartilhar | `can_manage_members` | `CompartilharProjetoFolha` |
 | Projetos relacionados | todos (vincular: `can_edit`) | `RelacionadosFolha` |
 | Ver histórico | todos | link `/projetos/<id>/historico` |
-| Concluir projeto | `can_edit` + Vigente; apagado sem todas as etapas concluídas | `POST …/concluir`, sem pergunta; a recusa traz a mensagem do backend |
+| Concluir projeto | `can_edit` + Vigente; apagado sem todas as etapas concluídas | `POST …/concluir`, sem pergunta, com confete (`soltarConfeteDoProjeto`); a recusa traz a mensagem do backend |
 | Reabrir projeto | `can_edit` + Finalizado | pergunta e `POST …/inline {status: 'Vigente'}` |
 | Excluir projeto | `can_manage` (o backend exige gestor) | pergunta e `DELETE /api/projetos/<id>`; volta à lista |
 
@@ -720,7 +740,7 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
   projeto (aba e etapa); o servidor revalida situação e permissão.
 - **`ArquivarConcluidasMobile`** (`tarefas-mobile/`): consulta (`abrir(escopo)` via `bind:this`,
   `bind:consultando` apaga a entrada), aviso do desktop quando não há o que a pessoa possa
-  arquivar (`flash.info`), erro no `flash`, sucesso "N tarefas arquivadas." no `AvisoMobile` e
+  arquivar (`flash.info`), erro no `flash`, sucesso "N tarefas arquivadas" no `AvisoMobile` e
   `onArquivadas` para a tela buscar a lista de novo.
 - **`ArquivarConcluidasConfirmacao`**: a revisão na `ConfirmacaoMobile` — pergunta "Arquivar N
   tarefas concluídas?", barra "N de M selecionadas · Revisar ⌄"; aberta, "Desmarcar todas" /
@@ -731,9 +751,9 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
   `ConfirmacaoMobile` ganhou `conteudo?` (snippet entre a pergunta e a ação),
   `confirmarDesativado?` e `ocupado?`.
 - **Desarquivar:** ver arquivadas continua no "Mostrar arquivadas" da folha Filtros; no detalhe
-  de uma tarefa arquivada, o "⋯" traz "Desarquivar tarefa" (para todos, como o botão da gaveta
-  do desktop; o servidor recusa quem não é autor nem admin), sem pergunta, com "Tarefa
-  desarquivada." no aviso (`acoesDaTarefa(permissoes, arquivada)`).
+  de uma tarefa arquivada, o "⋯" traz "Desarquivar tarefa" só para quem o servidor aceita
+  (`podeDesarquivar`: autor ou admin que edite o projeto; o botão da gaveta do desktop segue para todos),
+  sem pergunta, com "Tarefa desarquivada" no aviso (`acoesDaTarefa(permissoes, arquivada)`).
 - Regras e textos: `$lib/utils/arquivarConcluidasMobile` (o teste confere cada texto nos fontes
   do desktop) e `$lib/utils/acoesDoDetalheMobile` (`AcaoDaTarefa`, `AVISO_DE_DESARQUIVADA`).
 
@@ -749,8 +769,10 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
   Digital" (`SecaoObjetivosMobile` com `podeRemover={false}`, cascata restaurada por
   `CascataEegd.restaurar`); "Links e Observação" (`SecaoLinksMobile` com
   `TEXTOS_DOS_LINKS_DO_DETALHE`). O período não aparece (é derivado). `ProjetoAcoesMobile` grava
-  um `POST /inline` só com o que mudou e mostra "Projeto atualizado"; a recusa do backend fica no
-  topo da folha. Enter num campo de uma linha só fecha o teclado.
+  um `POST /inline?parcial=1` só com o que mudou e mostra "Projeto atualizado". **Gravação parcial** (só o celular
+  pede; `$lib/utils/gravacaoParcialProjeto`): o que está certo entra, a EEGD inteira ou nada dela, e a folha segue
+  aberta com o erro em cada campo recusado; o próximo "Salvar" manda só o que falta. "Cancelar" pergunta
+  "Descartar alterações?" só com algo não salvo. Enter num campo de uma linha só fecha o teclado.
 - Regras: `$lib/utils/edicaoProjetoMobile` (`rascunhoDoProjeto`, `mudancasDoProjeto` — texto
   aparado e vazio = `null`, EEGD inteira quando um nível muda, link sem endereço sai e nome vazio
   mantém o gravado —, `podeSalvarProjeto`, `opcoesDeStatus`, `areasDoProjeto`, `siglaDaArea`).
@@ -760,8 +782,8 @@ textos, a mesma consulta prévia e o mesmo lote (`$lib/utils/taskArchive`).
   aba Etapas. Abre
   `projeto-mobile/ImportarModeloFolha` ("Cancelar | Importar modelo | Importar"): Modelo
   (`FolhaEscolhaLista` com busca e `obrigatoria`), Data de início (`LinhaDataDoCadastro`, hoje por
-  padrão), prévia "Etapas do modelo" com datas estimadas, total e a nota do desktop;
-  `POST …/importar-modelo`; aviso "N etapas importadas do modelo.". A conta da prévia é a do
+  padrão), prévia "Etapas do modelo", numerada a partir de 1, com datas estimadas e total, sem a nota
+  das datas do desktop; `POST …/importar-modelo`; aviso "N etapas importadas do modelo". A conta da prévia é a do
   desktop, agora comum: `$lib/utils/previaImportarModelo` (o `ImportModelModal` usa a mesma).
 - Peças do kit que ganharam opção: `FolhaEscolhaLista` (`opcaoVazia`, `obrigatoria`),
   `CartaoVazio` (`outraAcao`), `SecaoLinksMobile` (`textos`), `SecaoObjetivosMobile`
@@ -786,14 +808,17 @@ placeholder curto, ação, dado, erro e a pergunta de confirmação. Ação que 
 - **Folha da conta** (`inicio/InicioFolhaConta`): Novidades, Ajustes, Administração (só admin), Sair.
 - **`/administracao`** (`admin-mobile/AdministracaoMobile`): índice com a contagem de cada área. Só no celular: tela
   larga vai para Usuários e quem não é admin, para o Início. Não é `/admin`, que responde 404 de propósito.
-- **Ajustes** (`conta-mobile/`): nome de exibição e senha, cada um na própria folha. O bloco do gov.br fica fora até
-  o vínculo exigir prova de posse do CPF (`docs/pendencias-seguranca-vinculo-govbr.txt`).
+- **Ajustes** (`conta-mobile/`): nome de exibição e senha, cada um na própria folha. O bloco do gov.br segue fora
+  do celular; a página do desktop já vincula entrando no gov.br, sem CPF digitado (`AJUSTES_ENABLED`, no menu, segue
+  desligado).
 - **Usuários** (`usuarios-mobile/`, regras em `$lib/utils/usuariosMobile` e, comum ao desktop,
   `$lib/utils/formularioUsuario`): lista por letra com rolagem infinita; ficha com uma linha por campo, cada uma na
   sua folha. O "OK" da folha muda só o rascunho; "Salvar Alterações" grava tudo. Sair com mudança pergunta
   (`PerguntaAoSair`, inclusive no voltar do navegador). CPF gravado nunca aparece com dígitos.
 - **Modelos de Etapas** (`modelos-mobile/`, regras em `$lib/utils/modelosMobile`): folha com duas telas, visão geral e
-  etapa. A ordem muda por "Posição: Depois de …", sem arrastar.
+  etapa. A ordem muda por "Posição: Depois de …", sem arrastar. Girar o aparelho cruza os 768px e troca a página pela
+  do desktop (e vice-versa): a edição aberta passa pela memória da aba (`guardarEdicaoDeModelo`/`retomarEdicaoDeModelo`,
+  entregue uma vez), inclusive a gravação que já estava a caminho.
 - **Órgãos** (`orgaos-mobile/`; `$lib/utils/orgaosAdmin`, `orgaosAdminMobile`) e **Novidades** (`novidades-admin-mobile/`;
   `$lib/utils/novidadesAdmin`): carga e gravação na página, comuns ao desktop; o componente do celular só apresenta.
 
@@ -812,7 +837,8 @@ placeholder curto, ação, dado, erro e a pergunta de confirmação. Ação que 
   desktop continua igual.
 - **`NumeroVivo`**: conta do último valor mostrado até o novo. **`toqueVivo`** (action): o ícone do atalho e o da coleção
   respondem uma vez ao toque, sem segurar a navegação.
-- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 192 px, até 64 na tela; acima disso, `grande/` de 384).
+- **`ColecaoIcone3d`**: o ícone 3D da coleção na cor dela (`static/img/colecoes/<icone>-<cor>.webp`, 192 px, até 64 na tela; acima disso, `grande/` de 384),
+  no celular e no computador. `marcaDagua` (as capas do desktop) usa a de 192 em qualquer tamanho, para não baixar a grande apagada.
   A cor se escolhe em `ColecaoCorPalco` (Nova e Editar coleção): deslizar o ícone grande ou tocar na bolinha.
   É a única peça que leva a cor da coleção no celular. Tema novo: a imagem nas seis cores, o id em
   `catalogs/collection_identity.py`, em `CollectionIconId` e em `COLECAO_ICONE_3D_OPTIONS`; o teste confere os três.
