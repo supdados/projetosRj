@@ -20,9 +20,11 @@
 	 * em `client.ts`.
 	 *
 	 * Celular (até 767px): `ModelosMobile`, em componente próprio; daqui só a
-	 * validação e as ordens são comuns (`$lib/utils/modelosMobile`).
+	 * validação e as ordens são comuns (`$lib/utils/modelosMobile`). Girar o
+	 * aparelho com um modelo aberto leva a edição de um desenho ao outro.
 	 */
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { get } from 'svelte/store';
 	import {
 		fetchTemplateList,
 		peekTemplateList,
@@ -43,7 +45,13 @@
 		ROTULOS_DAS_ORDENS as ORDER_LABELS,
 		corpoDoModelo,
 		erroDoModelo,
-		totalDeDiasDoModelo
+		fimDoPedido,
+		guardarEdicaoDeModelo,
+		retomarEdicaoDeModelo,
+		totalDeDiasDoModelo,
+		type EdicaoDeModelo,
+		type FimDoPedido,
+		type RascunhoDoModelo
 	} from '$lib/utils/modelosMobile';
 	import type {
 		TemplateListResult,
@@ -118,6 +126,12 @@
 	let formError = $state<string>('');
 	let formSaving = $state<boolean>(false);
 	let formLoading = $state<boolean>(false);
+	/** Linha em edição e o modelo como veio do servidor (`null` = ainda não veio). */
+	let formRow: TemplateRow | null = null;
+	let formOriginal: RascunhoDoModelo | null = null;
+	/** Gravação a caminho; ao girar, quem avisa do resultado é a outra tela. */
+	let formRequest: Promise<FimDoPedido> | null = null;
+	let destroyed = false;
 
 	// --- Estado de ações de linha (duplicar/excluir) ----------------------
 	let busyRowId = $state<number | null>(null);
@@ -238,9 +252,11 @@
 	function openCreate(): void {
 		formMode = 'create';
 		editingId = null;
+		formRow = null;
 		formName = '';
 		formDescription = '';
 		formStages = [blankStage()];
+		formOriginal = currentDraft();
 		formError = '';
 		formLoading = false;
 		view = 'form';
@@ -249,6 +265,8 @@
 	async function openEdit(row: TemplateRow): Promise<void> {
 		formMode = 'edit';
 		editingId = row.id;
+		formRow = row;
+		formOriginal = null;
 		formName = row.name;
 		formDescription = row.description ?? '';
 		formStages = [];
@@ -265,6 +283,7 @@
 				duration_days: s.duration_days
 			}));
 			if (formStages.length === 0) formStages = [blankStage()];
+			formOriginal = currentDraft();
 		} catch (err) {
 			if (err instanceof ApiClientError && err.code === 'unauthenticated') return;
 			formError =
@@ -272,6 +291,39 @@
 		} finally {
 			formLoading = false;
 		}
+	}
+
+	/** O formulário como está, no formato comum às duas telas. */
+	function currentDraft(): RascunhoDoModelo {
+		return {
+			nome: formName,
+			descricao: formDescription,
+			etapas: formStages
+				.filter((stage) => !stage._removing)
+				.map((stage) => ({
+					id: stage._key,
+					name: stage.name,
+					duration_days: Number(stage.duration_days) || 0
+				}))
+		};
+	}
+
+	/** Reabre a edição que estava na folha do celular quando o aparelho foi girado. */
+	function resumeEdit({ modelo, conteudo, pedido }: EdicaoDeModelo): void {
+		if (!conteudo) return modelo ? void openEdit(modelo) : openCreate();
+		formMode = modelo ? 'edit' : 'create';
+		editingId = modelo?.id ?? null;
+		formRow = modelo;
+		formOriginal = conteudo.original;
+		formName = conteudo.rascunho.nome;
+		formDescription = conteudo.rascunho.descricao;
+		formStages = conteudo.rascunho.etapas.map(({ name, duration_days }) => ({
+			_key: nextStageKey(),
+			name,
+			duration_days
+		}));
+		view = 'form';
+		if (pedido) void awaitFormRequest(pedido);
 	}
 
 	function cancelForm(): void {
@@ -444,24 +496,33 @@
 		formError = erroDoModelo(formName, formStages) ?? '';
 		if (formError) return;
 
-		formSaving = true;
 		const payload = corpoDoModelo(formName, formDescription, formStages);
-		try {
-			if (formMode === 'edit' && editingId !== null) {
-				await updateTemplate(editingId, payload);
-			} else {
-				await createTemplate(payload);
-			}
-			view = 'list';
-			page = 1;
-			await load();
-			flash.success(formMode === 'edit' ? 'Modelo atualizado.' : 'Modelo criado.');
-		} catch (err) {
-			if (err instanceof ApiClientError && err.code === 'unauthenticated') return;
-			formError = err instanceof Error ? err.message : 'Falha ao salvar o modelo.';
-		} finally {
-			formSaving = false;
+		const id = formMode === 'edit' ? editingId : null;
+		await awaitFormRequest(
+			fimDoPedido(
+				id === null ? createTemplate(payload) : updateTemplate(id, payload),
+				{ aviso: id === null ? 'Modelo criado.' : 'Modelo atualizado.' },
+				'Falha ao salvar o modelo.'
+			)
+		);
+	}
+
+	/** Trava o salvar até o pedido acabar; a recusa fica no formulário. */
+	async function awaitFormRequest(request: Promise<FimDoPedido>): Promise<void> {
+		formRequest = request;
+		formSaving = true;
+		const outcome = await request;
+		if (destroyed) return;
+		formRequest = null;
+		formSaving = false;
+		if ('erro' in outcome) {
+			formError = outcome.erro;
+			return;
 		}
+		view = 'list';
+		page = 1;
+		await load();
+		if ('aviso' in outcome) flash.success(outcome.aviso);
 	}
 
 	// --- Navegação da linha (linha inteira clicável -> editar) ------------
@@ -544,7 +605,20 @@
 		return () => inFlight?.abort();
 	});
 
+	const resumed = get(telaMobile) ? null : retomarEdicaoDeModelo();
+	if (resumed) resumeEdit(resumed);
+
+	// Janela estreitada: o layout remonta a página no desenho de celular.
+	onMount(() =>
+		telaMobile.subscribe((noCelular) => {
+			if (!noCelular || view !== 'form') return;
+			const conteudo = formOriginal && { original: formOriginal, rascunho: currentDraft() };
+			guardarEdicaoDeModelo({ modelo: formRow, conteudo, pedido: formRequest });
+		})
+	);
+
 	onDestroy(() => {
+		destroyed = true;
 		if (debounceTimer) clearTimeout(debounceTimer);
 		inFlight?.abort();
 	});

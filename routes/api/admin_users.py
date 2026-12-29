@@ -33,6 +33,7 @@ from typing import Any
 from flask import Response, g, request
 
 from models import OrgaoUnidade, User, UserOrgao, db
+from services.accent_insensitive_order import accent_insensitive_order
 from services.admin_grant_policy import (
     apply_admin_flag,
     denial_for_admin_flag_change,
@@ -88,8 +89,9 @@ def api_admin_usuarios_list() -> Response | tuple[Response, int]:
     """Lista paginada de usuários para o painel admin (envelope canônico).
 
     Sucessor da extinta rota Jinja ``list_users`` (``/admin/users``): ordena por
-    ``name`` e pagina em blocos de 10. Cada usuário é serializado por
-    ``serialize_admin_user`` (sem segredos) com os órgãos vinculados.
+    ``name``, sem acento nem caixa, e pagina em blocos de ``_PER_PAGE``. Cada
+    usuário é serializado por ``serialize_admin_user`` (sem segredos) com os
+    órgãos vinculados.
 
     Returns:
         Envelope ``{"ok": true, "data": {"usuarios": [...]}, "meta": {...}}`` com
@@ -111,7 +113,9 @@ def api_admin_usuarios_list() -> Response | tuple[Response, int]:
         )
     if area_id:
         query = query.filter(User.orgaos.any(UserOrgao.orgao_id == area_id))
-    ordered = query.order_by(User.name)
+    # O `id` desempata nomes iguais sem acento: sem ele a ordem entre os dois
+    # pode mudar de um pedido para o outro, repetindo ou pulando alguém na página.
+    ordered = query.order_by(accent_insensitive_order(User.name), User.id)
     # `error_out=False` devolveria items=[] ecoando a página pedida; a UI não
     # distingue isso de "o filtro não achou ninguém".
     safe_page, total_pages = clamp_page(page, ordered.count(), _PER_PAGE)

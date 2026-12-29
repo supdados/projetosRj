@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ApiClientError } from '$lib/api/client';
 import type { TemplateRow } from '$lib/types/adminTemplates';
 import {
 	barrasDaSilhueta,
@@ -6,12 +8,15 @@ import {
 	diasDigitados,
 	erroDoModelo,
 	etapaAnterior,
+	fimDoPedido,
 	fraseDeApagarConfere,
+	guardarEdicaoDeModelo,
 	juntarModelos,
 	modeloMudou,
 	moverEtapaDoModelo,
 	numerosDoModelo,
 	resumoDasEtapasDoModelo,
+	retomarEdicaoDeModelo,
 	semQuebraDeLinha,
 	totalDeDiasDoModelo,
 	type EtapaDoRascunho,
@@ -116,4 +121,44 @@ describe('campos, textos e silhueta', () => {
 		const linha = (id: number): TemplateRow => ({ id }) as TemplateRow;
 		expect(juntarModelos([linha(1), linha(2)], [linha(2), linha(3)]).map((item) => item.id)).toEqual([1, 2, 3]);
 	});
+});
+
+describe('girar o aparelho com um modelo aberto', () => {
+	const linha = { id: 9, name: 'Evento' } as TemplateRow;
+	const original: RascunhoDoModelo = { nome: 'Evento', descricao: '', etapas: [etapa(1), etapa(2)] };
+	const rascunho: RascunhoDoModelo = { nome: 'Evento novo', descricao: 'x', etapas: [etapa(2), etapa(1, '', 3)] };
+
+	it('entrega a edição inteira à outra tela, uma vez só', () => {
+		guardarEdicaoDeModelo({ modelo: linha, conteudo: { original, rascunho }, pedido: null });
+		const retomada = retomarEdicaoDeModelo();
+		expect(retomada).toEqual({ modelo: linha, conteudo: { original, rascunho }, pedido: null });
+		// O original vai junto: "Cancelar" continua perguntando antes de descartar.
+		expect(modeloMudou(retomada!.conteudo!.original, retomada!.conteudo!.rascunho)).toBe(true);
+		expect(retomarEdicaoDeModelo()).toBeNull();
+	});
+
+	it('a gravação a caminho segue com a edição e termina como dado, sem rejeitar', async () => {
+		const pedido = fimDoPedido(Promise.resolve(), { aviso: 'Modelo criado.' }, 'Falhou.');
+		guardarEdicaoDeModelo({ modelo: null, conteudo: { original, rascunho }, pedido });
+		expect(await retomarEdicaoDeModelo()!.pedido).toEqual({ aviso: 'Modelo criado.' });
+	});
+
+	it('a recusa traz o texto do servidor; sessão caída não vira mensagem', async () => {
+		const recusa = (erro: Error) => fimDoPedido(Promise.reject(erro), { aviso: 'ok' }, 'Falhou.');
+		expect(await recusa(new Error('Nome repetido.'))).toEqual({ erro: 'Nome repetido.' });
+		expect(await recusa(new Error(''))).toEqual({ erro: 'Falhou.' });
+		expect(await recusa(new ApiClientError('unauthenticated', 'Sessão expirada.', 401))).toEqual({ erro: '' });
+	});
+});
+
+/** Sem DOM nos testes: confere no fonte que as duas telas entregam e retomam a edição. */
+it('o celular e o computador guardam a edição ao girar e a retomam ao abrir', () => {
+	const fonte = (caminho: string): string => readFileSync(new URL(`../../${caminho}`, import.meta.url), 'utf8');
+	const computador = fonte('routes/(app)/admin/templates/+page.svelte');
+	const folha = fonte('lib/components/modelos-mobile/ModeloFolha.svelte');
+	const lista = fonte('lib/components/modelos-mobile/ModelosMobile.svelte');
+	expect([computador, folha].map((texto) => texto.includes('guardarEdicaoDeModelo({ modelo'))).toEqual([true, true]);
+	expect(computador).toContain('if (resumed) resumeEdit(resumed);');
+	expect(lista).toContain('$state.raw(retomarEdicaoDeModelo())');
+	expect(lista).toContain('{retomada}');
 });

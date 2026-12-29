@@ -21,6 +21,7 @@
 		ROTULOS_DAS_ORDENS,
 		juntarModelos,
 		numerosDoModelo,
+		retomarEdicaoDeModelo,
 		textoDaContagemDeModelos
 	} from '$lib/utils/modelosMobile';
 	import type { TemplateListMeta, TemplateListResult, TemplateOrder, TemplateRow } from '$lib/types/adminTemplates';
@@ -49,8 +50,10 @@
 	let controleMais: AbortController | null = null;
 
 	let ordenando = $state(false);
-	let folhaAberta = $state(false);
-	let modeloNaFolha = $state.raw<TemplateRow | null>(null);
+	/** Edição aberta na tela do desktop quando o aparelho foi girado. */
+	let retomada = $state.raw(retomarEdicaoDeModelo());
+	let folhaAberta = $state(untrack(() => retomada !== null));
+	let modeloNaFolha = $state.raw<TemplateRow | null>(untrack(() => retomada?.modelo ?? null));
 
 	const temMais = $derived(meta !== null && meta.page < meta.total_pages);
 
@@ -147,6 +150,7 @@
 	}
 
 	function abrirFolha(modelo: TemplateRow | null): void {
+		retomada = null;
 		modeloNaFolha = modelo;
 		folhaAberta = true;
 	}
@@ -245,6 +249,7 @@
 <ModeloFolha
 	open={folhaAberta}
 	modelo={modeloNaFolha}
+	{retomada}
 	onFechar={() => (folhaAberta = false)}
 	onGravado={aoGravar}
 	onApagado={aoApagar}

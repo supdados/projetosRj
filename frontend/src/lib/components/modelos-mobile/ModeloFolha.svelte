@@ -10,11 +10,14 @@
 	 * algo por salvar pergunta antes. A folha grava, duplica e apaga; quem abriu
 	 * fecha, avisa e recarrega a lista.
 	 *
+	 * Girar o aparelho com a folha aberta entrega a edição à tela do desktop
+	 * (`guardarEdicaoDeModelo`), e `retomada` é a que veio de lá.
+	 *
 	 * Exemplo:
 	 *   <ModeloFolha open={aberta} modelo={linha} onFechar={fechar}
 	 *     onGravado={(aviso) => …} onApagado={(id) => …} />
 	 */
-	import { flushSync, onDestroy, untrack } from 'svelte';
+	import { flushSync, onDestroy, onMount, untrack } from 'svelte';
 	import {
 		createTemplate,
 		deleteTemplate,
@@ -30,14 +33,19 @@
 	import ApagarModeloConfirmacao from './ApagarModeloConfirmacao.svelte';
 	import ModeloEtapaTela from './ModeloEtapaTela.svelte';
 	import ModeloVisaoGeral from './ModeloVisaoGeral.svelte';
+	import { telaMobile } from '$lib/stores/telaMobile';
 	import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 	import {
 		corpoDoModelo,
 		erroDoModelo,
 		etapaAnterior,
+		fimDoPedido,
+		guardarEdicaoDeModelo,
 		modeloMudou,
 		moverEtapaDoModelo,
+		type EdicaoDeModelo,
 		type EtapaDoRascunho,
+		type FimDoPedido,
 		type RascunhoDoModelo
 	} from '$lib/utils/modelosMobile';
 	import type { TemplateRow, TemplateStageInput } from '$lib/types/adminTemplates';
@@ -46,13 +54,15 @@
 		open: boolean;
 		/** Linha da lista a editar; `null` = novo modelo. */
 		modelo: TemplateRow | null;
+		/** Edição começada na tela do desktop (aparelho girado); a folha já abre com ela. */
+		retomada?: EdicaoDeModelo | null;
 		onFechar: () => void;
 		/** Criou, salvou ou duplicou: o texto do aviso (o flash do desktop). */
 		onGravado: (aviso: string) => void;
 		onApagado: (id: number) => void;
 	}
 
-	let { open, modelo, onFechar, onGravado, onApagado }: Props = $props();
+	let { open, modelo, retomada = null, onFechar, onGravado, onApagado }: Props = $props();
 
 	type Carga = 'carregando' | 'pronto' | 'erro';
 	type Pergunta = 'descartar' | 'descartar-e-duplicar' | 'limpar' | 'apagar';
@@ -73,6 +83,9 @@
 	let rolagemDaLista = 0;
 	let raiz = $state<HTMLElement | null>(null);
 	let controle: AbortController | null = null;
+	/** Gravação a caminho; ao girar, quem avisa do resultado é a outra tela. */
+	let pedido: Promise<FimDoPedido> | null = null;
+	let desmontada = false;
 
 	const titulo = $derived(modelo ? 'Editar modelo' : 'Novo modelo');
 	const indiceDaEtapa = $derived(rascunho.etapas.findIndex((etapa) => etapa.id === etapaId));
@@ -91,7 +104,19 @@
 		untrack(iniciar);
 		return () => controle?.abort();
 	});
-	onDestroy(() => controle?.abort());
+	onDestroy(() => {
+		desmontada = true;
+		controle?.abort();
+	});
+
+	// A troca de largura avisa antes de a página remontar no outro desenho.
+	onMount(() =>
+		telaMobile.subscribe((noCelular) => {
+			if (noCelular || !open) return;
+			const conteudo = { original, rascunho: $state.snapshot(rascunho) };
+			guardarEdicaoDeModelo({ modelo, conteudo: carga === 'pronto' ? conteudo : null, pedido });
+		})
+	);
 
 	function novaEtapa(dados: TemplateStageInput = { name: '', duration_days: 1 }): EtapaDoRascunho {
 		return { id: proximoId++, name: dados.name, duration_days: dados.duration_days };
@@ -111,9 +136,18 @@
 		etapaId = null;
 		etapaNova = false;
 		escolhendoPosicao = false;
+		if (retomada?.conteudo) return retomar(retomada.conteudo, retomada.pedido);
 		preencher(modelo?.name ?? '', modelo?.description ?? '', []);
 		carga = 'pronto';
 		if (modelo) void carregar(modelo.id);
+	}
+
+	/** Segue de onde a tela do desktop parou, inclusive uma gravação a caminho. */
+	function retomar(conteudo: NonNullable<EdicaoDeModelo['conteudo']>, aCaminho: EdicaoDeModelo['pedido']): void {
+		original = conteudo.original;
+		rascunho = { ...conteudo.rascunho, etapas: conteudo.rascunho.etapas.map((etapa) => novaEtapa(etapa)) };
+		carga = 'pronto';
+		if (aCaminho) void esperar(aCaminho);
 	}
 
 	async function carregar(id: number): Promise<void> {
@@ -224,21 +258,23 @@
 		else onFechar();
 	}
 
-	/** Pedido com a folha travada; a recusa vai para a faixa no topo. */
-	async function gravar(pedido: () => Promise<unknown>, aviso: string, padrao: string): Promise<void> {
-		if (ocupado) return;
+	/** Folha travada até o pedido acabar; a recusa vai para a faixa no topo. */
+	async function esperar(aCaminho: Promise<FimDoPedido>): Promise<void> {
+		pedido = aCaminho;
 		ocupado = true;
 		erro = null;
-		try {
-			await pedido();
-			onGravado(aviso);
-		} catch (falha) {
-			if (semSessao(falha)) return;
-			erro = mensagemDoErro(falha, padrao);
-			rolarPara(0);
-		} finally {
-			ocupado = false;
-		}
+		const fim = await aCaminho;
+		if (desmontada) return;
+		pedido = null;
+		ocupado = false;
+		if ('aviso' in fim) return onGravado(fim.aviso);
+		if ('apagado' in fim) return onApagado(fim.apagado);
+		erro = fim.erro || null;
+		rolarPara(0);
+	}
+
+	async function gravar(acao: () => Promise<unknown>, aviso: string, padrao: string): Promise<void> {
+		if (!ocupado) await esperar(fimDoPedido(acao(), { aviso }, padrao));
 	}
 
 	function salvar(): void {
@@ -266,15 +302,18 @@
 		if (!modelo || ocupado) return;
 		ocupado = true;
 		erroAoApagar = null;
-		try {
-			await deleteTemplate(modelo.id);
-			fecharPergunta();
-			onApagado(modelo.id);
-		} catch (falha) {
-			if (!semSessao(falha)) erroAoApagar = mensagemDoErro(falha, 'Falha ao excluir o modelo.');
-		} finally {
-			ocupado = false;
+		const aCaminho = fimDoPedido(deleteTemplate(modelo.id), { apagado: modelo.id }, 'Falha ao excluir o modelo.');
+		pedido = aCaminho;
+		const fim = await aCaminho;
+		if (desmontada) return;
+		pedido = null;
+		ocupado = false;
+		if ('erro' in fim) {
+			erroAoApagar = fim.erro || null;
+			return;
 		}
+		fecharPergunta();
+		onApagado(fim.apagado);
 	}
 </script>
 

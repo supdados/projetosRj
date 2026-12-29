@@ -5,6 +5,7 @@
  * mesmos filtros client-side (busca livre, tipo de evento, período) e o mesmo
  * agrupamento por dia (Hoje/Ontem/dd/mm/aaaa).
  *
+ * A descrição do evento e a busca são as mesmas nos dois (o drawer importa daqui).
  * Os rótulos estão COPIADOS do drawer (e não importados) porque o drawer
  * guarda os dele dentro do componente e o desktop não muda nesta tela; quem
  * mexer num lado mexe no outro.
@@ -15,6 +16,7 @@
  */
 
 import type { HistoryEntry } from '$lib/types/history';
+import { prioridadeLabel } from './taskLabels';
 import { MSG_PROJETO_INACESSIVEL, accessErrorKind, accessErrorMessage } from './accessErrorMessages';
 
 /** Categoria do evento: o filtro "Tipo de evento" do desktop. */
@@ -132,11 +134,50 @@ export function eventoNoPeriodo(iso: string | null, periodo: PeriodoDoFiltro, ag
 	return data.getTime() >= agora.getTime() - DIAS_DO_PERIODO[periodo] * UM_DIA_MS;
 }
 
-/** A busca livre do desktop: descrição, autor, antes e depois, sem caixa. */
+/**
+ * O trecho da prioridade como `apply_project_inline_changes` o grava: um item
+ * inteiro da lista de mudanças, logo após "alterou " ou após as aspas do item
+ * anterior, e seguido do fim ou do próximo item. Título ou órgão que cite a mesma
+ * frase fica dentro das próprias aspas e não casa. (Sem lookbehind: o Safari
+ * anterior ao 16.4 não abriria a página.)
+ */
+const TROCA_DE_PRIORIDADE =
+	/(^Editou o projeto(?: \(inline\))?: alterou |", )prioridade de "([^"]*)" para "([^"]*)"(?=$|, [^",]+ de ")/g;
+
+/**
+ * Descrição do evento como aparece na tela: a prioridade gravada ("media") ganha
+ * o nome das outras telas ("Média"). Só esse trecho muda; na dúvida, nada muda.
+ *
+ * Exemplo:
+ *   descricaoDoEvento({ …, action_description: 'Editou o projeto: alterou prioridade de "media" para "alta"' })
+ *   // → 'Editou o projeto: alterou prioridade de "Média" para "Alta"'
+ */
+export function descricaoDoEvento(evento: Pick<HistoryEntry, 'action_type' | 'action_description'>): string {
+	const gravada = evento.action_description ?? '';
+	if (evento.action_type !== 'edit') return gravada;
+	if ([...gravada.matchAll(TROCA_DE_PRIORIDADE)].length !== 1) return gravada;
+	const nome = (valor: string): string => prioridadeLabel(valor) ?? valor;
+	return gravada.replace(
+		TROCA_DE_PRIORIDADE,
+		(_trecho, inicio: string, antes: string, depois: string) =>
+			`${inicio}prioridade de "${nome(antes)}" para "${nome(depois)}"`
+	);
+}
+
+/**
+ * A busca livre: descrição, autor, antes e depois, sem caixa. A descrição entra
+ * como aparece ("Média") e como foi gravada ("media"), que já se buscava assim.
+ */
 export function eventoTemOTermo(evento: HistoryEntry, termo: string): boolean {
 	const procurado = termo.trim().toLowerCase();
 	if (!procurado) return true;
-	const texto = [evento.action_description ?? '', autorDoEvento(evento), evento.old_value ?? '', evento.new_value ?? '']
+	const texto = [
+		descricaoDoEvento(evento),
+		evento.action_description ?? '',
+		autorDoEvento(evento),
+		evento.old_value ?? '',
+		evento.new_value ?? ''
+	]
 		.join(' ')
 		.toLowerCase();
 	return texto.includes(procurado);

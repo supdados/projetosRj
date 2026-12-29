@@ -45,6 +45,8 @@
 		hasCpf: boolean;
 		/** True enquanto a submissão está em voo (desabilita os controles). */
 		saving: boolean;
+		/** Ainda não dá para salvar (ficha à espera do servidor); os campos seguem livres. */
+		bloqueado?: boolean;
 		/** Mensagem de erro vinda do backend (validação 422 etc.). */
 		errorMessage: string;
 		/** Só o administrador principal altera `is_admin` (backend devolve 403). */
@@ -63,6 +65,7 @@
 		govbrLinkLocked,
 		hasCpf,
 		saving,
+		bloqueado = false,
 		errorMessage,
 		canGrantAdmin,
 		cancelHref,
@@ -94,7 +97,7 @@
 
 	function handleSubmit(event: SubmitEvent): void {
 		event.preventDefault();
-		if (saving) return;
+		if (saving || bloqueado) return;
 		onSubmit(values);
 	}
 </script>
@@ -326,7 +329,7 @@
 		</a>
 		<button
 			type="submit"
-			disabled={saving}
+			disabled={saving || bloqueado}
 			class="inline-flex h-9 items-center rounded-md bg-brand px-3.5 text-sm font-semibold text-on-brand shadow-token transition-ui duration-fast hover:bg-brand-hover hover:shadow-token-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:shadow-none"
 		>
 			{saving ? 'Salvando…' : submitLabel}

@@ -35,8 +35,8 @@ export function letraDoNome(nome: string): string {
 }
 
 /**
- * Agrupa na ordem do servidor. A ordenação do banco pode mandar "Álvaro" depois
- * do "Z": ele entra no fim do grupo "A" já aberto, para a letra não se repetir.
+ * Agrupa na ordem do servidor, que ignora acento e caixa. Nome fora da ordem (a
+ * lista mudou entre duas páginas) entra no grupo já aberto: a letra não se repete.
  */
 export function agruparPorLetra(usuarios: readonly AdminUser[]): GrupoDeUsuarios[] {
 	const porLetra = new Map<string, AdminUser[]>();

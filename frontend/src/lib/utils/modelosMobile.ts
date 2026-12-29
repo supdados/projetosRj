@@ -16,6 +16,7 @@ import type {
 	TemplateRow,
 	TemplateStageInput
 } from '$lib/types/adminTemplates';
+import { mensagemDoErro, semSessao } from '$lib/utils/erroMobile';
 
 // --- Comuns ao desktop -----------------------------------------------------
 
@@ -93,6 +94,50 @@ export function modeloMudou(original: RascunhoDoModelo, atual: RascunhoDoModelo)
 	const corpo = (rascunho: RascunhoDoModelo): string =>
 		JSON.stringify(corpoDoModelo(rascunho.nome, rascunho.descricao, rascunho.etapas));
 	return corpo(original) !== corpo(atual);
+}
+
+/** O que fica na tela depois de gravar, duplicar ou apagar. */
+export type FimDoPedido = { aviso: string } | { apagado: number } | { erro: string };
+
+/** Espera o pedido e devolve o resultado como dado; nunca rejeita (401 → erro vazio). */
+export async function fimDoPedido<T extends FimDoPedido>(
+	pedido: Promise<unknown>,
+	seDerCerto: T,
+	erroPadrao: string
+): Promise<T | { erro: string }> {
+	try {
+		await pedido;
+		return seDerCerto;
+	} catch (falha) {
+		return { erro: semSessao(falha) ? '' : mensagemDoErro(falha, erroPadrao) };
+	}
+}
+
+/** Edição de um modelo à espera da tela da outra largura. */
+export interface EdicaoDeModelo {
+	/** Linha da lista em edição; `null` = novo modelo. */
+	modelo: TemplateRow | null;
+	/** `null` = o modelo ainda não tinha chegado do servidor: a outra tela o busca. */
+	conteudo: { original: RascunhoDoModelo; rascunho: RascunhoDoModelo } | null;
+	/** Gravação que já estava a caminho: a outra tela espera por ela em vez de gravar de novo. */
+	pedido: Promise<FimDoPedido> | null;
+}
+
+let edicaoGuardada: EdicaoDeModelo | null = null;
+
+/**
+ * Girar o aparelho cruza os 768px e o layout remonta a página no outro desenho:
+ * sem isto a edição aberta sumiria. Só na memória da aba; nada vai ao servidor.
+ */
+export function guardarEdicaoDeModelo(edicao: EdicaoDeModelo): void {
+	edicaoGuardada = edicao;
+}
+
+/** Entrega UMA vez: abrir a tela de novo depois não ressuscita a edição. */
+export function retomarEdicaoDeModelo(): EdicaoDeModelo | null {
+	const edicao = edicaoGuardada;
+	edicaoGuardada = null;
+	return edicao;
 }
 
 /** Etapa logo antes de `id` (o "Depois de …" atual); `null` = é a primeira. */
