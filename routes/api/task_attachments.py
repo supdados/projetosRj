@@ -18,30 +18,29 @@ legadas em ``routes/tasks/attachments.py`` nem o JS legado):
     - ``POST /api/anexos/<id>/delete``     — exclui o anexo (autor/admin).
 
 SERVIDOR AUTORITATIVO: as regras de visão (``_can_view_task``) e a validação de
-arquivo (``_allowed_attachment``/``_file_content_matches_extension``) são REUSADAS
-das rotas legadas, sem duplicação. NUNCA expomos ``stored_filename`` (caminho
-físico) no payload — só o ``download_url`` (rota deste módulo).
+arquivo (``services/attachment_files.py``) são REUSADAS, sem duplicação. NUNCA
+expomos ``stored_filename`` (caminho físico) no payload — só o ``download_url``
+(rota deste módulo).
 """
 
 from __future__ import annotations
 
 import os
-import uuid
 from typing import Any
 
 from flask import Response, current_app, g, request, send_file, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
-from werkzeug.utils import secure_filename
 
 from models import Task, TaskAnexo, db
+from services.attachment_files import (
+    erro_do_arquivo_enviado,
+    guardar_arquivo_enviado,
+)
 from services.notifications import notify_task_event
 from services.task_attachment_storage import remove_task_attachment_files
 
 from ..blueprint import main_bp
 from ..tasks.constants import (
-    _allowed_attachment,
-    _extension_of,
-    _file_content_matches_extension,
     _get_upload_folder,
     _preview_text,
 )
@@ -106,33 +105,16 @@ def _load_viewable_task(
 def _validate_upload_file() -> tuple[Any, Any]:
     """Valida o arquivo enviado via ``request.files["file"]`` (multipart).
 
-    Reusa os helpers legados (``_allowed_attachment`` para a extensão e
-    ``_file_content_matches_extension`` para os magic bytes). Espelha a validação
-    de ``add_task_anexo`` legada, devolvendo 422 ``validation`` em vez do 400 do
-    Jinja para inputs malformados.
+    Mesma conferência dos documentos do projeto (extensão e magic bytes, em
+    ``erro_do_arquivo_enviado``), devolvendo 422 ``validation``.
 
     Returns:
         ``(file_storage, None)`` válido; ou ``(None, fail_response)`` (422).
     """
-    if "file" not in request.files:
-        return None, fail("Nenhum arquivo enviado.", status=422, code="validation")
-
-    file = request.files["file"]
-    if not file or not file.filename:
-        return None, fail("Arquivo inválido.", status=422, code="validation")
-
-    if not _allowed_attachment(file.filename):
-        return None, fail(
-            "Tipo de arquivo não permitido.", status=422, code="validation"
-        )
-
-    extension = _extension_of(file.filename)
-    if not _file_content_matches_extension(file, extension):
-        return None, fail(
-            "Conteúdo do arquivo não corresponde à extensão informada.",
-            status=422,
-            code="validation",
-        )
+    file = request.files.get("file")
+    erro = erro_do_arquivo_enviado(file)
+    if erro:
+        return None, fail(erro, status=422, code="validation")
     return file, None
 
 
@@ -162,8 +144,8 @@ def api_tarefa_anexo_upload(task_id: int) -> Response | tuple[Response, int]:
     """Faz UPLOAD de um anexo via multipart (``request.files["file"]``).
 
     Reusa toda a validação/persistência de ``add_task_anexo`` legada (extensão,
-    magic bytes, ``secure_filename`` + UUID no disco) e dispara o mesmo evento de
-    domínio (``task_attachment_added``). O limite de 10MB (``MAX_CONTENT_LENGTH``)
+    magic bytes, UUID no disco) e dispara o mesmo evento de domínio
+    (``task_attachment_added``). O limite de 10MB (``MAX_CONTENT_LENGTH``)
     é aplicado pelo Flask ANTES da view (gera 413 ``RequestEntityTooLarge``,
     tratado em ``api_payload_too_large``). Devolve o anexo criado e a lista
     atualizada (sem ``stored_filename``).
@@ -185,23 +167,17 @@ def api_tarefa_anexo_upload(task_id: int) -> Response | tuple[Response, int]:
     if validation_error is not None:
         return validation_error
 
-    original_name = file.filename[:255]
-    safe_name = secure_filename(file.filename)
-    ext = safe_name.rsplit(".", 1)[1].lower() if "." in safe_name else ""
-    stored_name = str(uuid.uuid4()) + ("." + ext if ext else "")
     content_type = file.content_type or "application/octet-stream"
-
     upload_folder = _get_upload_folder()
-    file_path = os.path.join(upload_folder, stored_name)
     try:
-        file.save(file_path)
+        guardado = guardar_arquivo_enviado(file, upload_folder)
     except OSError:
         return fail("Erro ao salvar o arquivo.", status=422, code="validation")
 
     anexo = TaskAnexo(
         task_id=task_id,
-        filename=original_name,
-        stored_filename=stored_name,
+        filename=guardado.filename,
+        stored_filename=guardado.stored_filename,
         content_type=content_type,
         uploaded_by_id=g.user.id,
     )
@@ -222,7 +198,9 @@ def api_tarefa_anexo_upload(task_id: int) -> Response | tuple[Response, int]:
     except Exception as exc:
         db.session.rollback()
         remove_task_attachment_files(
-            [stored_name], upload_folder=upload_folder, logger=current_app.logger
+            [guardado.stored_filename],
+            upload_folder=upload_folder,
+            logger=current_app.logger,
         )
         return fail_internal(
             exc, "api_tarefa_anexo_upload", public_message="Erro ao salvar o anexo."
