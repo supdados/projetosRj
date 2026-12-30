@@ -83,6 +83,10 @@
 		if (clicada) void comCamada((c) => c.abrirJanela(id, clicada));
 	}
 
+	/** O documento da janela aberta; a prévia não conta. */
+	export const aberto = (): number | null => camada?.naJanela() ?? null;
+	export const fechar = (): void => camada?.fecharTudo();
+
 	function enviar(arquivos: Iterable<File>): void {
 		const novos = [...arquivos];
 		if (novos.length === 0) return;
@@ -165,6 +169,7 @@
 		bind:this={botao}
 		type="button"
 		class="documentos"
+		data-ref="projeto.documentos"
 		class:apagado={quantos === 0}
 		aria-haspopup="dialog"
 		aria-expanded={expandida}

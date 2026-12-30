@@ -32,6 +32,8 @@
 		/** Chamado com o envelope `{task, detail}` confirmado pelo SERVIDOR após
 		 *  cada save (modo persist) — permite ao pai reconciliar board/drawer. */
 		onSaved?: (result: { task: TaskCard; detail: unknown }) => void;
+		/** `data-ref` do campo ("t34.responsaveis"), com que o assistente o acha. */
+		referencia?: string;
 	}
 
 	let {
@@ -40,7 +42,8 @@
 		assignees = $bindable([]),
 		disabled = false,
 		onChange,
-		onSaved
+		onSaved,
+		referencia
 	}: Props = $props();
 
 	let open = $state(false);
@@ -264,7 +267,7 @@
 	});
 </script>
 
-<div class="flex w-full items-center justify-center">
+<div class="flex w-full items-center justify-center" data-ref={referencia}>
 	{#if assignees.length > 0}
 		<!-- Preenchido: avatares + (se houver mais p/ atribuir) uma bolinha "+"
 		     tracejada ATRÁS do último avatar (z menor que os avatares). -->

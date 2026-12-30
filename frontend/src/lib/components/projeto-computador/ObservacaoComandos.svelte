@@ -107,6 +107,7 @@
 {#snippet comando(acao: ComandoDaBarra, executar: () => void, apertado?: boolean, pode = true)}
 	<button
 		type="button"
+		data-comando={acao}
 		aria-pressed={apertado}
 		aria-disabled={!pode || undefined}
 		onclick={aoClicar(() => pode && executar())}
@@ -118,6 +119,7 @@
 {#snippet historico(acao: 'desfazer' | 'refazer', pode: boolean)}
 	<button
 		type="button"
+		data-comando={acao}
 		title={rotulos.get(acao)}
 		aria-label={rotulos.get(acao)}
 		aria-disabled={!pode}
@@ -138,6 +140,7 @@
 	<div class="cor" bind:this={caixaDaCor}>
 		<button
 			type="button"
+			data-comando="cor"
 			aria-expanded={menuAberto === 'cor'}
 			aria-pressed={estado.cor !== null || estado.marca !== null}
 			onclick={(e) => alternarMenu(e, 'cor')}
@@ -182,6 +185,7 @@
 	<div class="cor" bind:this={caixaDaTabela}>
 		<button
 			type="button"
+			data-comando="tabela"
 			bind:this={botaoDaTabela}
 			aria-expanded={menuAberto === 'tabela' || menuAberto === 'grade'}
 			aria-pressed={estado.tabela !== null}

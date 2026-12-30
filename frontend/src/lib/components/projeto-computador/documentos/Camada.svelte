@@ -94,6 +94,12 @@
 	};
 
 	export const estaAberta = (): boolean => modo !== 'fechado';
+	/** O documento que a janela mostra; `null` com ela fechada. */
+	export const naJanela = (): number | null => (modo === 'janela' ? abertoId : null);
+	export function fecharTudo(): void {
+		if (modo === 'janela') fecharJanela();
+		else fecharPrevia(false);
+	}
 	export const contem = (no: Element): boolean => !!tela?.contains(no);
 
 	// --- Prévia -------------------------------------------------------------------------

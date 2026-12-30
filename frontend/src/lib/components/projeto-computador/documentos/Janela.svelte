@@ -146,7 +146,7 @@
 		<div class="topo"><CampoDeBusca {busca} onBuscar={acoes.buscar} /></div>
 		<ul bind:this={lista} aria-label="Documentos">
 			{#each visiveis as documento (documento.chave ?? documento.id)}
-				<li data-documento={documento.id} animate:acomodar in:surgir>
+				<li data-documento={documento.id} data-ref="d{documento.id}" animate:acomodar in:surgir>
 					<LinhaDaJanela
 						{documento}
 						aberto={documento.id === aberto?.id}
@@ -168,7 +168,7 @@
 		<header>
 			{#if aberto}
 				<span class="tipo">{@html artePequena({ tipo: tipoDe(aberto.nome) })}</span>
-				<div class="autor" bind:clientWidth={larguraDoTitulo}>
+				<div class="autor" data-ref="d{aberto.id}" bind:clientWidth={larguraDoTitulo}>
 					<h2 title={aberto.nome}>{titulo}</h2>
 					<p>{legenda}</p>
 				</div>

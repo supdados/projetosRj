@@ -1,0 +1,232 @@
+/* A seta, as marcas na tela, a confirmação junto do item e a seta na mão da pessoa. Continua assistente.css e entra depois dele. */
+.assistente .ponta {
+	position: fixed;
+	left: 0;
+	top: 0;
+	z-index: 80;
+	pointer-events: none;
+}
+.assistente .ponta.no-ninho {
+	z-index: 57;
+}
+.assistente .vida,
+.assistente .fala {
+	width: 26px;
+	height: 28px;
+	transform-origin: 15px 15px;
+}
+.assistente .corpo {
+	position: relative;
+	display: block;
+	width: 26px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	pointer-events: none;
+	transform-origin: 0 0;
+	filter: drop-shadow(0 1px 2px rgba(28,30,33,.3));
+}
+.assistente .corpo:not(.sem-anel):focus-visible {
+	outline-offset: 4px;
+}
+.assistente .corpo svg {
+	overflow: visible;
+}
+.assistente .pega {
+	fill: transparent;
+	stroke: transparent;
+	stroke-width: 7;
+}
+/* só o desenho da seta recebe clique, e nunca enquanto ela trabalha */
+.assistente .em-casa .pega,
+.assistente .presa .pega {
+	pointer-events: all;
+	cursor: pointer;
+}
+.assistente .no-ninho .corpo {
+	filter: none;
+}
+.assistente .corpo>svg path {
+	transition: stroke .15s;
+}
+.assistente .no-ninho .corpo>svg path:last-child {
+	stroke: var(--ds-color-primary-600);
+}
+.assistente .pensa {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	transition: opacity .12s;
+}
+.assistente .pensando .pensa {
+	opacity: 1;
+}
+.assistente .pensa path {
+	transition: none;
+}
+/* o traço é uma fatia que gira atrás do contorno: só transform */
+.assistente .traco {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	-webkit-mask: var(--contorno);
+	mask: var(--contorno);
+	--contorno: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='28'%3E%3Cpath d='M3 2.5l19.5 9.2-8.3 2.7-3.9 8.1z' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0/26px 28px no-repeat;
+}
+.assistente .traco i {
+	position: absolute;
+	left: -9px;
+	top: -10px;
+	width: 42px;
+	height: 42px;
+	background: conic-gradient(var(--ds-color-primary-600) 0 110deg,transparent 0);
+}
+.assistente .pensando .traco i {
+	animation: assistente-contorno 1.15s linear infinite;
+}
+@keyframes assistente-contorno {
+	to {
+		transform: rotate(1turn);
+	}
+}
+.assistente .etiqueta {
+	position: absolute;
+	left: 20px;
+	top: 27px;
+	max-width: 340px;
+	padding: 4px 9px;
+	overflow: hidden;
+	border-radius: 6px;
+	background: var(--ds-color-primary-600);
+	color: var(--ds-color-neutral-0);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 18px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	opacity: 0;
+	transition: opacity .12s;
+}
+.assistente .com-etiqueta .etiqueta {
+	opacity: 1;
+}
+.assistente .vira .etiqueta {
+	left: auto;
+	right: 4px;
+}
+.assistente .sobe .etiqueta {
+	top: -28px;
+}
+.assistente .em-casa.vira .etiqueta {
+	left: auto;
+	right: 36px;
+	top: 4px;
+}
+.assistente .marcas {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	pointer-events: none;
+}
+.assistente .marca-tela {
+	position: fixed;
+	border: 2px solid var(--ds-color-primary-500);
+	border-radius: 8px;
+}
+.assistente .marca-tela.risco {
+	border-color: var(--ds-color-danger-600);
+}
+.assistente .marca-tela b {
+	position: absolute;
+	left: -10px;
+	top: -10px;
+}
+.assistente .confirma {
+	position: fixed;
+	z-index: 68;
+	width: max-content;
+	max-width: 380px;
+	padding: 14px;
+	border: 1px solid var(--ds-color-neutral-200);
+	border-radius: 10px;
+	background: var(--ds-color-neutral-0);
+	box-shadow: 0 12px 32px rgba(28,30,33,.24);
+}
+.assistente .confirma p {
+	margin-bottom: 12px;
+	font-weight: 500;
+}
+.assistente .confirma div {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+.assistente .confirma .bt {
+	height: 34px;
+}
+.assistente .bt.perigo {
+	border-color: var(--ds-color-danger-600);
+	background: var(--ds-color-danger-600);
+	color: var(--ds-color-neutral-0);
+}
+.assistente .bt.perigo:hover {
+	background: var(--ds-color-danger-700);
+}
+.assistente .bt.azul {
+	border-color: var(--ds-color-primary-600);
+	background: var(--ds-color-primary-600);
+	color: var(--ds-color-neutral-0);
+}
+.assistente .bt.azul:hover {
+	background: var(--ds-color-primary-700);
+}
+/* ---- A seta na mão da pessoa (ponteiro.js) ---- */
+/* com um vão no lugar da seta: ele liga e desliga em qualquer estado */
+.assistente .escudo {
+	position: fixed;
+	inset: 0;
+	z-index: 79;
+	clip-path: polygon(
+		evenodd,
+		0 0,
+		100% 0,
+		100% 100%,
+		0 100%,
+		0 0,
+		var(--ninho) var(--ninho-topo),
+		calc(var(--ninho) + 36px) var(--ninho-topo),
+		calc(var(--ninho) + 36px) calc(var(--ninho-topo) + var(--ninho-alto)),
+		var(--ninho) calc(var(--ninho-topo) + var(--ninho-alto)),
+		var(--ninho) var(--ninho-topo),
+		0 0
+	);
+}
+html.na-mao .assistente .ponta {
+	visibility: hidden;
+}
+/* parada na mão, ela não recebe o clique que é do item embaixo; e balança em volta da ponta, que é o ponto do clique */
+html.com-seta .assistente .pega {
+	pointer-events: none!important;
+}
+html.com-seta .assistente .vida,
+html.com-seta .assistente .fala {
+	transform-origin: 3px 2.5px;
+}
+.assistente .sinal {
+	position: absolute;
+	left: 0;
+	top: 0;
+}
+.assistente .sinal path {
+	fill: none;
+	stroke: var(--ds-color-neutral-0);
+	stroke-width: 5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.assistente .sinal path+path {
+	stroke: var(--ds-color-primary-600);
+	stroke-width: 2;
+}

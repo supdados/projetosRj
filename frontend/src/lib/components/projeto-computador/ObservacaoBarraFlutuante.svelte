@@ -78,6 +78,7 @@
 	{#each acoes as { acao, nome, traco } (acao)}
 		<button
 			type="button"
+			data-comando={acao}
 			title={nome}
 			aria-label={nome}
 			aria-pressed={estado[acao]}

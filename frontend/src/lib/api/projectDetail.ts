@@ -28,6 +28,7 @@ import type {
 	ProjectGoalsSelection,
 	EtapaAddPayload,
 	EtapaAddResult,
+	EtapaDetail,
 	EtapaResult,
 	EtapaDeleteResult,
 	EtapaInlineField,
@@ -193,6 +194,20 @@ export function updateEtapaField(
 		{ field, value },
 		signal
 	);
+}
+
+/** Corpo de POST /api/etapas/<id>: a etapa inteira; `null` apaga o campo. */
+export type EtapaInteira = Pick<
+	EtapaDetail,
+	'descricao' | 'comentarios' | 'iniciada' | 'done' | 'data_inicio' | 'data_fim'
+>;
+
+/**
+ * Grava a etapa inteira, com as datas como vêm: esta rota não leva fim de semana para a segunda,
+ * como faz `updateEtapaField`. As áreas responsáveis não mudam.
+ */
+export function editarEtapa(etapaId: number, etapa: EtapaInteira): Promise<EtapaResult> {
+	return post<EtapaResult>(`/api/etapas/${etapaId}`, etapa);
 }
 
 /** Salva/atualiza o comentário da etapa; devolve a etapa atualizada. */

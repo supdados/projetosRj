@@ -61,9 +61,13 @@
 		nestedInDrawer: boolean;
 		/** Número de exibição ("1200.2.1"); presente = a linha ganha a 1ª coluna "ID". */
 		numero?: string;
+		/** Prefixo de `data-ref` ("t34"), com que o assistente acha a linha e os campos dela. */
+		referencia?: string;
 	}
 
-	let { task, onOpen, onDelete, onChanged, nestedInDrawer, numero }: Props = $props();
+	let { task, onOpen, onDelete, onChanged, nestedInDrawer, numero, referencia }: Props = $props();
+
+	const refDo = (campo: string): string | undefined => referencia && `${referencia}.${campo}`;
 
 	const PRIORIDADE_OPTS = [
 		{ value: '', label: '—' },
@@ -383,7 +387,7 @@
 	onDestroy(() => void inlineStore.close());
 </script>
 
-<div class="group/row border-b border-border-subtle last:border-b-0">
+<div class="group/row border-b border-border-subtle last:border-b-0" data-ref={referencia}>
 	<div class="task-hub-grid px-3 py-2 transition-colors duration-fast {commentsOpen ? '' : 'hover:bg-surface-muted'}">
 		{#if numero}
 			<span class="whitespace-nowrap font-mono text-[11.5px] text-text-muted"><span class="sr-only">Tarefa </span>{numero}</span>
@@ -393,6 +397,7 @@
 			<!-- svelte-ignore a11y_autofocus -->
 			<textarea
 				bind:this={descEl}
+				data-ref={refDo('titulo')}
 				bind:value={descDraft}
 				onkeydown={onDescKeydown}
 				onblur={submitDesc}
@@ -403,7 +408,7 @@
 				class="min-h-7 w-full min-w-0 resize-y rounded-md border border-border-subtle bg-surface px-2 py-1 text-sm leading-normal text-text-primary focus:border-brand focus:outline-none 2xl:text-md"
 			></textarea>
 		{:else}
-			<div class="flex min-w-0 items-center gap-1">
+			<div class="flex min-w-0 items-center gap-1" data-ref={refDo('titulo')}>
 				<button
 					type="button"
 					onclick={onDescriptionClick}
@@ -426,7 +431,7 @@
 
 		<!-- Prioridade (chip editável via SelectMenu; wrapper text-center alinha o
 		     chip ao centro da coluna, como o cabeçalho) -->
-		<div class="text-center">
+		<div class="text-center" data-ref={refDo('prioridade')}>
 			<SelectMenu
 				options={prioridadeMenuOptions}
 				value={task.prioridade ?? ''}
@@ -441,7 +446,7 @@
 		</div>
 
 		<!-- Tipo (chip editável via SelectMenu) -->
-		<div class="text-center">
+		<div class="text-center" data-ref={refDo('tipo')}>
 			<SelectMenu
 				options={tipoMenuOptions}
 				value={task.tipo_pedido ?? ''}
@@ -457,7 +462,7 @@
 		</div>
 
 		<!-- Status (chip editável via SelectMenu; rota própria) -->
-		<div class="text-center">
+		<div class="text-center" data-ref={refDo('status')}>
 			<SelectMenu
 				options={statusMenuOptions}
 				value={task.status}
@@ -472,7 +477,12 @@
 		</div>
 
 		<!-- Responsáveis (múltiplos): avatares de iniciais + popover de busca -->
-		<AssigneePicker taskId={task.id} bind:assignees disabled={savingField} />
+		<AssigneePicker
+			taskId={task.id}
+			bind:assignees
+			disabled={savingField}
+			referencia={refDo('responsaveis')}
+		/>
 
 		<!-- Ações: comentários (inline), anexar (seletor direto), excluir -->
 		<div class="flex items-center justify-center gap-0.5">
@@ -480,6 +490,7 @@
 				bind:this={commentsBtn}
 				type="button"
 				onclick={() => void toggleComments()}
+				data-ref={refDo('comentarios')}
 				title="Comentários"
 				aria-label={`Comentários (${commentsCount})`}
 				aria-expanded={commentsOpen}
@@ -522,6 +533,7 @@
 			<button
 				type="button"
 				onclick={() => void askDelete()}
+				data-ref={refDo('lixeira')}
 				aria-label="Excluir tarefa"
 				title="Excluir tarefa"
 				class="inline-flex h-7 w-7 items-center justify-center text-text-muted transition-colors duration-fast hover:text-danger focus:outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-danger"

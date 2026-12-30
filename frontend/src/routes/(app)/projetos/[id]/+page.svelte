@@ -20,7 +20,7 @@
 	 *   - 401 ja redireciona em `client.ts`.
 	 * Links internos sao base-aware (`$app/paths`).
 	 */
-	import { onDestroy, onMount, setContext, tick } from 'svelte';
+	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { page } from '$app/stores';
 	import { base } from '$app/paths';
 	import { goto, replaceState } from '$app/navigation';
@@ -103,6 +103,8 @@
 	import { telaMobile } from '$lib/stores/telaMobile';
 	import CalendarEventModal from '$lib/components/CalendarEventModal.svelte';
 	import { CALENDAR_ENABLED } from '$lib/config/features';
+	import { configuracaoDoAssistente } from '$lib/assistente/configuracao';
+	import type { AcessoDaPagina, PonteLigada } from '$lib/assistente/ponte/tipos';
 	import {
 		primeConcludeAudioContext,
 		playConcludeSuccessChime
@@ -158,7 +160,11 @@
 	// Quick-add de tarefas da etapa (drawer lateral).
 	let quickAddEtapaId = $state<number | null>(null);
 	/** Busca as tarefas quando o mouse chega à pílula, para a gaveta abrir com elas. */
-	const tarefasGuardadas = guardarTarefas((etapaId) => fetchStageTasks(projectId, etapaId));
+	const tarefasGuardadas = guardarTarefas(
+		(etapaId) => fetchStageTasks(projectId, etapaId),
+		Date.now,
+		(etapaId, tarefas) => assistente?.tarefasChegaram(etapaId, tarefas)
+	);
 
 	// Menu de contexto de dias úteis numa célula de data (+7/+14/+21).
 	interface DateContextMenuState {
@@ -224,11 +230,16 @@
 	 * depois (em sucesso) fase de celebração com popper + confete (disparado
 	 * pelo próprio overlay a partir da imagem) + chime (Web Audio), aguarda o
 	 * delay e navega via router. Em erro: esconde overlay + toast.
+	 *
+	 * `responder` é do assistente: recebe o motivo da recusa, no lugar do toast, ou `null` assim
+	 * que o servidor conclui.
 	 */
-	async function onConcludeProject(): Promise<void> {
+	async function onConcludeProject(responder?: (motivo: string | null) => void): Promise<void> {
 		const context = projectRequests.capture();
-		if (!context.isCurrent() || !hasCurrentProjectData()) return;
-		if (!data || concludeInFlight || !canConclude) return;
+		if (!context.isCurrent() || !hasCurrentProjectData() || !data || concludeInFlight || !canConclude) {
+			responder?.('Todas as etapas devem estar iniciadas e concluídas para finalizar o projeto.');
+			return;
+		}
 		concludeInFlight = true;
 		celebrationPhase = 'loading';
 		celebrationTitle = 'Concluindo projeto...';
@@ -237,14 +248,17 @@
 		try {
 			// Projeto finalizado recusa a gravação: o que a pessoa acabou de escrever vai antes.
 			const observacaoSalva = (await observacaoDaTela?.gravarPendente()) ?? true;
-			if (!context.isCurrent()) return;
+			if (!context.isCurrent()) return responder?.(OBSERVACAO_POR_SALVAR);
 			if (!observacaoSalva) {
 				celebrationActive = false;
-				flash.warning(OBSERVACAO_POR_SALVAR);
+				if (responder) responder(OBSERVACAO_POR_SALVAR);
+				else flash.warning(OBSERVACAO_POR_SALVAR);
 				return;
 			}
 			const result = await concludeProject(context.projectId);
+			responder?.(null);
 			if (!context.isCurrent()) return;
+			if (responder && data) data = { ...data, project: { ...data.project, status: 'Finalizado' } };
 			celebrationPhase = 'success';
 			celebrationTitle = 'Objetivo concluído';
 			celebrationMessage = result.message;
@@ -258,12 +272,13 @@
 			await refresh(context);
 			if (!context.isCurrent()) return;
 		} catch (err) {
-			if (!context.isCurrent()) return;
+			const motivo = messageOf(err, 'Não foi possível concluir o projeto.');
+			if (!context.isCurrent()) return responder?.(motivo);
 			celebrationActive = false;
-			if (isUnauthenticated(err)) return;
+			if (responder || isUnauthenticated(err)) return responder?.(motivo);
 			const category =
 				err instanceof ApiClientError && err.code === 'forbidden' ? 'danger' : 'warning';
-			flash.show(messageOf(err, 'Não foi possível concluir o projeto.'), category);
+			flash.show(motivo, category);
 		} finally {
 			if (context.isCurrent()) {
 				concludeInFlight = false;
@@ -1355,6 +1370,55 @@
 		}
 	}
 
+	// --- Assistente -----------------------------------------------------------
+	// Só com a variável do servidor ligada, e no computador: sem ela nada disto é baixado.
+
+	let gaveta = $state<ReturnType<typeof StageTaskQuickAdd> | null>(null);
+	let assistente: PonteLigada | null = null;
+
+	/** O que ele usa desta página: os dados, as gravações e os controles que ela já tem. */
+	function acessoDaPagina(context: ProjectRequestContext): AcessoDaPagina {
+		return {
+			projetoId: context.projectId,
+			valendo: context.isCurrent,
+			detalhe: () => (hasCurrentProjectData() ? data : null),
+			mudar: (muda) => {
+				if (context.isCurrent() && data) data = muda(data);
+			},
+			reler: () => refresh(context),
+			concluir: (responder) => void onConcludeProject(responder),
+			tarefasGuardadas,
+			abrirGaveta: onOpenTasks,
+			fecharGaveta: closeQuickAdd,
+			etapaDaGaveta: () => quickAddEtapaId,
+			gaveta: () => gaveta,
+			drawer,
+			observacao: () => observacaoDaTela,
+			documentos: () => documentosDaTela
+		};
+	}
+
+	$effect(() => {
+		void projectId;
+		if ($telaMobile || !configuracaoDoAssistente()) return;
+		const acesso = untrack(() => acessoDaPagina(projectRequests.capture()));
+		let saiu = false;
+		void import('$lib/assistente/ponte/ligar').then(({ ligarPonte }) => {
+			if (saiu) return;
+			assistente = ligarPonte(acesso);
+			assistente.mudou();
+		});
+		return () => {
+			saiu = true;
+			assistente?.soltar();
+			assistente = null;
+		};
+	});
+	$effect(() => {
+		void data;
+		untrack(() => assistente?.mudou());
+	});
+
 	// --- Importar modelo ------------------------------------------------------
 
 	async function openImport(): Promise<void> {
@@ -1491,6 +1555,7 @@
 				<button
 					type="button"
 					onclick={() => (relacionadosOpen = true)}
+					data-ref="relacionados"
 					aria-haspopup="dialog"
 					aria-expanded={relacionadosOpen}
 					class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -1513,8 +1578,9 @@
 					<button
 						type="button"
 						id="btn-concluir-projeto"
+						data-ref="concluir"
 						onpointerdown={() => void primeConcludeAudioContext()}
-						onclick={onConcludeProject}
+						onclick={() => void onConcludeProject()}
 						disabled={!canConclude || concludeInFlight}
 						title={canConclude
 							? 'Concluir o projeto'
@@ -1533,6 +1599,7 @@
 					<button
 						type="button"
 						id="btn-reabrir-projeto"
+						data-ref="concluir"
 						onclick={onReopenProject}
 						disabled={reopenInFlight}
 						title="Voltar o projeto para o status Vigente e liberar a edição"
@@ -1563,7 +1630,7 @@
 					<!-- Área Responsável: seletor em árvore de órgãos (orgao_id). -->
 					<div class="ficha-campo">
 						<label for="project-orgao-id" class="ficha-rotulo">Área Responsável</label>
-						<div data-mencao={ancora({ tipo: 'area', id: 'area' })}>
+						<div data-ref="projeto.area" data-mencao={ancora({ tipo: 'area', id: 'area' })}>
 						<OrgaoTreeSelect
 							id="project-orgao-id"
 							value={data.project.orgao_id ?? null}
@@ -1584,7 +1651,7 @@
 					<!-- Órgão: texto livre legado (orgao). -->
 					<div class="ficha-campo">
 						<span class="ficha-rotulo">Órgão</span>
-						<div data-mencao={ancora({ tipo: 'area', id: 'orgao' })}>
+						<div data-ref="projeto.orgao" data-mencao={ancora({ tipo: 'area', id: 'orgao' })}>
 						<InlineEditField
 							fieldId="project-orgao"
 							label="Órgão"
@@ -1600,7 +1667,7 @@
 						</div>
 					</div>
 					<!-- Processo SEI mora na primeira linha (posição da tela antiga). -->
-					<div class="ficha-campo">
+					<div class="ficha-campo" data-ref="projeto.sei">
 						<span class="ficha-rotulo">Processo SEI</span>
 						<SeiProcessField
 							bind:this={campoSei}
@@ -1670,6 +1737,7 @@
 							<div
 								class="ficha-valor"
 								title={data.project.github_link}
+								data-ref="link:github"
 								data-mencao={ancora({ tipo: 'link', id: 'github' })}
 							>
 							<InlineEditField
@@ -1694,6 +1762,7 @@
 							<div
 								class="ficha-valor"
 								title={data.project.documentation_link}
+								data-ref="link:documentacao"
 								data-mencao={ancora({ tipo: 'link', id: 'documentacao' })}
 							>
 							<InlineEditField
@@ -1718,6 +1787,7 @@
 							<div
 								class="ficha-valor"
 								title={data.project.product_link}
+								data-ref="link:produto"
 								data-mencao={ancora({ tipo: 'link', id: 'produto' })}
 							>
 							<InlineEditField
@@ -1758,6 +1828,7 @@
 								<div
 									class="ficha-valor"
 									title={link.url}
+									data-ref="link:+{i}"
 									data-mencao={ancora({ tipo: 'link', id: `url:${link.url}` })}
 								>
 									<div class="min-w-0 flex-1">
@@ -1796,6 +1867,7 @@
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div
 									class="ficha-campo ficha-campo--novo"
+									data-ref="link:novo"
 									onfocusout={onCustomLinkDraftFocusOut}
 								>
 									<!-- svelte-ignore a11y_autofocus -->
@@ -1848,7 +1920,7 @@
 									{/if}
 								</div>
 							{:else}
-								<div class="ficha-campo ficha-campo--acao">
+								<div class="ficha-campo ficha-campo--acao" data-ref="link:novo">
 									<button
 										type="button"
 										onclick={() => (customLinkDraft = { label: '', url: '' })}
@@ -1889,6 +1961,7 @@
 						<button
 							type="button"
 							onclick={openImport}
+							data-ref="importar"
 							class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 						>
 							<i class="fas fa-file-import" aria-hidden="true"></i>
@@ -1970,6 +2043,7 @@
 		<!-- Quick-add de tarefas da etapa (drawer lateral; abre o TaskDrawer por cima) -->
 		{#if quickAddEtapa}
 			<StageTaskQuickAdd
+				bind:this={gaveta}
 				{projectId}
 				projectTitulo={data.project.titulo}
 				etapaId={quickAddEtapa.id}
@@ -1984,6 +2058,7 @@
 				{drawer}
 				onClose={closeQuickAdd}
 				onProgressChange={onTaskProgressChange}
+				comReferencias
 			/>
 		{/if}
 	{/if}

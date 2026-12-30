@@ -223,13 +223,14 @@
 		class="etapa-row etapa-row-google-meeting"
 		class:is-focus-highlight={highlighted}
 		data-etapa-id={etapa.id}
+		data-ref="e{etapa.id}"
 	>
 		<td class="cell-drag cell-meeting-drag">
 			<i class="fab fa-google etapa-meeting-drag-icon" aria-hidden="true"></i>
 		</td>
 		<td class="cell-number">{displayNumber}</td>
 		<td class="cell-desc" colspan="7">
-			<div class="etapa-descricao">{etapa.descricao ?? '—'}</div>
+			<div class="etapa-descricao" data-ref="e{etapa.id}.nome">{etapa.descricao ?? '—'}</div>
 			{#if etapa.meeting?.owner_email}
 				<div class="etapa-meeting-owner" title={etapa.meeting.owner_email}>
 					<i class="far fa-user" aria-hidden="true"></i><span>{etapa.meeting.owner_email}</span>
@@ -252,6 +253,7 @@
 		class:is-drop-settling={settled}
 		class:is-focus-highlight={highlighted}
 		data-etapa-id={etapa.id}
+		data-ref="e{etapa.id}"
 		aria-busy={busy}
 	>
 		<td class="cell-drag" class:is-locked={locked}>
@@ -275,7 +277,7 @@
 
 		<!-- Descrição + comentário -->
 		<td class="cell-desc {rowTextClass}">
-			<div class="etapa-descricao-main">
+			<div class="etapa-descricao-main" data-ref="e{etapa.id}.nome">
 				{#if locked || etapa.done}
 					<span class="etapa-descricao">{etapa.descricao ?? '—'}</span>
 				{:else}
@@ -295,7 +297,7 @@
 					</InlineEditField>
 				{/if}
 			</div>
-			<div class="etapa-descricao-comment">
+			<div class="etapa-descricao-comment" data-ref="e{etapa.id}.comentario">
 				{#if editingComment}
 					<textarea
 						bind:this={commentEl}
@@ -335,7 +337,11 @@
 		</td>
 
 		<!-- Responsável (áreas) -->
-		<td class="cell-responsavel {rowTextClass}" data-mencao={ancoraDasAreas}>
+		<td
+			class="cell-responsavel {rowTextClass}"
+			data-ref="e{etapa.id}.responsaveis"
+			data-mencao={ancoraDasAreas}
+		>
 			{#if locked || etapa.done}
 				{#if etapa.responsaveis.length > 0}
 					<span class="stage-resp-chips" aria-label="Áreas responsáveis">
@@ -360,6 +366,7 @@
 		<!-- Data início -->
 		<td
 			class="cell-date {rowTextClass}"
+			data-ref="e{etapa.id}.inicio"
 			data-mencao={ancora({ tipo: 'data', id: `inicio-${etapa.id}` })}
 			oncontextmenu={(e) => dateContext('data_inicio', e)}
 		>
@@ -391,6 +398,7 @@
 		<!-- Data fim -->
 		<td
 			class="cell-date {rowTextClass}"
+			data-ref="e{etapa.id}.fim"
 			data-mencao={ancora({ tipo: 'data', id: `fim-${etapa.id}` })}
 			oncontextmenu={(e) => dateContext('data_fim', e)}
 		>
@@ -420,7 +428,7 @@
 		</td>
 
 		<!-- Tarefas (pílula) -->
-		<td class="cell-tasks">
+		<td class="cell-tasks" data-ref="e{etapa.id}.tarefas">
 			{#if readonly}
 				<span class="text-muted-small">-</span>
 			{:else}
@@ -438,7 +446,7 @@
 		</td>
 
 		<!-- Status (ciclo) -->
-		<td class="cell-status">
+		<td class="cell-status" data-ref="e{etapa.id}.status">
 			<button
 				type="button"
 				class="etapa-status-toggle etapa-status-toggle-{statusState}"
@@ -454,7 +462,7 @@
 		</td>
 
 		<!-- Ações -->
-		<td class="cell-actions">
+		<td class="cell-actions" data-ref="e{etapa.id}.lixeira">
 			{#if !readonly}
 				<button
 					type="button"

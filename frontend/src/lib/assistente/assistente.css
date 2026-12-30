@@ -1,0 +1,340 @@
+/* O assistente por cima do app. Tudo começa em .assistente (raiz.ts): nada daqui alcança o app, fora o respiro da busca para a seta
+   caber dentro dela. As cores vêm dos tokens; as da seta desenhada como cursor (nucleo/ponteiro.js) são as mesmas, por extenso. */
+.assistente {
+	position: fixed;
+	inset: 0;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	overflow: visible;
+	background: none;
+	color: var(--ds-color-text-primary);
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.45;
+	letter-spacing: normal;
+	text-align: left;
+	pointer-events: none;
+}
+.assistente [hidden] {
+	display: none !important;
+}
+.assistente :is(.ninho, .carta, .confirma, .escudo) {
+	pointer-events: auto;
+}
+.assistente :is(button, textarea) {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+.assistente :focus-visible {
+	outline: 2px solid var(--ds-color-focus-ring);
+	outline-offset: 2px;
+}
+.assistente :is(p, ul) {
+	margin: 0;
+	padding: 0;
+}
+.assistente svg {
+	flex: none;
+	display: block;
+	max-width: none;
+}
+.assistente .ico {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--ds-color-neutral-600);
+}
+.assistente .ico:hover {
+	background: var(--ds-color-neutral-100);
+	color: var(--ds-color-neutral-900);
+}
+.assistente .bt {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 38px;
+	padding: 0 12px;
+	border: 1px solid var(--ds-color-neutral-200);
+	border-radius: 6px;
+	background: var(--ds-color-neutral-0);
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+/* O lugar da seta fica dentro da busca, à direita. */
+html.com-assistente .app-global-search-form {
+	padding-right: 46px;
+}
+html.com-assistente .app-global-search-input::placeholder {
+	text-overflow: ellipsis;
+}
+
+/* Normal | Desenvolvedor, na faixa do alto, ao lado da busca (vive no cabeçalho do app, só enquanto o assistente está na tela). */
+.assistente-modos {
+	display: flex;
+	flex: none;
+	margin-right: -0.5rem;
+	padding: 2px;
+	border-radius: 7px;
+	background: var(--ds-color-on-brand-hover);
+}
+.assistente-modos button {
+	height: 26px;
+	padding: 0 9px;
+	border-radius: 5px;
+	color: var(--ds-color-on-brand-muted);
+	font-size: 12.5px;
+	font-weight: 500;
+}
+.assistente-modos button:hover {
+	color: var(--ds-color-neutral-0);
+}
+.assistente-modos button:focus-visible {
+	outline: 2px solid var(--ds-color-focus-ring-onbrand);
+	outline-offset: 1px;
+}
+.assistente-modos [aria-pressed='true'] {
+	background: var(--ds-color-on-brand-divider);
+	color: var(--ds-color-neutral-0);
+}
+/* Sem espaço para os dois, fica só o outro: é nele que se clica. Na faixa cheia (até 1199px), só o atalho ⌘⇧E. */
+@media (max-width: 1199px) {
+	.assistente-modos {
+		display: none;
+	}
+}
+@media (max-width: 1379px) {
+	.assistente-modos [aria-pressed='true'] {
+		display: none;
+	}
+}
+
+/* ---- Assistente: ninho, carta e seta. Animação em movimento.js, seta.js e barra.js ---- */
+.assistente .ninho {
+	position: fixed;
+	left: var(--ninho);
+	top: var(--ninho-topo);
+	z-index: 56;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: var(--ninho-alto);
+	padding: 0;
+	border: 0;
+	border-radius: 0 7px 7px 0;
+	background: transparent;
+	color: #5e8cab;
+}
+.assistente .ninho::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 7px;
+	bottom: 7px;
+	width: 1px;
+	background: #c2d3de;
+}
+.assistente .ninho svg {
+	display: none;
+}
+/* seta fora: o lugar dela fica marcado; trabalhando, vira Parar */
+.assistente .ninho[data-papel=volta] .vaga,
+.assistente .ninho[data-papel=parar] .pare {
+	display: block;
+}
+.assistente .ninho.solto {
+	border-radius: 7px;
+	background: var(--ds-color-neutral-0);
+	box-shadow: 0 0 0 1px var(--ds-color-neutral-200);
+}
+.assistente .ninho.solto::before {
+	opacity: 0;
+}
+.assistente .ninho[data-papel=parar] {
+	color: var(--ds-color-primary-600);
+}
+/* ligada: fundo claro e contorno; desligada: a seta cheia, sem fundo */
+.assistente .ninho[data-papel=volta] {
+	background: #e4eef5;
+	color: var(--ds-color-primary-600);
+}
+.assistente .ninho[data-papel=volta]::before {
+	opacity: 0;
+}
+.assistente .ninho:hover {
+	background: #d9e6ee;
+	color: var(--ds-color-primary-600);
+}
+.assistente .ninho:active {
+	background: #c6dae6;
+}
+.assistente .ninho:hover::before,
+.assistente .ninho:active::before {
+	opacity: 0;
+}
+.assistente .sem-anel {
+	outline: none;
+}
+.assistente .ninho:not(.sem-anel):focus-visible {
+	outline-color: var(--ds-color-primary-300);
+	outline-offset: 1px;
+}
+.assistente .carta {
+	position: fixed;
+	left: 0;
+	top: 0;
+	z-index: 70;
+	width: max-content;
+	max-width: 340px;
+	border-radius: 8px;
+	background: var(--ds-color-neutral-0);
+	box-shadow: 0 0 0 1px rgba(28,30,33,.12),0 4px 14px rgba(28,30,33,.16);
+}
+.assistente .carta.no-item {
+	max-width: 420px;
+}
+.assistente .painel {
+	position: relative;
+	padding: 9px 38px 10px 12px;
+	font-size: 14px;
+	line-height: 1.45;
+}
+.assistente .painel.pergunta p {
+	font-weight: 600;
+}
+.assistente .painel .fecha {
+	position: absolute;
+	right: 5px;
+	top: 5px;
+}
+.assistente .opcoes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 8px -26px 0 0;
+}
+.assistente .opcoes:empty {
+	display: none;
+}
+.assistente .opcoes button {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	max-width: 100%;
+	min-height: 32px;
+	padding: 4px 11px 4px 6px;
+	border: 1px solid var(--ds-color-neutral-300);
+	border-radius: 7px;
+	background: var(--ds-color-neutral-0);
+	color: var(--ds-color-neutral-900);
+	font-size: 13.5px;
+	font-weight: 500;
+	text-align: left;
+}
+.assistente .opcoes button:hover {
+	border-color: var(--ds-color-primary-500);
+	background: var(--ds-color-primary-50);
+}
+.assistente .opcoes b,
+.assistente .marca-tela b {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border-radius: 5px;
+	background: var(--ds-color-primary-600);
+	color: var(--ds-color-neutral-0);
+	font-size: 12px;
+}
+.assistente .painel .detalhe {
+	display: block;
+	margin-top: 3px;
+	font-weight: 400;
+}
+.assistente .pede-sim .opcoes .perigo {
+	border-color: var(--ds-color-danger-600);
+	background: var(--ds-color-danger-600);
+	color: var(--ds-color-neutral-0);
+}
+.assistente .pede-sim .opcoes .perigo:hover {
+	background: var(--ds-color-danger-700);
+}
+.assistente .pede-sim .opcoes button {
+	height: 34px;
+	padding: 0 13px;
+}
+.assistente .pede-sim .opcoes .azul {
+	border-color: var(--ds-color-primary-600);
+	background: var(--ds-color-primary-600);
+	color: var(--ds-color-neutral-0);
+}
+.assistente .pede-sim .opcoes .azul:hover {
+	background: var(--ds-color-primary-700);
+}
+.assistente .escrita {
+	display: flex;
+	align-items: flex-end;
+	width: 340px;
+	min-height: 36px;
+	padding: 0 3px 0 0;
+}
+.assistente .painel:not([hidden])+.escrita {
+	border-top: 1px solid var(--ds-color-neutral-100);
+}
+.assistente .escrita textarea {
+	flex: 1;
+	min-width: 0;
+	height: 36px;
+	max-height: 142px;
+	padding: 8px 8px 8px 12px;
+	resize: none;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	line-height: 20px;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: var(--ds-color-neutral-900);
+	font: inherit;
+	font-size: 14px;
+}
+.assistente .escrita textarea::placeholder {
+	color: var(--ds-color-neutral-600);
+	opacity: 1;
+}
+.assistente .escrita .ico {
+	flex: none;
+	width: 30px;
+	height: 30px;
+	margin-bottom: 3px;
+	background: var(--ds-color-primary-600);
+	color: var(--ds-color-neutral-0);
+}
+.assistente .escrita .ico:hover {
+	background: var(--ds-color-primary-700);
+}
+.assistente .painel .ico {
+	width: 26px;
+	height: 26px;
+}
+.assistente .estado {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

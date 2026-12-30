@@ -14,6 +14,8 @@ export const VAZIO_DA_OBSERVACAO = 'Nenhuma observação registrada.';
 /** Concluir o projeto com texto que não chegou ao servidor: depois, ele não seria mais aceito. */
 export const OBSERVACAO_POR_SALVAR =
 	'A observação ainda não foi salva. Resolva o aviso dela antes de concluir o projeto.';
+/** Escrever por fora do teclado com um aviso da gravação aberto passaria por cima da escolha da pessoa. */
+export const OBSERVACAO_PRESA = 'A observação não aceita mudança agora. Resolva o aviso dela primeiro.';
 
 const SO_ESTRUTURA = new Set(['doc', 'colunas', 'coluna', 'paragraph']);
 

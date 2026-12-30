@@ -99,6 +99,6 @@ export function guardarDocumentosNoCache(
 }
 
 /** Endereço que baixa em vez de abrir. */
-export function urlDeBaixar(documento: DocumentoDoProjeto): string {
+export function urlDeBaixar(documento: Pick<DocumentoDoProjeto, 'url'>): string {
 	return `${documento.url}?baixar=1`;
 }

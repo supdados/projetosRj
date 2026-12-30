@@ -339,7 +339,13 @@ export function criarEditor(op: OpcoesDoEditor): EditorDaObservacao {
 		const { state, view, schema } = editor;
 		const novo = schema.nodeFromJSON(doc);
 		novo.check();
-		const tr = state.tr.replaceWith(0, state.doc.content.size, novo.content);
+		const antigo = state.doc.content;
+		const de = antigo.findDiffStart(novo.content);
+		const fim = antigo.findDiffEnd(novo.content);
+		if (de === null || !fim) return;
+		// Só o trecho que mudou: o cursor de quem está escrevendo em outro lugar fica onde estava.
+		const repetido = Math.max(0, de - Math.min(fim.a, fim.b));
+		const tr = state.tr.replace(de, fim.a + repetido, novo.slice(de, fim.b + repetido));
 		view.dispatch(closeHistory(tr).setMeta(NAS_COLUNAS, true).setMeta(AUTOMATICA, true));
 	}
 

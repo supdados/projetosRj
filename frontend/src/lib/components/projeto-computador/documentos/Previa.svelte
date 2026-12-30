@@ -239,7 +239,7 @@
 		>
 			<ul style:grid-template-columns="repeat({colunas}, {cel}px)">
 				{#each visiveis as documento (documento.chave ?? documento.id)}
-					<li data-documento={documento.id} animate:acomodar in:surgir>
+					<li data-documento={documento.id} data-ref="d{documento.id}" animate:acomodar in:surgir>
 						<ItemDaPrevia
 							{documento}
 							{acoes}

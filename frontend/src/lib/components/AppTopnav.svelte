@@ -27,6 +27,7 @@
 	import AdminMenuIcon, { type AdminIconKind } from '$lib/components/AdminMenuIcon.svelte';
 	import { CALENDAR_ENABLED } from '$lib/config/features';
 	import type { User } from '$lib/types/entities';
+	import { configuracaoDoAssistente } from '$lib/assistente/configuracao';
 	import ExportarProjetosModal from '$lib/components/ExportarProjetosModal.svelte';
 	import ImportarCsvModal from '$lib/components/ImportarCsvModal.svelte';
 	import { fetchProjects, peekProjects, invalidateProjects } from '$lib/api/projects';
@@ -129,6 +130,11 @@
 	}
 
 	const pathname = $derived($page.url.pathname);
+	// Assistente que age na tela: por enquanto só dentro de um projeto, e só com a variável ligada
+	// no servidor. O import é dinâmico: desligado, nada dele é baixado. No celular esta barra não existe
+	// (ShellMobile), então não precisa conferir a largura aqui.
+	const assistenteLigado = configuracaoDoAssistente() !== null;
+	const comAssistente = $derived(assistenteLigado && /^\/projetos\/\d+$/.test(pathname));
 	const ajustesActive = $derived(isActive('/conta/ajustes', pathname));
 
 	// Tela de Ajustes escondida do menu até o vínculo gov.br ser refinado (ver
@@ -292,6 +298,11 @@
 		<div class="flex flex-[0_0_auto] items-center justify-end gap-[1.1rem]">
 			<!-- Busca global LIVE (input + dropdown com debounce/teclado) -->
 			<GlobalSearchBox />
+			{#if comAssistente}
+				{#await import('$lib/assistente/Assistente.svelte') then { default: Assistente }}
+					<Assistente />
+				{/await}
+			{/if}
 
 			<!-- Novidades: reabre o onboarding; ponto enquanto houver novidade não vista. -->
 			<NovidadesBotao />

@@ -25,7 +25,9 @@ const VALIDADE_MS = 5000;
  */
 export function guardarTarefas<T>(
 	pedir: (etapaId: number) => Promise<T>,
-	agora: () => number = Date.now
+	agora: () => number = Date.now,
+	/** Avisa o que ficou guardado; a resposta atrasada, que não fica, não conta. */
+	aoGuardar?: (etapaId: number, valor: T) => void
 ): TarefasGuardadas<T> {
 	const prontas = new Map<number, { valor: T; em: number; antecipada: boolean }>();
 	const emCurso = new Map<number, Promise<T>>();
@@ -37,6 +39,7 @@ export function guardarTarefas<T>(
 				if (emCurso.get(etapaId) === pedido) {
 					emCurso.delete(etapaId);
 					prontas.set(etapaId, { valor, em: agora(), antecipada });
+					aoGuardar?.(etapaId, valor);
 				}
 				return valor;
 			},

@@ -380,7 +380,7 @@
 					Convidado
 				</span>
 			{/if}
-			<div class="ph-title-row">
+			<div class="ph-title-row" data-ref="projeto.titulo">
 				<h1
 					id="project-detail-title"
 					class="ph-title"
@@ -441,7 +441,7 @@
 			     p/ o botão morfar suave pen<->check; vazia => "Adicionar descrição".
 			     O slot reserva a altura de uma linha nos TRÊS estados (botão, exibição
 			     e edição) p/ o header não mudar de tamanho ao alternar entre eles. -->
-			<div class="ph-description-slot">
+			<div class="ph-description-slot" data-ref="projeto.descricao">
 				{#if editingField === 'short_description' || shownDescription}
 				<div class="ph-description-row">
 					<div
@@ -520,7 +520,7 @@
 		<!-- Status (editável inline: SelectMenu unstyled com o chip como trigger) -->
 		<div class="ph-field">
 			<span class="ph-field-label">Status</span>
-			<div class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
+			<div data-ref="projeto.status" class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
 				{#if canEdit}
 					<SelectMenu
 						options={statusMenuOptions}
@@ -539,7 +539,7 @@
 		<!-- Prioridade (editável inline) -->
 		<div class="ph-field">
 			<span class="ph-field-label">Prioridade</span>
-			<div class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
+			<div data-ref="projeto.prioridade" class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
 				{#if canEdit}
 					<SelectMenu
 						options={prioMenuOptions}
@@ -560,7 +560,7 @@
 		<!-- Tipo de entrega (editável inline) -->
 		<div class="ph-field">
 			<span class="ph-field-label">Tipo de entrega</span>
-			<div class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
+			<div data-ref="projeto.tipo" class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
 				{#if canEdit}
 					<SelectMenu
 						options={deliveryMenuOptions}
@@ -581,7 +581,7 @@
 		<!-- Projeto especial (editável inline) -->
 		<div class="ph-field">
 			<span class="ph-field-label">Projeto especial</span>
-			<div class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
+			<div data-ref="projeto.especial" class="ph-chip-wrap" class:ph-chip-wrap--editable={canEdit}>
 				{#if canEdit}
 					<SelectMenu
 						options={specialMenuOptions}
@@ -601,7 +601,7 @@
 
 		<!-- Datas + duração -->
 		{#if hasDates}
-			<span class="ph-chip-dates">
+			<span class="ph-chip-dates" data-ref="projeto.datas">
 				<span class="ph-date-range">
 					{#if startBr && endBr}
 						<span data-mencao={INICIO}>{startBr}</span><span class="ph-date-arrow" aria-hidden="true"
@@ -687,19 +687,19 @@
 >
 	<div class="project-compact-inner">
 		<div class="project-compact-main">
-			<h2 class="project-compact-title">{project.id} - {shownTitulo}</h2>
+			<h2 class="project-compact-title" data-ref="projeto.titulo">{project.id} - {shownTitulo}</h2>
 			{#if shownDescription}
-				<p class="project-compact-description">{shownDescription}</p>
+				<p class="project-compact-description" data-ref="projeto.descricao">{shownDescription}</p>
 			{/if}
 			<div class="project-compact-meta">
-				<span class="pc-chip pc-chip--status pc-chip--status-{statusKey}">
+				<span class="pc-chip pc-chip--status pc-chip--status-{statusKey}" data-ref="projeto.status">
 					{#if statusIcon}
 						<ProjectIcon id={statusIcon} size={14} />{project.status}
 					{:else}
 						{project.status || 'Sem status'}
 					{/if}
 				</span>
-				<span class="pc-chip pc-chip--prio pc-chip--prio-{prioKey}">
+				<span class="pc-chip pc-chip--prio pc-chip--prio-{prioKey}" data-ref="projeto.prioridade">
 					{#if project.prioridade && PRIORIDADE_LABEL[project.prioridade]}
 						<StateIcon id={priorityIconId(project.prioridade)} size={14} />{PRIORIDADE_LABEL[
 							project.prioridade
@@ -708,11 +708,11 @@
 						{SEM_PRIORIDADE}
 					{/if}
 				</span>
-				<span class="pc-chip" class:pc-chip--delivery={project.delivery_type}>
+				<span class="pc-chip" class:pc-chip--delivery={project.delivery_type} data-ref="projeto.tipo">
 					{#if deliveryIcon}<ProjectIcon id={deliveryIcon} size={14} />{/if}{project.delivery_type ||
 						'Sem tipo'}
 				</span>
-				<span class="pc-chip" class:pc-chip--special={project.special_project}>
+				<span class="pc-chip" class:pc-chip--special={project.special_project} data-ref="projeto.especial">
 					{#if specialIcon}
 						<ProjectIcon id={specialIcon} size={14} />
 					{:else}
@@ -721,7 +721,7 @@
 				</span>
 				<!-- Datas em texto corrido, como no header expandido: três chips separados
 				     picotavam um dado único (início → fim · duração). -->
-				<span class="pc-chip-dates">
+				<span class="pc-chip-dates" data-ref="projeto.datas">
 					<span class="pc-date-range">
 						{#if startBr && endBr}
 							{startBr}<span class="pc-date-arrow" aria-hidden="true">→</span>{endBr}

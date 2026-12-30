@@ -243,7 +243,7 @@
 <div class="flex flex-col gap-2">
 	<div class="eegd-placa">
 		<div class="eegd-rotulo eegd-col-objetivo">Objetivo</div>
-		<div class="eegd-valor eegd-col-objetivo">
+		<div class="eegd-valor eegd-col-objetivo" data-ref="projeto.objetivo">
 			{#if readonly}
 				<span class="eegd-texto {objetivoDescricao ? 'text-text-primary' : 'text-text-muted'}">
 					{objetivoDescricao ?? 'Não definido'}
@@ -265,7 +265,7 @@
 		</div>
 
 		<div class="eegd-rotulo eegd-col-resultado">Resultado esperado</div>
-		<div class="eegd-valor eegd-col-resultado">
+		<div class="eegd-valor eegd-col-resultado" data-ref="projeto.resultado">
 			{#if readonly}
 				<span class="eegd-texto {resultadoDescricao ? 'text-text-primary' : 'text-text-muted'}">
 					{resultadoDescricao ?? 'Não definido'}
@@ -300,7 +300,7 @@
 				</span>
 			{/if}
 		</div>
-		<div class="eegd-valor eegd-col-indicadores">
+		<div class="eegd-valor eegd-col-indicadores" data-ref="projeto.indicadores">
 			{#if readonly}
 				{@render listaIndicadoresLeitura()}
 			{:else if resultadoId === null}

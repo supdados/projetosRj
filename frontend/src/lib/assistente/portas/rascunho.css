@@ -1,0 +1,82 @@
+/* As linhas de rascunho do assistente, na tabela de etapas e na gaveta de tarefas: o mesmo tracejado da linha em criação do app. */
+.rascunho td {
+	padding: 0.5rem 0.7rem;
+	border-top: 1px dashed var(--ds-color-border-strong);
+	border-bottom: 1px dashed var(--ds-color-border-strong);
+	background: var(--ds-color-surface-base);
+	color: var(--ds-color-text-primary);
+	font-size: 0.875rem;
+	text-align: center;
+	vertical-align: middle;
+}
+.rascunho td.d {
+	text-align: left;
+}
+.rascunho .num {
+	color: var(--ds-color-text-muted);
+	font-size: 0.8125rem;
+}
+.rascunho .coment {
+	color: var(--ds-color-text-muted);
+	font-size: 0.8125rem;
+}
+.rascunho .quem {
+	display: inline-block;
+	margin: 1px;
+	padding: 0.1rem 0.5rem;
+	border-radius: 6px;
+	background: var(--ds-color-wash-neutral);
+	font-weight: 600;
+}
+.vaga-falta {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 96px;
+	min-height: 32px;
+	padding: 0 0.6rem;
+	border: 1px dashed var(--ds-color-border-brand);
+	border-radius: 6px;
+	color: var(--ds-color-text-brand);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.vaga-falta:hover,
+.vaga-falta[aria-expanded='true'] {
+	background: var(--ds-color-wash-brand);
+}
+.vaga-falta:focus-visible {
+	outline: 2px solid var(--ds-color-focus-ring);
+	outline-offset: 2px;
+}
+.rascunho td.d .vaga-falta,
+.tarefa-rascunho .vaga-falta {
+	min-width: 180px;
+}
+.vaga-falta.escrevendo {
+	padding: 0;
+	border-style: solid;
+}
+.campo-do-rascunho {
+	width: 100%;
+	min-height: 30px;
+	padding: 0 0.6rem;
+	border: 0;
+	border-radius: 6px;
+	background: var(--ds-color-surface-base);
+	color: var(--ds-color-text-primary);
+	font: inherit;
+	font-weight: 400;
+	outline: none;
+}
+.tarefa-rascunho {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 0.75rem;
+	border-top: 1px dashed var(--ds-color-border-strong);
+	color: var(--ds-color-text-secondary);
+	font-size: 0.8125rem;
+}

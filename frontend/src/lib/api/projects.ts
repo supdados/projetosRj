@@ -289,6 +289,15 @@ export function fetchObjetivosCatalogo(signal?: AbortSignal): Promise<ObjetivoCa
 	return get<ObjetivoCatalogo[]>('/api/catalogos/objetivos', signal);
 }
 
+/** O catálogo EEGD inteiro, com resultados e indicadores, num pedido só. */
+export type CatalogoDaEegd = (ObjetivoCatalogo & {
+	resultados: (ResultadoCatalogo & { indicadores: IndicadorCatalogo[] })[];
+})[];
+
+export function fetchCatalogoDaEegd(): Promise<CatalogoDaEegd> {
+	return get<CatalogoDaEegd>('/api/catalogos/objetivos?completo=1');
+}
+
 /** Resultado EEGD (legado `GET /api/resultados/<id>`). */
 export interface ResultadoCatalogo {
 	id: number;

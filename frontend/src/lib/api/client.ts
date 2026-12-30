@@ -74,7 +74,7 @@ export function currentCsrfToken(): string | null {
 }
 
 /** Re-busca o token CSRF via `GET /api/csrf-token` (rotacao em sessao longa). */
-async function refreshCsrfToken(): Promise<string | null> {
+export async function refreshCsrfToken(): Promise<string | null> {
 	try {
 		const res = await fetch(`${API_PREFIX}/api/csrf-token`, {
 			method: 'GET',

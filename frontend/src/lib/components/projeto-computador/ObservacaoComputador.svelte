@@ -12,7 +12,13 @@
 	import AvisoDaGravacao from '$lib/observacao/AvisoDaGravacao.svelte';
 	import { carregarEditor } from '$lib/observacao/carregarEditor';
 	import { TRACOS, iconeDeTraco } from '$lib/observacao/comandos';
-	import { VAZIO_DA_OBSERVACAO, documentoVazio, marcarCaixinha } from '$lib/observacao/documento';
+	import {
+		OBSERVACAO_PRESA,
+		VAZIO_DA_OBSERVACAO,
+		documentoVazio,
+		marcarCaixinha,
+		mesmoDocumento
+	} from '$lib/observacao/documento';
 	import type { EditorDaObservacao, EstadoDoTexto } from '$lib/observacao/editor/criarEditor';
 	import { itensDeMencao } from '$lib/observacao/itens';
 	import { fimDoTexto } from '$lib/observacao/mencoesNaTela';
@@ -86,9 +92,35 @@
 		return viva.tentarDeNovo();
 	}
 
+	// --- Por fora do teclado (o assistente) ----------------------------------------
+
+	export const texto = (): DocObservacao | null => viva.doc;
+	export const estaExpandida = (): boolean => expandida;
+	export const editorAberto = (): EditorDaObservacao | null => editor;
+
+	export async function abrirSemFocar(): Promise<EditorDaObservacao | null> {
+		await abrirEditor(null);
+		return editor;
+	}
+
+	export async function porExpandida(sim: boolean): Promise<void> {
+		if (sim !== expandida) await alternar();
+	}
+
+	/** Troca o texto e grava já, com a mesma versão e o mesmo conflito da digitação. */
+	export async function escrever(doc: DocObservacao | null): Promise<void> {
+		if (!podeEditar || viva.fase === 'conflito') throw new Error(OBSERVACAO_PRESA);
+		if (!mesmoDocumento(viva.doc, doc)) {
+			viva.mudar(doc);
+			editor?.trocar(doc, { desfazivel: true });
+		}
+		if (!(await viva.salvarAgora())) throw new Error(viva.mensagem ?? OBSERVACAO_PRESA);
+	}
+
 	// --- Editor -----------------------------------------------------------------
 
-	type OndeFocar = 'atual' | { x: number; y: number };
+	/** `null`: só abre, sem pôr o cursor. */
+	type OndeFocar = 'atual' | { x: number; y: number } | null;
 
 	/** Troca a leitura pelo editor. A pessoa pode ter ido a outro campo enquanto ele carregava. */
 	async function abrirEditor(onde: OndeFocar): Promise<void> {
@@ -103,7 +135,7 @@
 			comEditor = true;
 			flushSync();
 			editor = criarEditor(opcoesDoEditor(lugar));
-			if (!continuaAqui) return;
+			if (!continuaAqui || !onde) return;
 			editor.focar(onde);
 			// O editor só assume o foco no próximo quadro, e aí põe a seleção dele por cima.
 			const { dom } = editor;
@@ -436,7 +468,7 @@
 <svelte:window onkeydown={teclarNaPagina} />
 
 <div class="celula" class:cobrindo bind:this={celula}>
-	<div class="campo" class:assentada bind:this={campo}>
+	<div class="campo" class:assentada data-ref="projeto.observacao" bind:this={campo}>
 		<div class="rotulo" id={ID_DO_ROTULO}>
 			<ProjectIcon id="observacao" size={13} />Observação
 		</div>

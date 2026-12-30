@@ -68,7 +68,7 @@
 <svelte:window onpointerdown={clicarFora} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="opcoes" bind:this={raiz} onkeydown={teclar}>
+<div class="opcoes" data-ref="opcoes" bind:this={raiz} onkeydown={teclar}>
 	<button
 		bind:this={botao}
 		type="button"

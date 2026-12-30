@@ -618,7 +618,7 @@
 								{/if}
 								{#if !readonly}
 									<div class="etapa-vazio-acoes">
-										<button type="button" class="etapa-vazio-btn" onclick={openComposer}>
+										<button type="button" class="etapa-vazio-btn" data-ref="nova" onclick={openComposer}>
 											<i class="fas fa-plus-circle" aria-hidden="true"></i>
 											<span>Adicionar etapa</span>
 										</button>
@@ -642,14 +642,14 @@
 					{#if !composerOpen}
 						<tr class="etapa-entry-row">
 							<td colspan="9">
-								<button type="button" class="etapa-entry-btn" onclick={openComposer}>
+								<button type="button" class="etapa-entry-btn" data-ref="nova" onclick={openComposer}>
 									<i class="fas fa-plus-circle" aria-hidden="true"></i>
 									<span>Adicionar nova etapa</span>
 								</button>
 							</td>
 						</tr>
 					{:else}
-						<tr class="etapa-composer-row" bind:this={composerRowEl}>
+						<tr class="etapa-composer-row" data-ref="nova" bind:this={composerRowEl}>
 							<td class="cell-drag">
 								<span class="composer-drag-placeholder" aria-hidden="true">
 									<i class="fas fa-grip-vertical"></i>

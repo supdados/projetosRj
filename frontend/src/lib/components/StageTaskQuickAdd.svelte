@@ -100,6 +100,8 @@
 		onClose: () => void;
 		/** Notifica a página do novo done/total para sincronizar a pílula. */
 		onProgressChange: (etapaId: number, done: number, total: number) => void;
+		/** Põe `data-ref` na etapa, nas tarefas e nos campos delas, para o assistente achar. */
+		comReferencias?: boolean;
 	}
 
 	let {
@@ -116,8 +118,13 @@
 		onTrocarEtapa,
 		drawer,
 		onProgressChange,
-		onClose
+		onClose,
+		comReferencias = false
 	}: Props = $props();
+
+	/** `refDa('nova-tarefa')` → "e12.nova-tarefa"; sem campo, a própria etapa. */
+	const refDa = (campo?: string): string | undefined =>
+		comReferencias ? `e${etapaId}${campo ? `.${campo}` : ''}` : undefined;
 
 	// Confete ao finalizar via chip de status — MESMO motor e contexto da página
 	// de tarefas (TaskHubTaskRow lê `celebrateFinalize` do contexto).
@@ -203,6 +210,17 @@
 			?.buscar(daEtapa)
 			.then((result) => onProgressChange(daEtapa, result.done, result.total))
 			.catch(() => undefined);
+	}
+
+	/** Mudança feita por fora da gaveta (o assistente): relê a lista, sem fechar nada. */
+	export function recarregar(): Promise<void> {
+		return loadTasks();
+	}
+
+	/** Resolve com as tarefas desta etapa na tela, ou com o erro no lugar delas. */
+	export async function listada(): Promise<void> {
+		while (loadState === 'loading') await new Promise((ok) => setTimeout(ok, 30));
+		await tick();
 	}
 
 	async function loadTasks(): Promise<void> {
@@ -595,17 +613,19 @@
 				<p class="m-0 truncate text-xs font-medium text-text-muted">{projectTitulo}</p>
 				<h2
 					id="stage-quick-add-title"
+					data-ref={refDa()}
 					class="mb-[9px] mt-[3px] line-clamp-2 break-words font-heading text-lg font-bold leading-snug text-text-primary"
 				>
 					<span class="mr-2.5 font-mono text-[15px] font-medium text-text-muted">{numeroDaEtapa}</span>{etapaDescricao}
 				</h2>
-				<p class="m-0 text-sm text-text-muted" aria-live="polite">{resumo}</p>
+				<p class="m-0 text-sm text-text-muted" aria-live="polite" data-ref={refDa('datas')}>{resumo}</p>
 			</div>
 			<div class="flex shrink-0 items-center gap-0.5">
 				{#if loadState !== 'error' && done > 0}
 					<button
 						type="button"
 						onclick={() => void openArchiveReview()}
+						data-ref={refDa('arquivar')}
 						disabled={archivePreviewing || loadState === 'loading'}
 						title="Revisar e arquivar as tarefas finalizadas desta etapa"
 						class="mr-2.5 inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand {archivePreviewing
@@ -692,6 +712,7 @@
 								<TaskHubTaskRow
 									{task}
 									numero={numeros.get(task.id)}
+									referencia={comReferencias ? `t${task.id}` : undefined}
 									onOpen={openDrawer}
 									nestedInDrawer={true}
 									onDelete={deleteCard}
@@ -711,6 +732,7 @@
 							<!-- Form de adição: MESMO template do hub (grade + campos). -->
 							<form
 								use:closeOnClickOutside
+								data-ref={refDa('nova-tarefa')}
 								class="bg-surface {addDraft.saving ? 'pointer-events-none opacity-[0.72]' : ''}"
 								aria-label="Nova tarefa em {etapaDescricao}"
 								onsubmit={(e) => {
@@ -811,6 +833,7 @@
 							<button
 								type="button"
 								onclick={() => void openAddForm()}
+								data-ref={refDa('nova-tarefa')}
 								class="flex min-h-[44px] w-full items-center gap-2 border-t border-border-subtle px-3 text-left text-sm font-medium text-text-secondary transition-colors duration-fast hover:bg-wash-neutral hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
 							>
 								<i class="fas fa-plus text-2xs text-brand" aria-hidden="true"></i>
