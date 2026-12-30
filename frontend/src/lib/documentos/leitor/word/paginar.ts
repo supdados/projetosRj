@@ -6,20 +6,24 @@
  * inteira a cada passo.
  */
 
-/** Um bloco e onde ele está, em px, dentro da folha comprida. */
+/** Um parágrafo, ou linhas de tabela que não se separam, e onde está, em px, na folha comprida. */
 interface Bloco {
-	no: HTMLElement;
+	nos: HTMLElement[];
 	topo: number;
 	base: number;
-	linhas?: Bloco[];
+	/** De qual tabela são as linhas. */
+	tabela?: HTMLElement;
 }
 
-const medir = (no: Element): Bloco => {
-	const { top, bottom } = no.getBoundingClientRect();
-	return { no: no as HTMLElement, topo: top, base: bottom };
-};
+const medir = (nos: Element[], tabela?: HTMLElement): Bloco => ({
+	nos: nos as HTMLElement[],
+	topo: nos[0].getBoundingClientRect().top,
+	base: nos[nos.length - 1].getBoundingClientRect().bottom,
+	tabela
+});
 
-const ehTitulo = (no: HTMLElement): boolean => /heading|t[ií]tulo/i.test(no.className);
+const ehTitulo = ({ nos, tabela }: Bloco): boolean =>
+	!tabela && /heading|t[ií]tulo/i.test(nos[0].className);
 
 /**
  * Índices em que começa página nova. `alturas` são [topo, base] de cada bloco, na ordem.
@@ -44,34 +48,70 @@ export function quebras(
 	return saida;
 }
 
-/** Tabela mais alta que a página vira pedaços; o resto dos blocos fica inteiro. */
-function dividirTabela(bloco: Bloco, util: number): Bloco[] {
-	const linhas = bloco.linhas ?? [];
-	if (linhas.length < 2) return [bloco];
-	const cortes = quebras(linhas.map((l) => [l.topo, l.base]), util);
-	if (cortes.length === 0) return [bloco];
-	const partes = [0, ...cortes].map((de, i, todos) => linhas.slice(de, todos[i + 1]));
-	let anterior = bloco.no;
-	return partes.map((parte, i) => {
-		if (i > 0) {
-			const pedaco = bloco.no.cloneNode(false) as HTMLElement;
-			const colunas = bloco.no.querySelector(':scope>colgroup');
-			if (colunas) pedaco.append(colunas.cloneNode(true));
-			pedaco.append(...parte.map((linha) => linha.no));
-			anterior.after(pedaco);
-			anterior = pedaco;
-		}
-		return { no: anterior, topo: parte[0].topo, base: parte[parte.length - 1].base };
-	});
+/**
+ * Tamanho de cada grupo de linhas que fica junto: célula mesclada na vertical prende as linhas que
+ * ela cobre. `mescladas[i]` é quantas linhas a maior célula da linha `i` ocupa.
+ *
+ * Exemplo: `gruposDeLinhas([1, 3, 1, 1, 1])` → `[1, 3, 1]`
+ */
+export function gruposDeLinhas(mescladas: readonly number[]): number[] {
+	const grupos: number[] = [];
+	for (let i = 0; i < mescladas.length; ) {
+		let fim = i + 1;
+		for (let j = i; j < fim; j++) fim = Math.min(mescladas.length, Math.max(fim, j + mescladas[j]));
+		grupos.push(fim - i);
+		i = fim;
+	}
+	return grupos;
 }
 
-function blocosDe(folha: HTMLElement, util: number): Bloco[] {
-	const blocos = [...folha.querySelectorAll(':scope>article>*')].map((no) => {
-		const bloco = medir(no);
-		const alta = no.localName === 'table' && bloco.base - bloco.topo > util;
-		return alta ? { ...bloco, linhas: [...no.querySelectorAll(':scope>tr')].map(medir) } : bloco;
+function linhasDe(tabela: HTMLTableElement): Bloco[] {
+	const linhas = [...tabela.querySelectorAll<HTMLTableRowElement>(':scope>tr')];
+	if (linhas.length < 2) return [medir([tabela])];
+	const mescladas = linhas.map((linha) => Math.max(1, ...[...linha.cells].map((celula) => celula.rowSpan)));
+	let i = 0;
+	return gruposDeLinhas(mescladas).map((quantas) => medir(linhas.slice(i, (i += quantas)), tabela));
+}
+
+const blocosDe = (folha: HTMLElement): Bloco[] =>
+	[...folha.querySelectorAll(':scope>article>*')].flatMap((no) =>
+		no instanceof HTMLTableElement ? linhasDe(no) : [medir([no])]
+	);
+
+/** Continuação de uma tabela: a mesma moldura, com outras linhas. */
+function continuar(tabela: HTMLElement): HTMLElement {
+	const pedaco = tabela.cloneNode(false) as HTMLElement;
+	const colunas = tabela.querySelector(':scope>colgroup');
+	if (colunas) pedaco.append(colunas.cloneNode(true));
+	return pedaco;
+}
+
+/**
+ * Os blocos de cada página → os nós dela. A tabela que passa de uma página para outra fica com as
+ * primeiras linhas; as outras vão para continuações, postas logo depois dela.
+ */
+function separar(paginas: readonly Bloco[][]): HTMLElement[][] {
+	/** Último pedaço de cada tabela, e a página em que ele está. */
+	const pedacos = new Map<HTMLElement, { no: HTMLElement; pagina: number }>();
+	return paginas.map((blocos, pagina) => {
+		const nos = new Set<HTMLElement>();
+		for (const { nos: conteudo, tabela } of blocos) {
+			if (!tabela) {
+				nos.add(conteudo[0]);
+				continue;
+			}
+			let pedaco = pedacos.get(tabela);
+			if (pedaco?.pagina !== pagina) {
+				const no = pedaco ? continuar(tabela) : tabela;
+				pedaco?.no.after(no);
+				pedaco = { no, pagina };
+				pedacos.set(tabela, pedaco);
+			}
+			if (pedaco.no !== tabela) pedaco.no.append(...conteudo);
+			nos.add(pedaco.no);
+		}
+		return [...nos];
 	});
-	return blocos.flatMap((bloco) => dividirTabela(bloco, util));
 }
 
 /** O que a folha ocupa fora do texto: margens, cabeçalho, rodapé e notas. */
@@ -84,10 +124,10 @@ function alturaUtil(folha: HTMLElement, papel: number): number {
 }
 
 /** Folha nova com o mesmo cabeçalho e rodapé; as notas ficam na última. */
-function folhaIgual(folha: HTMLElement, blocos: readonly Bloco[]): HTMLElement {
+function folhaIgual(folha: HTMLElement, nos: readonly HTMLElement[]): HTMLElement {
 	const nova = folha.cloneNode(false) as HTMLElement;
 	const artigo = folha.querySelector(':scope>article')!.cloneNode(false) as HTMLElement;
-	artigo.append(...blocos.map((bloco) => bloco.no));
+	artigo.append(...nos);
 	const partes = [...folha.children].filter((no) => /^(?:header|footer)$/.test(no.localName));
 	const [cima, baixo] = ['header', 'footer'].map((nome) =>
 		partes.filter((no) => no.localName === nome).map((no) => no.cloneNode(true))
@@ -119,11 +159,11 @@ export function paginar(folha: HTMLElement, orcamento: Orcamento): HTMLElement[]
 	if (!papel || altura <= papel + 2 || artigos.length === 0 || emColunas) return [folha];
 	const util = alturaUtil(folha, papel);
 	if (util < papel * 0.25 || !cabemAsCopias(folha, Math.ceil(altura / util), orcamento)) return [folha];
-	const blocos = blocosDe(folha, util);
-	const cortes = quebras(blocos.map((b) => [b.topo, b.base]), util, (i) => ehTitulo(blocos[i].no));
+	const blocos = blocosDe(folha);
+	const cortes = quebras(blocos.map((b) => [b.topo, b.base]), util, (i) => ehTitulo(blocos[i]));
 	if (cortes.length === 0) return [folha];
-	const grupos = [0, ...cortes].map((de, i, todos) => blocos.slice(de, todos[i + 1]));
-	const paginas = grupos.slice(0, -1).map((grupo) => folhaIgual(folha, grupo));
+	const grupos = separar([0, ...cortes].map((de, i, todos) => blocos.slice(de, todos[i + 1])));
+	const paginas = grupos.slice(0, -1).map((nos) => folhaIgual(folha, nos));
 	folha.before(...paginas);
 	return [...paginas, folha];
 }

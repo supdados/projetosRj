@@ -48,6 +48,8 @@ export async function baixarArquivo(url: string, sinal: AbortSignal): Promise<Re
 }
 
 const milhar = new Intl.NumberFormat('pt-BR');
+/** `['imagens', 'gráficos']` → `'imagens e gráficos'` */
+const E = new Intl.ListFormat('pt-BR');
 
 async function abrirImagem(documento: DocumentoDoProjeto, bytes: Uint8Array): Promise<Conteudo> {
 	const lida = lerImagem(bytes);
@@ -93,5 +95,7 @@ export async function abrirConteudo(
 	if (extensao === 'xlsx') return abrirPlanilha(bytes);
 	if (extensao !== 'docx') return abrirImagem(documento, bytes);
 	const { abrirWord } = await import('./word/abrirWord');
-	return { forma: 'folhas', folhas: await abrirWord(bytes, lugar.bancada, lugar.sinal) };
+	const folhas = await abrirWord(bytes, lugar.bancada, lugar.sinal);
+	const nota = folhas.faltam.length > 0 ? `Faltam ${E.format(folhas.faltam)}` : undefined;
+	return { forma: 'folhas', folhas, nota };
 }

@@ -16,12 +16,12 @@ export interface VisitaDoXml {
 /** Nenhuma marca ou texto do Office chega perto disto. */
 const MAIOR_TRECHO = 2_000_000;
 
-const ENTIDADES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+const ENTIDADES = new Map([['lt', '<'], ['gt', '>'], ['amp', '&'], ['quot', '"'], ['apos', "'"]]);
 
 export function decodificar(texto: string): string {
 	if (!texto.includes('&')) return texto;
 	return texto.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (inteira, nome: string) => {
-		if (nome[0] !== '#') return ENTIDADES[nome] ?? inteira;
+		if (nome[0] !== '#') return ENTIDADES.get(nome) ?? inteira;
 		const codigo = /^#x/i.test(nome) ? parseInt(nome.slice(2), 16) : Number(nome.slice(1));
 		return codigo <= 0x10ffff ? String.fromCodePoint(codigo) : '';
 	});

@@ -1,5 +1,6 @@
 /** A docx-preview de verdade, com o DOM de mentira do worker. */
 import { describe, expect, it } from 'vitest';
+import { LETRAS_DO_DESENHO } from '../limites';
 import { montarPacote } from '../montarPacote';
 import { lerArvore } from './arvoreXml';
 import { desenharWord } from './desenharWord';
@@ -61,11 +62,18 @@ describe('documento feito para travar', () => {
 	});
 });
 
+it('cada letra conta uma vez, e o limite é o que diz', async () => {
+	const comLetras = (quantas: number) => desenhar(docx(paragrafo('x'.repeat(quantas))));
+	await expect(comLetras(LETRAS_DO_DESENHO - 10)).resolves.toBeDefined();
+	await expect(comLetras(LETRAS_DO_DESENHO + 10)).rejects.toMatchObject({ motivo: 'grande' });
+});
+
 describe('lerArvore', () => {
 	it('resolve prefixos, atributos e texto como o DOMParser', () => {
 		const raiz = lerArvore('<a:x xmlns:a="urn:a" xmlns="urn:b"><y a:z="1 &lt; 2"> t </y></a:x>').firstElementChild!;
 		const y = raiz.firstElementChild!;
 		expect([raiz.localName, raiz.namespaceURI, y.namespaceURI, y.textContent]).toEqual(['x', 'urn:a', 'urn:b', ' t ']);
+		expect([y.lookupNamespaceURI('a'), y.lookupNamespaceURI(null), y.lookupNamespaceURI('constructor')]).toEqual(['urn:a', 'urn:b', null]);
 		expect(y.attributes.item(0)).toMatchObject({ localName: 'z', value: '1 < 2' });
 	});
 	it.each(['<a><b></a></b>', '<a>', '<a></a></a>'])('XML quebrado: %s', (xml) => {

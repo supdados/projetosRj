@@ -18,6 +18,7 @@ export interface PecaDoDesenho {
 }
 
 const HTML = 'http://www.w3.org/1999/xhtml';
+const TEXTO = '#text';
 /** Propriedades que a biblioteca põe direto no elemento, e o atributo de cada uma. */
 const PROPRIEDADES: Record<string, string> = {
 	id: 'id', lang: 'lang', href: 'href', src: 'src', colSpan: 'colspan', rowSpan: 'rowspan'
@@ -27,10 +28,12 @@ export class Bancada {
 	#pecas = 0;
 	#letras = 0;
 
-	/** O `h` da biblioteca. */
-	readonly h = (pedido: HElement | Peca | string): Peca | string => {
-		if (typeof pedido === 'string') return this.texto(pedido);
+	/** O `h` da biblioteca. Texto também vira peça: é assim que ela não procura `document`. */
+	readonly h = (pedido: HElement | Peca | string): Peca => {
+		if (typeof pedido === 'string') return this.#texto(pedido);
 		if (pedido instanceof Peca) return pedido;
+		// Hífen que não quebra; a biblioteca faz dele o contrário, um lugar para quebrar.
+		if (pedido.tagName === 'wbr') return this.#texto('\u2011');
 		if (++this.#pecas > PECAS_DO_DESENHO) throw new SemPrevia('grande', 'peças do desenho');
 		const { ns, tagName, className, style, children, ...propriedades } = pedido;
 		const peca = new Peca(tagName, ns);
@@ -40,7 +43,10 @@ export class Bancada {
 		for (const [nome, valor] of Object.entries(propriedades)) {
 			if (valor !== undefined && nome in PROPRIEDADES) peca.setAttribute(PROPRIEDADES[nome], valor);
 		}
-		if (tagName !== '#comment') {
+		if (tagName === 'style') {
+			// CSS não é texto na tela: o tamanho dele tem limite próprio (`LETRAS_DO_CSS`).
+			for (const css of children ?? []) peca.appendChild(new Peca(TEXTO, undefined, String(css)));
+		} else if (tagName !== '#comment') {
 			for (const filho of children ?? []) {
 				if (filho !== null) peca.appendChild(this.h(filho as HElement | string));
 			}
@@ -49,10 +55,10 @@ export class Bancada {
 	};
 
 	/** O que se repete a cada página também conta: é letra a mais para o navegador arrumar. */
-	private texto(texto: string): string {
+	#texto(texto: string): Peca {
 		this.#letras += texto.length;
 		if (this.#letras > LETRAS_DO_DESENHO) throw new SemPrevia('grande', 'letras do desenho');
-		return texto;
+		return new Peca(TEXTO, undefined, texto);
 	}
 }
 
@@ -61,11 +67,12 @@ export class Peca {
 	readonly style: Record<string, string> = {};
 	textoDoEstilo = '';
 	readonly #atributos: Record<string, string> = {};
-	readonly #filhos: (Peca | string)[] = [];
+	readonly #filhos: Peca[] = [];
 
 	constructor(
 		readonly nome: string,
-		readonly ns?: string
+		readonly ns?: string,
+		private readonly texto = ''
 	) {}
 
 	readonly classList = {
@@ -76,8 +83,8 @@ export class Peca {
 	setAttribute(nome: string, valor: unknown): void {
 		if (valor !== null && valor !== undefined) this.#atributos[nome] = String(valor);
 	}
-	appendChild(filho: Peca | string): void {
-		if (filho instanceof Peca && filho.nome === '#fragment') this.#filhos.push(...filho.#filhos);
+	appendChild(filho: Peca): void {
+		if (filho.nome === '#fragment') this.#filhos.push(...filho.#filhos);
 		else this.#filhos.push(filho);
 	}
 	get colSpan(): number {
@@ -108,8 +115,8 @@ export class Peca {
 			estilo: this.textoDoEstilo || (temEstilo ? { ...this.style } : undefined),
 			atributos: this.#atributos,
 			filhos: this.#filhos
-				.filter((filho) => typeof filho === 'string' || filho.nome !== '#comment')
-				.map((filho) => (typeof filho === 'string' ? filho : filho.emDados()))
+				.filter((filho) => filho.nome !== '#comment')
+				.map((filho) => (filho.nome === TEXTO ? filho.texto : filho.emDados()))
 		};
 	}
 }

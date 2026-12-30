@@ -23,7 +23,7 @@ const ELEMENTOS: Record<string, Set<string>> = {
 	[HTML]: lista(
 		'section article header footer div p span a table colgroup col thead tbody tfoot tr td th img br ol ul li sup sub b i u s ins del'
 	),
-	[SVG]: lista('svg g rect line ellipse circle path polyline polygon text foreignObject'),
+	[SVG]: lista('svg g rect line ellipse circle path polyline polygon text foreignObject image'),
 	[MATH]: lista(
 		'math mrow mi mn mo ms mtext msub msup msubsup mfrac msqrt mroot munder mover munderover mtable mtr mtd mstyle mpadded'
 	)
@@ -122,7 +122,8 @@ class Montagem {
 	#criar({ nome, ns = HTML, estilo, atributos = {} }: PecaDoDesenho): Element | null {
 		if (!ELEMENTOS[ns]?.has(nome)) return null;
 		const novo = document.createElementNS(ns, nome);
-		if (nome === 'img' && !this.#porImagem(novo, atributos.src)) return null;
+		if (nome === 'img' && !this.#porImagem(novo, 'src', atributos.src)) return null;
+		if (nome === 'image' && !this.#porImagem(novo, 'href', atributos.href)) return null;
 		for (const [atributo, valor] of Object.entries(atributos)) {
 			if (!ATRIBUTOS.has(atributo) || valor.length > MAIOR_ATRIBUTO || /url\s*\(/i.test(valor)) continue;
 			novo.setAttribute(atributo, valor);
@@ -135,11 +136,12 @@ class Montagem {
 		return novo;
 	}
 
-	#porImagem(novo: Element, src = ''): boolean {
-		const endereco = src.replace(FICHA, this.trocarFicha);
+	/** Imagem comum (`src`) ou de forma antiga, em SVG (`href`); só as que vieram no arquivo. */
+	#porImagem(novo: Element, onde: 'src' | 'href', valor = ''): boolean {
+		const endereco = valor.replace(FICHA, this.trocarFicha);
 		if (!this.#imagens.includes(endereco)) return false;
-		novo.setAttribute('src', endereco);
-		novo.setAttribute('alt', '');
+		novo.setAttribute(onde, endereco);
+		if (onde === 'src') novo.setAttribute('alt', '');
 		return true;
 	}
 }

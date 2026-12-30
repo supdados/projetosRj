@@ -6,5 +6,4 @@ export const WORD_CSS = `
 section.docx{width:794px;min-height:1123px;padding:94px}
 /* O Word só separa sílabas quando a pessoa liga isso. */
 .docx{hyphens:manual}
-a[href],[data-ancora]{cursor:pointer}a[href]:hover{text-decoration:underline}
-img{max-width:100%}`;
+a[href],[data-ancora]{cursor:pointer}a[href]:hover{text-decoration:underline}`;

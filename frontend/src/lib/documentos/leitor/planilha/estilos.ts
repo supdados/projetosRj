@@ -17,8 +17,13 @@ type Fonte = Pick<
 	'cor' | 'fonte' | 'tamanho' | 'negrito' | 'italico' | 'sublinhado' | 'riscado'
 >;
 
-const HORIZONTAL = { left: 'left', center: 'center', right: 'right', justify: 'justify', centerContinuous: 'center', distributed: 'center' } as const;
-const VERTICAL = { top: 'top', center: 'middle', bottom: 'bottom' } as const;
+const HORIZONTAL = new Map<string, EstiloDaCelula['horizontal']>([
+	['left', 'left'], ['center', 'center'], ['right', 'right'], ['justify', 'justify'],
+	['centerContinuous', 'center'], ['distributed', 'center']
+]);
+const VERTICAL = new Map<string, EstiloDaCelula['vertical']>([
+	['top', 'top'], ['center', 'middle'], ['bottom', 'bottom']
+]);
 const LADOS = ['top', 'right', 'bottom', 'left'];
 
 const ligado = (atributos: string): boolean => !['0', 'false', 'none'].includes(atributo(atributos, 'val') ?? '1');
@@ -101,8 +106,8 @@ class LeituraDosEstilos {
 		} else if (nome === 'alignment') {
 			const estilo = this.saida.estilos.at(-1);
 			if (!estilo) return;
-			estilo.horizontal = HORIZONTAL[atributo(atributos, 'horizontal') as keyof typeof HORIZONTAL];
-			estilo.vertical = VERTICAL[atributo(atributos, 'vertical') as keyof typeof VERTICAL];
+			estilo.horizontal = HORIZONTAL.get(atributo(atributos, 'horizontal') ?? '');
+			estilo.vertical = VERTICAL.get(atributo(atributos, 'vertical') ?? '');
 			estilo.quebra = ['1', 'true'].includes(atributo(atributos, 'wrapText') ?? '');
 		}
 	}

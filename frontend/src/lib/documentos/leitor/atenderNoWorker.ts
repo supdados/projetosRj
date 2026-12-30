@@ -13,6 +13,11 @@ export function atenderNoWorker<P>(atender: (pedido: P) => Promise<unknown>): vo
 		} catch (erro) {
 			resposta = { id, motivo: motivoDe(erro) };
 		}
-		escopo.postMessage(resposta);
+		try {
+			escopo.postMessage(resposta);
+		} catch (erro) {
+			// Valor que não atravessa para a página: sem isto, ela esperaria até o prazo.
+			escopo.postMessage({ id, motivo: motivoDe(erro) } satisfies Resposta);
+		}
 	};
 }

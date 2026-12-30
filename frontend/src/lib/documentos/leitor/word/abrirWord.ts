@@ -89,13 +89,18 @@ function irParaAncora(raiz: ShadowRoot, evento: Event): void {
 	raiz.getElementById(destino.getAttribute('data-ancora') ?? '')?.scrollIntoView({ block: 'start' });
 }
 
+export interface FolhasDoWord extends Folhas {
+	faltam: string[];
+}
+
 export async function abrirWord(
 	bytes: Uint8Array,
 	bancada: HTMLElement,
 	sinal: AbortSignal
-): Promise<Folhas> {
+): Promise<FolhasDoWord> {
 	porFontes();
-	const { css, corpo } = await montarDesenho(await pedirDesenho(bytes, sinal), sinal);
+	const desenho = await pedirDesenho(bytes, sinal);
+	const { css, corpo } = await montarDesenho(desenho, sinal);
 	const { host, raiz } = criarIsolada(`${css}${WORD_CSS}${FOLHAS_CSS}`);
 	raiz.append(corpo);
 	await document.fonts.load('15px Calibri').catch(() => undefined);
@@ -112,7 +117,8 @@ export async function abrirWord(
 				(folha.firstElementChild as HTMLElement).style.transform = z === 1 ? '' : `scale(${z})`;
 			});
 		};
-		return { host, pecas, medidas, escalar, fechar: () => host.remove() };
+		const { faltam } = desenho;
+		return { host, pecas, medidas, faltam, escalar, fechar: () => host.remove() };
 	} catch (erro) {
 		host.remove();
 		throw erro;

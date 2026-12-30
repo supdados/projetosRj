@@ -3,7 +3,7 @@ import { montarPacote } from '../montarPacote';
 import { Pacote } from '../pacote';
 import { enderecoSeguro } from './endereco';
 import { acertarSeletor, declaracoes, estiloSeguro } from './estilo';
-import { quebras } from './paginar';
+import { gruposDeLinhas, quebras } from './paginar';
 import { filtrarRelacoes, prepararWord } from './prepararWord';
 
 const TIPO = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -100,6 +100,15 @@ describe('prepararWord', () => {
 		const bytes = pacoteCom({ 'word/document.xml': `<w:body>${corpo}</w:body>` });
 		await expect(prepararWord(bytes)).rejects.toMatchObject({ motivo: 'grande' });
 	});
+});
+
+it.each([
+	[[1, 1, 1], [1, 1, 1]],
+	[[1, 3, 1, 1, 1], [1, 3, 1]],
+	[[2, 3, 1, 1], [4]],
+	[[1, 900], [1, 1]]
+])('gruposDeLinhas(%j) → %j', (mescladas, grupos) => {
+	expect(gruposDeLinhas(mescladas)).toEqual(grupos);
 });
 
 describe('quebras', () => {
