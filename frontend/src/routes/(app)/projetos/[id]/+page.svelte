@@ -75,9 +75,11 @@
 	import SeiProcessField from '$lib/components/SeiProcessField.svelte';
 	import EeggInlineEditor from '$lib/components/EeggInlineEditor.svelte';
 	import StageList from '$lib/components/StageList.svelte';
+	import { etapasVizinhas, periodoDaEtapa } from '$lib/utils/gavetaDaEtapa';
+	import { guardarTarefas } from '$lib/utils/tarefasGuardadas';
+	import { fetchStageTasks } from '$lib/api/pendentesMutations';
 	import { resolveFocusEtapaId } from '$lib/utils/focusEtapa';
 	import { createProjectRequestScope, type ProjectRequestContext } from '$lib/utils/projectRequestScope';
-	import { formatIsoDateBR } from '$lib/utils/dateFormat';
 	import { etapaTemResponsavel, podeConcluirEtapa } from '$lib/utils/etapaPrecondicoes';
 	import ImportModelModal from '$lib/components/ImportModelModal.svelte';
 	import Card from '$lib/components/Card.svelte';
@@ -155,6 +157,8 @@
 
 	// Quick-add de tarefas da etapa (drawer lateral).
 	let quickAddEtapaId = $state<number | null>(null);
+	/** Busca as tarefas quando o mouse chega à pílula, para a gaveta abrir com elas. */
+	const tarefasGuardadas = guardarTarefas((etapaId) => fetchStageTasks(projectId, etapaId));
 
 	// Menu de contexto de dias úteis numa célula de data (+7/+14/+21).
 	interface DateContextMenuState {
@@ -184,19 +188,8 @@
 	let shareOpen = $state(false);
 	const canShare = $derived(belongsToRoute && (data?.permissions.can_manage_members ?? false));
 
-	const quickAddEtapa = $derived(
-		quickAddEtapaId === null ? null : (data?.etapas.find((e) => e.id === quickAddEtapaId) ?? null)
-	);
-
-	/** Label de datas da etapa para o cabeçalho do quick-add (paridade legado). */
-	function etapaDatasLabel(etapa: EtapaDetail): string {
-		const ini = formatIsoDateBR(etapa.data_inicio);
-		const fim = formatIsoDateBR(etapa.data_fim);
-		if (ini && fim) return `${ini} — ${fim}`;
-		if (ini) return `Início ${ini}`;
-		if (fim) return `Fim ${fim}`;
-		return 'Etapa sem datas definidas';
-	}
+	const quickAddIndice = $derived(data?.etapas.findIndex((e) => e.id === quickAddEtapaId) ?? -1);
+	const quickAddEtapa = $derived(data?.etapas[quickAddIndice] ?? null);
 
 	// --- Concluir projeto (aviso + som + confetes) ---------------------------
 	let concludeInFlight = $state<boolean>(false);
@@ -641,6 +634,7 @@
 		templatesLoading = false;
 		reorderError = addStageError = importError = meetingModalError = null;
 		importOpen = shareOpen = meetingModalOpen = meetingModalBusy = celebrationActive = false;
+		tarefasGuardadas.esquecer();
 		quickAddEtapaId = editingMeetingEtapaId = highlightEtapaId = null;
 		dateMenu = customLinkDraft = null;
 		meetingDeleting = {};
@@ -1194,13 +1188,16 @@
 		quickAddEtapaId = etapaId;
 	}
 	function closeQuickAdd(): void {
+		if (quickAddEtapaId !== null) tarefasGuardadas.antecipar(quickAddEtapaId);
 		quickAddEtapaId = null;
 		// O modal mutou tarefas -> re-busca para atualizar a pílula da etapa.
 		void refresh();
 	}
 	/** Sincroniza a contagem da pílula a partir do quick-add (otimista). */
 	function onTaskProgressChange(etapaId: number, done: number, total: number): void {
-		if (!data) return;
+		const atual = data?.etapas.find((e) => e.id === etapaId)?.task_count;
+		// Conferência sem novidade não refaz a tabela.
+		if (!data || (atual?.done === done && atual.total === total)) return;
 		data = {
 			...data,
 			etapas: data.etapas.map((e) =>
@@ -1928,6 +1925,7 @@
 			{onSaveComentario}
 			onDelete={onDeleteEtapa}
 			{onOpenTasks}
+			onAproximarTarefas={tarefasGuardadas.antecipar}
 			{onAddStage}
 			onResponsaveisSaved={onEtapaResponsaveisSaved}
 			{onDateContextMenu}
@@ -1976,8 +1974,13 @@
 				projectTitulo={data.project.titulo}
 				etapaId={quickAddEtapa.id}
 				etapaDescricao={quickAddEtapa.descricao ?? ''}
-				etapaDatas={etapaDatasLabel(quickAddEtapa)}
+				numeroDaEtapa={`${projectId}.${quickAddIndice + 1}`}
+				etapaDatas={periodoDaEtapa(quickAddEtapa.data_inicio, quickAddEtapa.data_fim)}
 				stageDone={quickAddEtapa.done}
+				contagem={quickAddEtapa.task_count}
+				guardadas={tarefasGuardadas}
+				vizinhas={etapasVizinhas(data.etapas, quickAddEtapa.id)}
+				onTrocarEtapa={onOpenTasks}
 				{drawer}
 				onClose={closeQuickAdd}
 				onProgressChange={onTaskProgressChange}
@@ -2150,7 +2153,7 @@
 	}
 	.ficha-coluna .ficha-rotulo,
 	.ficha-rotulo-input {
-		width: 8rem;
+		width: 12.5rem;
 		flex: none;
 	}
 	.ficha-rotulo-input {
@@ -2158,7 +2161,7 @@
 	}
 	/* Coluna estreita: rótulo em cima, senão sobra lugar para duas ou três letras do endereço.
 	   O link novo tem dois campos e empilha antes. */
-	@container (max-width: 300px) {
+	@container (max-width: 372px) {
 		.ficha-coluna .ficha-campo {
 			flex-direction: column;
 			align-items: stretch;
@@ -2168,7 +2171,7 @@
 			width: auto;
 		}
 	}
-	@container (max-width: 360px) {
+	@container (max-width: 432px) {
 		.ficha-coluna .ficha-campo--novo {
 			flex-direction: column;
 			align-items: stretch;
@@ -2251,8 +2254,8 @@
 			border-right: 1px solid var(--ds-color-border-base);
 		}
 		.ficha-colunas {
-			/* Uma e duas das três trilhas da ficha de cima: as divisórias se alinham. */
-			grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+			/* Metade para cada lado: a Observação não toma o lugar dos links. */
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 			/* Quatro linhas de link; sem "Adicionar link" sobram três. */
 			grid-auto-rows: minmax(180px, auto);
 			gap: 0;

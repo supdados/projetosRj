@@ -26,6 +26,7 @@
 	import { normalizeStatus } from '$lib/utils/taskStatus';
 	import { podeConcluirEtapa } from '$lib/utils/etapaPrecondicoes';
 	import { formatIsoDateBR } from '$lib/utils/dateFormat';
+	import { periodoDaEtapa } from '$lib/utils/gavetaDaEtapa';
 	import { pendingStageMark } from '$lib/utils/pendingStageMark';
 	import type {
 		PendingProjectRow,
@@ -42,6 +43,7 @@
 		projectTitulo: string;
 		etapaId: number;
 		etapaDescricao: string;
+		etapaNumero: string;
 		etapaDatas: string;
 		stageDone: boolean;
 	}
@@ -67,6 +69,8 @@
 		onToggleExpanded: (projectId: number, expanded: boolean) => void;
 		/** Pede à página para abrir o quick-add (que reusa a store do drawer). */
 		onOpenQuickAdd: (request: QuickAddRequest) => void;
+		/** Mouse ou foco na pílula: hora de buscar as tarefas da etapa. */
+		onAproximarTarefas?: (etapaId: number) => void;
 		/** Decrementa o contador global "Projetos no foco" quando o card esvazia. */
 		onProjectDefocused: () => void;
 	}
@@ -81,6 +85,7 @@
 		expandedProjects,
 		onToggleExpanded,
 		onOpenQuickAdd,
+		onAproximarTarefas,
 		onProjectDefocused
 	}: Props = $props();
 
@@ -154,16 +159,6 @@
 	}
 
 	const formatDateBr = (iso: string | null): string => formatIsoDateBR(iso, '—');
-
-	/** Rótulo de datas usado no cabeçalho do quick-add (paridade com o legado). */
-	function etapaDatasLabel(etapa: PendingEtapa): string {
-		const ini = etapa.data_inicio ? formatDateBr(etapa.data_inicio) : '';
-		const fim = etapa.data_fim ? formatDateBr(etapa.data_fim) : '';
-		if (ini && fim) return `${ini} — ${fim}`;
-		if (ini) return `Início ${ini}`;
-		if (fim) return `Fim ${fim}`;
-		return 'Etapa sem datas definidas';
-	}
 
 	const headingId = $derived(`pending-project-${project.id}`);
 	const isExpanded = $derived(expandedProjects.has(String(project.id)));
@@ -282,7 +277,8 @@
 			projectTitulo: project.titulo,
 			etapaId: etapa.id,
 			etapaDescricao: etapa.descricao,
-			etapaDatas: etapaDatasLabel(etapa),
+			etapaNumero: etapaDisplayNumber(etapa),
+			etapaDatas: periodoDaEtapa(etapa.data_inicio, etapa.data_fim),
 			stageDone: state.done
 		});
 	}
@@ -400,6 +396,7 @@
 					: 'Ver e adicionar tarefas desta etapa'}
 				ariaLabel="Ver e adicionar tarefas desta etapa"
 				onclick={() => openQuickAdd(etapa)}
+				onaproximar={() => onAproximarTarefas?.(etapa.id)}
 			/>
 		</td>
 		<td class="px-2 py-2.5 text-center align-middle">

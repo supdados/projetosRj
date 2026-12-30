@@ -14,9 +14,23 @@
 		title: string;
 		ariaLabel?: string;
 		onclick: () => void;
+		/** Mouse ou foco chegou à pílula: hora de buscar as tarefas. */
+		onaproximar?: () => void;
 	}
 
-	let { done, total, stageDone = false, title, ariaLabel, onclick }: Props = $props();
+	let {
+		done,
+		total,
+		stageDone = false,
+		title,
+		ariaLabel,
+		onclick,
+		onaproximar
+	}: Props = $props();
+
+	function aproximar(): void {
+		if (!stageDone) onaproximar?.();
+	}
 </script>
 
 <button
@@ -27,6 +41,8 @@
 	aria-disabled={stageDone ? 'true' : undefined}
 	aria-label={ariaLabel}
 	{title}
+	onpointerenter={aproximar}
+	onfocus={aproximar}
 	onclick={() => !stageDone && onclick()}
 >
 	<span class="etapa-task-pill-has">

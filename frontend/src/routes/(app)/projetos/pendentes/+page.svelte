@@ -36,6 +36,8 @@
 	import ApenasEstaAreaChip from '$lib/components/ApenasEstaAreaChip.svelte';
 	import OrgaoTreeSelect from '$lib/components/OrgaoTreeSelect.svelte';
 	import type { OrgaoSelectOption } from '$lib/types/orgaoTreeSelect';
+	import { guardarTarefas } from '$lib/utils/tarefasGuardadas';
+	import { fetchStageTasks } from '$lib/api/pendentesMutations';
 	import StageTaskQuickAdd from '$lib/components/StageTaskQuickAdd.svelte';
 	import TaskDrawer from '$lib/components/TaskDrawer.svelte';
 	import CriarProjetoModal from '$lib/components/CriarProjetoModal.svelte';
@@ -315,10 +317,24 @@
 		projectTitulo: string;
 		etapaId: number;
 		etapaDescricao: string;
+		etapaNumero: string;
 		etapaDatas: string;
 		stageDone: boolean;
 	}
 	let quickAdd = $state<QuickAddRequest | null>(null);
+
+	/** Busca as tarefas quando o mouse chega à pílula, para a gaveta abrir com elas. */
+	const tarefasGuardadas = guardarTarefas((etapaId) =>
+		fetchStageTasks(projetoDaEtapa(etapaId), etapaId)
+	);
+
+	function projetoDaEtapa(etapaId: number): number {
+		const dona = data?.projetos.find((row) =>
+			[...row.etapas_visiveis, ...row.etapas_outras].some((etapa) => etapa.id === etapaId)
+		);
+		// A lista pode ter mudado com a gaveta aberta: vale o projeto que a abriu.
+		return dona?.project.id ?? quickAdd?.projectId ?? 0;
+	}
 
 	function readExpandedSet(): Set<string> {
 		if (typeof localStorage === 'undefined') return new Set();
@@ -354,6 +370,7 @@
 	}
 
 	function closeQuickAdd(): void {
+		if (quickAdd) tarefasGuardadas.antecipar(quickAdd.etapaId);
 		quickAdd = null;
 	}
 
@@ -665,6 +682,7 @@
 							{expandedProjects}
 							onToggleExpanded={setProjectExpanded}
 							onOpenQuickAdd={openQuickAdd}
+							onAproximarTarefas={tarefasGuardadas.antecipar}
 							{onProjectDefocused}
 						/>
 					{/each}
@@ -730,7 +748,10 @@
 		projectTitulo={quickAdd.projectTitulo}
 		etapaId={quickAdd.etapaId}
 		etapaDescricao={quickAdd.etapaDescricao}
+		numeroDaEtapa={quickAdd.etapaNumero}
 		etapaDatas={quickAdd.etapaDatas}
+		contagem={data?.etapa_task_progress[String(quickAdd.etapaId)]}
+		guardadas={tarefasGuardadas}
 		stageDone={quickAdd.stageDone}
 		{drawer}
 		onClose={closeQuickAdd}

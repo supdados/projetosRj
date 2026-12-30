@@ -11,8 +11,11 @@
 	 * Diferenças deliberadas em relação ao hub (são a identidade deste drawer):
 	 *  - o form de adição abre JÁ ABERTO e permanece aberto após salvar
 	 *    (Enter salva e abre nova linha — espírito quick-add preservado);
-	 *  - header fixo com pílula done/total e barra de progresso; a pílula da
-	 *    etapa na página hospedeira sincroniza via `onProgressChange`;
+	 *  - header fixo com número, datas e contagem da etapa; a pílula da etapa na
+	 *    página hospedeira sincroniza via `onProgressChange`;
+	 *  - setas trocam de etapa sem fechar (só onde a página dá as `vizinhas`);
+	 *  - uma conversa aberta por vez (contexto `conversaUnica`);
+	 *  - com `guardadas`, abre já com as tarefas que a página buscou antes do clique;
 	 *  - fechar com rascunho digitado pede confirmação inline no rodapé;
 	 *  - etapa concluída bloqueia criação (aviso no lugar do form);
 	 *  - "Arquivar concluídas" abre um card modal (ArchiveFinalizadasDialog) por cima
@@ -25,7 +28,7 @@
 	 * finalização é fornecido às linhas via contexto `celebrateFinalize`
 	 * (mesmo motor da página de tarefas).
 	 */
-	import { onMount, setContext, tick } from 'svelte';
+	import { onDestroy, onMount, setContext, tick, untrack } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { ApiClientError } from '$lib/api/client';
@@ -33,11 +36,26 @@
 	import { createTarefa, deleteTarefa } from '$lib/api/tasks';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { flash } from '$lib/stores/flash';
-	import type { StageTaskCard } from '$lib/types/pendentes';
+	import type { StageTaskCard, StageTasksResult } from '$lib/types/pendentes';
+	import type { TarefasGuardadas } from '$lib/utils/tarefasGuardadas';
+	import {
+		contagemDeTarefas,
+		numerosDasTarefas,
+		type EtapasVizinhas
+	} from '$lib/utils/gavetaDaEtapa';
 	import type { ArchiveFinalizadasResult, TaskAssignee, TaskCard } from '$lib/types/tasks';
 	import type { TaskDrawerStore } from '$lib/stores/taskDrawer';
 	import { normalizeStatus } from '$lib/utils/taskStatus';
-	import { opcoesDePrioridadeDoMenu, statusIconId } from '$lib/utils/taskLabels';
+	import {
+		chipClass,
+		opcoesDePrioridadeDoMenu,
+		prioridadeChipClass,
+		priorityIconId,
+		statusIconId,
+		statusLabel,
+		statusTone,
+		tipoChipClass
+	} from '$lib/utils/taskLabels';
 	import TaskHubTaskRow from '$lib/components/TaskHubTaskRow.svelte';
 	import ArchiveFinalizadasDialog from '$lib/components/ArchiveFinalizadasDialog.svelte';
 	import FeedbackIcon from '$lib/components/FeedbackIcon.svelte';
@@ -50,6 +68,7 @@
 	import InlineConfirm from '$lib/components/InlineConfirm.svelte';
 	import AssigneePicker from '$lib/components/AssigneePicker.svelte';
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
+	import StateIcon from '$lib/components/StateIcon.svelte';
 	import TaskTipoIcon from '$lib/components/TaskTipoIcon.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
 	import {
@@ -63,10 +82,19 @@
 		projectTitulo: string;
 		etapaId: number;
 		etapaDescricao: string;
-		/** Datas formuladas pelo card ("dd/mm/yyyy — dd/mm/yyyy" etc.). */
+		/** Número da etapa na tabela ("1200.2"), prefixo do ID das tarefas. */
+		numeroDaEtapa: string;
+		/** Período por extenso (`periodoDaEtapa`). */
 		etapaDatas?: string;
 		/** Etapa concluída? Bloqueia criação (aviso no rodapé), igual ao legado. */
 		stageDone: boolean;
+		/** Contagem conhecida da etapa: dá a altura final antes de as tarefas chegarem. */
+		contagem?: { done: number; total: number };
+		/** Tarefas que a página busca antes do clique e guarda entre aberturas. */
+		guardadas?: TarefasGuardadas<StageTasksResult>;
+		/** Etapas para onde as setas levam; ausente = sem setas. */
+		vizinhas?: EtapasVizinhas;
+		onTrocarEtapa?: (etapaId: number) => void;
 		/** Store do drawer (reusada da página; NÃO recriar aqui). */
 		drawer: TaskDrawerStore;
 		onClose: () => void;
@@ -79,8 +107,13 @@
 		projectTitulo,
 		etapaId,
 		etapaDescricao,
+		numeroDaEtapa,
 		etapaDatas = '',
 		stageDone,
+		contagem,
+		guardadas,
+		vizinhas,
+		onTrocarEtapa,
 		drawer,
 		onProgressChange,
 		onClose
@@ -92,19 +125,35 @@
 		triggerTaskFinalizeConfetti(origin as CelebrationOriginLike)
 	);
 
+	const conversaUnica = $state<{ aberta: number | null }>({ aberta: null });
+	setContext('conversaUnica', conversaUnica);
+
 	type LoadState = 'loading' | 'ready' | 'error';
 
-	let loadState = $state<LoadState>('loading');
+	const jaGuardadas = untrack(() => guardadas?.ler(etapaId));
+
+	let loadState = $state<LoadState>(jaGuardadas ? 'ready' : 'loading');
 	let loadError = $state<string>('');
-	let tarefas = $state<StageTaskCard[]>([]);
+	let tarefas = $state<StageTaskCard[]>(jaGuardadas?.tarefas ?? []);
 
 	let panelEl = $state<HTMLDivElement | null>(null);
+	let corpoEl = $state<HTMLDivElement | null>(null);
+	let closeEl = $state<HTMLButtonElement | null>(null);
 
-	const total = $derived(tarefas.length);
-	const done = $derived(tarefas.filter((t) => normalizeStatus(t.status) === 'finalizada').length);
-	const progressPct = $derived(total === 0 ? 0 : Math.round((done / total) * 100));
+	// Até as tarefas chegarem vale a contagem que a página já tem.
+	const total = $derived(loadState === 'ready' ? tarefas.length : (contagem?.total ?? 0));
+	const done = $derived(
+		loadState === 'ready'
+			? tarefas.filter((t) => normalizeStatus(t.status) === 'finalizada').length
+			: (contagem?.done ?? 0)
+	);
+	const resumo = $derived(
+		[etapaDatas, contagemDeTarefas(done, total)].filter(Boolean).join(' · ')
+	);
 
-	const eyebrow = $derived(`Tarefas da etapa · ${projectTitulo}`);
+	/** Linha com responsável e descrição de uma linha, com a borda (o caso comum). */
+	const ALTURA_DA_LINHA = 49;
+	const LARGURAS_EM_ESPERA = [70, 52, 80, 60];
 
 	/** Card da etapa -> card do hub (a linha não usa os extras de agrupamento). */
 	function toHubCard(task: StageTaskCard): TaskCard {
@@ -116,27 +165,82 @@
 		};
 	}
 	const hubTasks = $derived(tarefas.map(toHubCard));
+	const numeros = $derived(numerosDasTarefas(numeroDaEtapa, tarefas));
 
-	async function loadTasks(): Promise<void> {
-		loadState = tarefas.length ? loadState : 'loading';
-		loadError = '';
+	/** Montar as linhas durante a entrada a faria engasgar: elas esperam o fim. */
+	let aoEntrar: () => void;
+	const entrou = new Promise<void>((resolver) => (aoEntrar = resolver));
+
+	let ultimoPedido = 0;
+
+	/** Resposta que outro pedido (ou outra etapa) já substituiu não entra na tela. */
+	async function pedirTarefas(primeira: boolean): Promise<void> {
+		const pedido = ++ultimoPedido;
+		const daEtapa = etapaId;
 		try {
-			const result = await fetchStageTasks(projectId, etapaId);
+			const result = await buscarTarefas(primeira);
+			if (primeira) await entrou;
+			if (pedido !== ultimoPedido) return;
 			tarefas = result.tarefas;
 			loadState = 'ready';
-			onProgressChange(etapaId, result.done, result.total);
+			onProgressChange(daEtapa, result.done, result.total);
 		} catch (err) {
 			if (err instanceof ApiClientError && err.code === 'unauthenticated') return;
+			if (pedido !== ultimoPedido) return;
 			loadError = err instanceof Error ? err.message : 'Falha ao carregar as tarefas.';
 			loadState = 'error';
 		}
 	}
 
+	function buscarTarefas(primeira: boolean): Promise<StageTasksResult> {
+		if (!guardadas) return fetchStageTasks(projectId, etapaId);
+		return primeira ? guardadas.obter(etapaId) : guardadas.buscar(etapaId);
+	}
+
+	/** Etapa que já não está na tela: só a pílula e o que ficou guardado. */
+	function atualizarGuardadas(daEtapa: number): void {
+		guardadas
+			?.buscar(daEtapa)
+			.then((result) => onProgressChange(daEtapa, result.done, result.total))
+			.catch(() => undefined);
+	}
+
+	async function loadTasks(): Promise<void> {
+		loadState = tarefas.length ? loadState : 'loading';
+		loadError = '';
+		await pedirTarefas(false);
+	}
+
 	onMount(() => {
-		void loadTasks();
+		// O foco inicial fica em "Fechar", com ou sem tarefas já carregadas.
+		closeEl?.focus({ preventScroll: true });
+		void pedirTarefas(true);
 		// O form de adição nasce FECHADO: o painel abre mostrando "+ Adicionar
 		// nova tarefa" e só expande o form ao clicar (paridade com o hub).
 	});
+
+	onDestroy(() => {
+		ultimoPedido += 1;
+	});
+
+	// Troca de etapa pelas setas: mesmo painel, outro conteúdo.
+	let etapaNaTela = untrack(() => etapaId);
+	$effect.pre(() => {
+		if (etapaId === etapaNaTela) return;
+		etapaNaTela = etapaId;
+		untrack(mostrarOutraEtapa);
+	});
+
+	function mostrarOutraEtapa(): void {
+		const prontas = guardadas?.ler(etapaId);
+		tarefas = prontas?.tarefas ?? [];
+		loadState = prontas ? 'ready' : 'loading';
+		loadError = '';
+		discardTarget = null;
+		conversaUnica.aberta = null;
+		cancelAddForm();
+		void pedirTarefas(true);
+	}
 
 	// Re-lista ao FECHAR o TaskDrawer — defensivo: o clique na linha não o abre
 	// mais (nestedInDrawer), mas a store compartilhada pode abrir por outro caminho.
@@ -271,9 +375,12 @@
 		};
 	}
 
-	function openAddForm(): void {
+	/** O botão clicado sai da tela: sem levar o foco ao campo, ele cairia no painel. */
+	async function openAddForm(): Promise<void> {
 		addOpen = true;
 		addDraft = emptyAddDraft();
+		await tick();
+		addTextareaEl?.focus();
 	}
 
 	function cancelAddForm(): void {
@@ -328,6 +435,7 @@
 		if (!addDraft.descricao.trim()) return;
 
 		addDraft.saving = true;
+		const daEtapa = etapaId;
 		try {
 			await createTarefa({
 				project_id: projectId,
@@ -341,11 +449,17 @@
 			// Form permanece aberto e focado (Enter salva e abre nova linha); a
 			// lista re-busca e a tarefa entra JÁ ordenada (prioridade) —
 			// regra do hub aplicada pelo endpoint, por isso sem scroll automático.
+			// Trocou de etapa enquanto salvava: a linha de criar já é a da outra.
+			if (etapaId !== daEtapa) {
+				atualizarGuardadas(daEtapa);
+				return;
+			}
 			addDraft = emptyAddDraft();
 			await loadTasks();
 			await tick();
 			addTextareaEl?.focus();
 		} catch (err) {
+			if (etapaId !== daEtapa) return;
 			addDraft.error =
 				err instanceof ApiClientError ? err.message : 'Erro ao adicionar tarefa.';
 			addDraft.saving = false;
@@ -355,8 +469,9 @@
 	// --- Fechamento do drawer ---------------------------------------------------
 
 	// Descarte de rascunho (confirm inline no rodapé, sem window.confirm). O alvo
-	// diz o que será descartado: o drawer inteiro ou só o form de adição.
-	type DiscardTarget = 'drawer' | 'form';
+	// diz o que será descartado: o drawer inteiro, só o form de adição ou a etapa,
+	// ao ir para outra pelas setas (o id dela).
+	type DiscardTarget = 'drawer' | 'form' | { irPara: number };
 	let discardTarget = $state<DiscardTarget | null>(null);
 
 	/** Fecha o drawer; com rascunho não salvo no form, pede confirmação inline. */
@@ -366,6 +481,28 @@
 			return;
 		}
 		onClose();
+	}
+
+	/** Setas: valem as regras de descarte de fechar o drawer. */
+	async function attemptTrocarEtapa(destino: number | null | undefined): Promise<void> {
+		if (destino == null) return;
+		if (addDraft.descricao.trim() && discardTarget === null) {
+			// A confirmação devolve o foco a quem o tinha: que seja o texto, e não a seta.
+			addTextareaEl?.focus();
+			discardTarget = { irPara: destino };
+			return;
+		}
+		await irParaEtapa(destino);
+	}
+
+	async function irParaEtapa(destino: number): Promise<void> {
+		guardadas?.antecipar(etapaId);
+		onTrocarEtapa?.(destino);
+		await tick();
+		corpoEl?.scrollTo({ top: 0 });
+		// Na última etapa a seta se desativa e o foco cairia fora do painel.
+		const focado = document.activeElement;
+		if (!panelEl?.contains(focado) || focado?.matches(':disabled')) closeEl?.focus();
 	}
 
 	/** Fecha o form de adição; com rascunho digitado, pede confirmação inline. */
@@ -387,6 +524,10 @@
 		discardTarget = null;
 		if (target === 'form') {
 			cancelAddForm();
+			return;
+		}
+		if (target !== null && typeof target === 'object') {
+			void irParaEtapa(target.irPara);
 			return;
 		}
 		onClose();
@@ -417,10 +558,9 @@
 		attemptClose();
 	}
 
-	// Rótulos de coluna (mesmo token visual do StageGroupHeader do hub, um
-	// degrau menor — acompanha a variante compacta da grade).
-	const COL_LABEL =
-		'self-center text-center text-xs font-bold uppercase tracking-caps text-text-secondary';
+	// Rótulos de coluna: discretos, para as tarefas virem primeiro.
+	const TITULO = 'text-xs font-medium text-text-muted';
+	const COL_LABEL = `self-center text-center ${TITULO}`;
 </script>
 
 <svelte:window onkeydown={onWindowKeydown} />
@@ -444,46 +584,45 @@
 	tabindex="-1"
 	use:focusTrap
 	transition:fly={{ x: 1040, duration: 240, easing: cubicOut, opacity: 1 }}
+	onintroend={() => aoEntrar()}
 	class="stq-panel fixed right-0 top-0 z-modal flex h-full w-[min(1040px,100vw)] flex-col border-l border-border-subtle bg-surface shadow-[-18px_0_44px_rgba(12,44,74,0.18)]"
 >
 	<header
-		class="flex shrink-0 flex-col gap-3 border-b border-border-subtle bg-surface-elevated px-5 pb-3.5 pt-4"
+		class="shrink-0 border-b border-border-subtle bg-surface-elevated px-5 pb-[15px] pt-4"
 	>
-		<div class="flex items-start justify-between gap-3">
-			<div class="flex min-w-0 flex-1 flex-col gap-1">
-				<p class="m-0 truncate text-xs font-bold uppercase tracking-caps text-text-muted">
-					{eyebrow}
-				</p>
+		<div class="flex items-start justify-between gap-4">
+			<div class="min-w-0 flex-1">
+				<p class="m-0 truncate text-xs font-medium text-text-muted">{projectTitulo}</p>
 				<h2
 					id="stage-quick-add-title"
-					class="m-0 line-clamp-2 break-words font-heading text-lg font-bold leading-snug text-text-primary"
+					class="mb-[9px] mt-[3px] line-clamp-2 break-words font-heading text-lg font-bold leading-snug text-text-primary"
 				>
-					{etapaDescricao}
+					<span class="mr-2.5 font-mono text-[15px] font-medium text-text-muted">{numeroDaEtapa}</span>{etapaDescricao}
 				</h2>
-				{#if etapaDatas}
-					<span class="text-xs text-text-muted">{etapaDatas}</span>
-				{/if}
+				<p class="m-0 text-sm text-text-muted" aria-live="polite">{resumo}</p>
 			</div>
-			<div class="flex shrink-0 items-center gap-2">
-				{#if loadState === 'ready' && done > 0}
+			<div class="flex shrink-0 items-center gap-0.5">
+				{#if loadState !== 'error' && done > 0}
 					<button
 						type="button"
 						onclick={() => void openArchiveReview()}
-						disabled={archivePreviewing}
+						disabled={archivePreviewing || loadState === 'loading'}
 						title="Revisar e arquivar as tarefas finalizadas desta etapa"
-						class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
+						class="mr-2.5 inline-flex h-8 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand {archivePreviewing
+							? 'opacity-50'
+							: ''}"
 					>
 						<FeedbackIcon id="archive" size={16} />
 						Arquivar concluídas
 					</button>
 				{/if}
-				<span
-					class="inline-flex items-center rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-xs font-semibold text-text-secondary"
-					aria-label={`${done} de ${total} tarefas concluídas`}
-				>
-					{done}/{total}
-				</span>
+				{#if vizinhas && onTrocarEtapa}
+					{@render seta('Etapa anterior', vizinhas.anterior, 'm6 15 6-6 6 6')}
+					{@render seta('Próxima etapa', vizinhas.proxima, 'm6 9 6 6 6-6')}
+					<span class="mx-2 h-[18px] w-px bg-border-subtle" aria-hidden="true"></span>
+				{/if}
 				<button
+					bind:this={closeEl}
 					type="button"
 					onclick={attemptClose}
 					aria-label="Fechar"
@@ -495,35 +634,11 @@
 				</button>
 			</div>
 		</div>
-		<!-- Progresso done/total (espelha a pílula; some quando não há tarefas). -->
-		{#if total > 0}
-			<div
-				class="h-1 w-full overflow-hidden rounded-full bg-border-subtle"
-				role="progressbar"
-				aria-valuemin={0}
-				aria-valuemax={total}
-				aria-valuenow={done}
-				aria-label="Progresso das tarefas da etapa"
-			>
-				<div
-					class="h-full rounded-full bg-brand transition-[width] duration-300 ease-out"
-					style:width={`${progressPct}%`}
-				></div>
-			</div>
-		{/if}
 	</header>
 
 	<!-- Corpo rolável: bloco de tarefas no MESMO template do hub. -->
-	<div class="thin-scroll flex-1 overflow-y-auto px-4 py-4">
-		{#if loadState === 'loading'}
-			<div role="status" aria-live="polite" class="flex items-center gap-2 py-2 text-sm text-text-secondary">
-				<span
-					class="h-4 w-4 animate-spin rounded-full border-2 border-border-subtle border-t-primary-600"
-					aria-hidden="true"
-				></span>
-				Carregando tarefas…
-			</div>
-		{:else if loadState === 'error'}
+	<div bind:this={corpoEl} class="thin-scroll flex-1 overflow-y-auto px-4 py-4">
+		{#if loadState === 'error'}
 			<div role="alert" class="flex flex-col items-start gap-2 rounded-lg border border-danger bg-surface px-4 py-3 text-sm text-text-primary">
 				<p class="m-0">{loadError}</p>
 				<button
@@ -539,10 +654,9 @@
 				<!-- Scroller horizontal ÚNICO (header de colunas + linhas + form),
 				     como no hub — colunas sempre alinhadas. -->
 				<div class="overflow-x-auto overflow-y-hidden">
-					<div class="task-hub-grid bg-wash-neutral px-3 py-2">
-						<span class="text-xs font-bold uppercase tracking-caps text-text-secondary">
-							Tarefa
-						</span>
+					<div class="task-hub-grid px-3 pb-[7px] pt-[9px]">
+						<span class={TITULO}>ID</span>
+						<span class={TITULO}>Tarefa</span>
 						<span class={COL_LABEL}>Prioridade</span>
 						<span class={COL_LABEL}>Tipo</span>
 						<span class={COL_LABEL}>Status</span>
@@ -551,7 +665,25 @@
 					</div>
 
 					<div class="border-t border-border-subtle">
-						{#if tarefas.length === 0}
+						{#if loadState === 'loading' && total > 0}
+							<span role="status" class="sr-only">Carregando tarefas…</span>
+							<!-- Mesma altura e mesmas colunas das tarefas, que entram no lugar. -->
+							{#each { length: total } as _, i (i)}
+								<div
+									class="task-hub-grid border-b border-border-subtle px-3"
+									style:height="{ALTURA_DA_LINHA}px"
+									aria-hidden="true"
+								>
+									<span class="em-espera h-2.5 w-12 rounded"></span>
+									<span class="em-espera h-2.5 rounded" style:width="{LARGURAS_EM_ESPERA[i % 4]}%"></span>
+									<span class="em-espera mx-auto h-5 w-20 rounded-md"></span>
+									<span class="em-espera mx-auto h-5 w-20 rounded-md"></span>
+									<span class="em-espera mx-auto h-5 w-28 rounded-md"></span>
+									<span class="em-espera mx-auto h-7 w-7 rounded-full"></span>
+									<span></span>
+								</div>
+							{/each}
+						{:else if tarefas.length === 0}
 							<p class="m-0 px-3 py-6 text-center text-sm text-text-muted">
 								Nenhuma tarefa nesta etapa ainda.
 							</p>
@@ -559,6 +691,7 @@
 							{#each hubTasks as task (task.id)}
 								<TaskHubTaskRow
 									{task}
+									numero={numeros.get(task.id)}
 									onOpen={openDrawer}
 									nestedInDrawer={true}
 									onDelete={deleteCard}
@@ -600,35 +733,49 @@
 										rows="1"
 										placeholder="Descreva a tarefa…"
 										aria-label="Descrição da tarefa"
-										class="max-h-[120px] min-h-[32px] w-full min-w-0 resize-y rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-sm leading-normal text-text-primary transition-colors duration-fast focus:border-brand focus:outline-none disabled:opacity-60"
+										class="col-span-2 max-h-[120px] min-h-[32px] w-full min-w-0 resize-y rounded-md border border-border-subtle bg-surface px-2 py-1.5 text-sm leading-normal text-text-primary transition-colors duration-fast focus:border-brand focus:outline-none disabled:opacity-60"
 									></textarea>
-									<SelectMenu
-										options={PRIORIDADE_MENU_OPTIONS}
-										value={addDraft.prioridade || null}
-										onSelect={(v) => (addDraft.prioridade = v ?? '')}
-										placeholder="Prioridade"
-										disabled={addDraft.saving}
-										ariaLabel="Prioridade"
-										size="sm"
-									/>
-									<SelectMenu
-										options={TIPO_MENU_OPTIONS}
-										value={addDraft.tipo || null}
-										onSelect={(v) => (addDraft.tipo = v ?? '')}
-										placeholder="Tipo"
-										disabled={addDraft.saving}
-										ariaLabel="Tipo de pedido"
-										size="sm"
-										optionIcon={tipoOptionIcon}
-									/>
-									<SelectMenu
-										options={STATUS_MENU_OPTIONS}
-										value={addDraft.status}
-										onSelect={(v) => (addDraft.status = v ?? 'nao_iniciada')}
-										disabled={addDraft.saving}
-										ariaLabel="Status"
-										size="sm"
-									/>
+									<!-- Os mesmos selos da tarefa pronta: ao salvar, nada muda de forma. -->
+									<div class="text-center">
+										<SelectMenu
+											options={PRIORIDADE_MENU_OPTIONS}
+											value={addDraft.prioridade || null}
+											onSelect={(v) => (addDraft.prioridade = v ?? '')}
+											disabled={addDraft.saving}
+											id="nova-tarefa-prioridade"
+											ariaLabel="Prioridade"
+											size="sm"
+											unstyled
+											trigger={seloDaPrioridade}
+										/>
+									</div>
+									<div class="text-center">
+										<SelectMenu
+											options={TIPO_MENU_OPTIONS}
+											value={addDraft.tipo || null}
+											onSelect={(v) => (addDraft.tipo = v ?? '')}
+											disabled={addDraft.saving}
+											id="nova-tarefa-tipo"
+											ariaLabel="Tipo de pedido"
+											size="sm"
+											unstyled
+											trigger={seloDoTipo}
+											optionIcon={tipoOptionIcon}
+										/>
+									</div>
+									<div class="text-center">
+										<SelectMenu
+											options={STATUS_MENU_OPTIONS}
+											value={addDraft.status}
+											onSelect={(v) => (addDraft.status = v ?? 'nao_iniciada')}
+											disabled={addDraft.saving}
+											id="nova-tarefa-status"
+											ariaLabel="Status"
+											size="sm"
+											unstyled
+											trigger={seloDoStatus}
+										/>
+									</div>
 									<AssigneePicker
 										projectValue={String(projectId)}
 										bind:assignees={addDraft.assignees}
@@ -663,7 +810,7 @@
 						{:else}
 							<button
 								type="button"
-								onclick={openAddForm}
+								onclick={() => void openAddForm()}
 								class="flex min-h-[44px] w-full items-center gap-2 border-t border-border-subtle px-3 text-left text-sm font-medium text-text-secondary transition-colors duration-fast hover:bg-wash-neutral hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
 							>
 								<i class="fas fa-plus text-2xs text-brand" aria-hidden="true"></i>
@@ -705,11 +852,72 @@
 	/>
 {/if}
 
+{#snippet seta(rotulo: string, destino: number | null, desenho: string)}
+	<button
+		type="button"
+		title={rotulo}
+		aria-label={rotulo}
+		disabled={destino === null}
+		onpointerenter={() => destino !== null && guardadas?.antecipar(destino)}
+		onfocus={() => destino !== null && guardadas?.antecipar(destino)}
+		onclick={() => void attemptTrocarEtapa(destino)}
+		class="inline-flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors duration-fast hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-none disabled:opacity-35"
+	>
+		<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d={desenho} />
+		</svg>
+	</button>
+{/snippet}
+
 <!-- Tipo não tem `icon` na régua de ícones (o desenho é o bloco chanfrado do
 	 TaskTipoIcon), então vai por snippet; o gatilho padrão do SelectMenu já
 	 renderiza o `optionIcon` da opção selecionada. -->
 {#snippet tipoOptionIcon(opt: SelectMenuOption)}
 	<span class="flex shrink-0"><TaskTipoIcon tipo={opt.value} size={14} /></span>
+{/snippet}
+
+{#snippet seloDaPrioridade({ open }: { open: boolean })}
+	<span class="{prioridadeChipClass(addDraft.prioridade || null)} w-full cursor-pointer justify-center gap-1">
+		{#if addDraft.prioridade}<StateIcon id={priorityIconId(addDraft.prioridade)} size={13} />{/if}
+		{PRIORIDADE_MENU_OPTIONS.find((opt) => opt.value === addDraft.prioridade)?.label ?? 'Prioridade'}
+		{@render chipCaret(open)}
+	</span>
+{/snippet}
+
+{#snippet seloDoTipo({ open }: { open: boolean })}
+	<span class="{tipoChipClass(addDraft.tipo || null)} w-full cursor-pointer justify-center gap-1">
+		{#if addDraft.tipo}<TaskTipoIcon tipo={addDraft.tipo} size={14} />{/if}
+		{TIPO_MENU_OPTIONS.find((opt) => opt.value === addDraft.tipo)?.label ?? 'Tipo'}
+		{@render chipCaret(open)}
+	</span>
+{/snippet}
+
+{#snippet seloDoStatus({ open }: { open: boolean })}
+	<span class="{chipClass(statusTone(addDraft.status))} w-full cursor-pointer justify-center gap-1">
+		<StateIcon id={statusIconId(addDraft.status)} size={13} />
+		{statusLabel(addDraft.status)}
+		{@render chipCaret(open)}
+	</span>
+{/snippet}
+
+{#snippet chipCaret(open: boolean)}
+	<svg
+		width="8"
+		height="5"
+		viewBox="0 0 10 6"
+		class="shrink-0 opacity-60 transition-transform duration-fast"
+		style:transform={open ? 'rotate(180deg)' : 'none'}
+		aria-hidden="true"
+	>
+		<path
+			d="M1 1 L5 5 L9 1"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.8"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		/>
+	</svg>
 {/snippet}
 
 <style>
@@ -729,11 +937,19 @@
 		--th-col-actions: 96px;
 	}
 	.stq-compact :global(.task-hub-grid) {
-		/* 620px de colunas fixas + 36px de gaps + 24px de padding = 680px; +200px
-		   de descrição legível. No painel de 1040px sobra bem mais que isso — o
-		   scroll-x do card só entra em viewport estreita. */
-		min-width: 880px;
+		/* Coluna ID na frente das do hub: "1200.12.24" ocupa cerca de 70px. */
+		grid-template-columns:
+			74px minmax(0, 1fr) var(--th-col-prio) var(--th-col-tipo) var(--th-col-status)
+			var(--th-col-owner) var(--th-col-actions);
+		/* 694px de colunas fixas + 43px de gaps + 24px de padding = 761px; +200px de
+		   descrição legível. O painel de 1040px comporta — o scroll-x do card só entra
+		   em viewport estreita. */
+		min-width: 961px;
 		column-gap: 0.45rem;
+	}
+
+	.em-espera {
+		background: var(--ds-color-surface-skeleton);
 	}
 
 	/* Tintas em degraus nomeados do DS (wash/soft deslocam sozinhos no dark). */

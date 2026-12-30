@@ -70,6 +70,8 @@
 		onSaveComentario: (etapaId: number, comentario: string) => void;
 		onDelete: (etapaId: number) => void;
 		onOpenTasks: (etapaId: number) => void;
+		/** Mouse ou foco na pílula: hora de buscar as tarefas da etapa. */
+		onAproximarTarefas?: (etapaId: number) => void;
 		/** Adiciona uma etapa via composer inline; o pai chama a API. */
 		/** Cria a etapa e devolve `true` no sucesso — o composer só fecha (e limpa
 		 *  o rascunho) com essa confirmação; `false` mantém aberto p/ correção. */
@@ -106,6 +108,7 @@
 		onSaveComentario,
 		onDelete,
 		onOpenTasks,
+		onAproximarTarefas,
 		onAddStage,
 		onResponsaveisSaved,
 		onDateContextMenu,
@@ -537,6 +540,7 @@
 						onSaveComentario={(c) => onSaveComentario(etapa.id, c)}
 						onDelete={() => onDelete(etapa.id)}
 						onOpenTasks={() => onOpenTasks(etapa.id)}
+						onAproximarTarefas={() => onAproximarTarefas?.(etapa.id)}
 						onResponsaveisSaved={(e) => onResponsaveisSaved(e)}
 						onDateContextMenu={(field, x, y) => onDateContextMenu(etapa.id, field, x, y)}
 						onHandleKeydown={(e) => handleHandleKeydown(e, index)}

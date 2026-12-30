@@ -56,6 +56,8 @@
 		onDelete: () => void;
 		/** Abre o quick-add de tarefas (pílula). */
 		onOpenTasks: () => void;
+		/** Mouse ou foco na pílula: hora de buscar as tarefas da etapa. */
+		onAproximarTarefas?: () => void;
 		/** Etapa confirmada pelo servidor após salvar áreas responsáveis. */
 		onResponsaveisSaved: (etapa: EtapaDetail) => void;
 		/** Menu de contexto de dias úteis numa célula de data. */
@@ -79,6 +81,7 @@
 		onSaveComentario,
 		onDelete,
 		onOpenTasks,
+		onAproximarTarefas,
 		onResponsaveisSaved,
 		onDateContextMenu,
 		onHandleKeydown
@@ -429,6 +432,7 @@
 						? 'Etapa concluída — desfaça a conclusão para criar tarefas'
 						: 'Criar tarefa nesta etapa'}
 					onclick={onOpenTasks}
+					onaproximar={onAproximarTarefas}
 				/>
 			{/if}
 		</td>

@@ -11,7 +11,7 @@
 	 * O clique na descrição (texto) abre o TaskDrawer (ou edita inline quando
 	 * `nestedInDrawer`).
 	 */
-	import { getContext, onDestroy, tick } from 'svelte';
+	import { getContext, onDestroy, tick, untrack } from 'svelte';
 	import { get } from 'svelte/store';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -59,9 +59,11 @@
 		/** true quando a linha está dentro de outro drawer (StageTaskQuickAdd):
 		 *  o clique na descrição edita inline em vez de empilhar o TaskDrawer. */
 		nestedInDrawer: boolean;
+		/** Número de exibição ("1200.2.1"); presente = a linha ganha a 1ª coluna "ID". */
+		numero?: string;
 	}
 
-	let { task, onOpen, onDelete, onChanged, nestedInDrawer }: Props = $props();
+	let { task, onOpen, onDelete, onChanged, nestedInDrawer, numero }: Props = $props();
 
 	const PRIORIDADE_OPTS = [
 		{ value: '', label: '—' },
@@ -244,6 +246,14 @@
 	const panelId = $derived(`task-${task.id}`);
 	let commentsOpen = $state(false);
 	let commentsDirty = $state(false);
+	/** Quem hospeda a lista pode pedir uma conversa por vez (gaveta da etapa). */
+	const conversaUnica = getContext<{ aberta: number | null } | undefined>('conversaUnica');
+	$effect(() => {
+		const outra = conversaUnica?.aberta;
+		if (outra == null || outra === task.id) return;
+		// Texto não enviado segura a conversa aberta, como no clique fora.
+		if (untrack(() => !commentsDirty)) commentsOpen = false;
+	});
 	let loadingComments = $state(false);
 	let commentsError = $state<string | null>(null);
 	let commentsBtn = $state<HTMLButtonElement | null>(null);
@@ -274,6 +284,7 @@
 			loadingComments = false;
 			commentsError = get(inlineStore).error;
 		}
+		if (conversaUnica) conversaUnica.aberta = task.id;
 		commentsOpen = true;
 	}
 
@@ -294,6 +305,9 @@
 			if (node.contains(target)) return;
 			if (commentsBtn?.contains(target)) return;
 			if (commentsDirty) return;
+			// O clique vai abrir outra conversa, e é ela que fecha esta: fechar já aqui
+			// tiraria o botão de debaixo do mouse antes de ele soltar.
+			if (conversaUnica && (target as Element).closest?.('[aria-controls$="-comments-region"]')) return;
 			commentsOpen = false;
 		}
 		document.addEventListener('pointerdown', handle, true);
@@ -371,6 +385,9 @@
 
 <div class="group/row border-b border-border-subtle last:border-b-0">
 	<div class="task-hub-grid px-3 py-2 transition-colors duration-fast {commentsOpen ? '' : 'hover:bg-surface-muted'}">
+		{#if numero}
+			<span class="whitespace-nowrap font-mono text-[11.5px] text-text-muted"><span class="sr-only">Tarefa </span>{numero}</span>
+		{/if}
 		<!-- Descrição: texto abre o drawer; caneta habilita edição inline -->
 		{#if editingDesc}
 			<!-- svelte-ignore a11y_autofocus -->
@@ -604,4 +621,3 @@
 		{@render chipCaret(open)}
 	</span>
 {/snippet}
-
