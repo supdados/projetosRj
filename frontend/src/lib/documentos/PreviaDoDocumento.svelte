@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * O conteúdo de um documento aberto: imagem, PDF, vídeo, áudio, texto ou o desenho do tipo.
-	 * Quem envolve (janela no computador, folha no celular) ajusta por variável:
+	 * O conteúdo de um documento aberto no celular: imagem, PDF, vídeo, áudio, texto ou o desenho do
+	 * tipo. No computador, quem mostra é o leitor (`leitor/`). A folha que o envolve ajusta por variável:
 	 * `--previa-altura`, `--previa-letra`, `--previa-folga` e `--previa-papel` (texto).
 	 */
 	import ArteDoDocumento from './ArteDoDocumento.svelte';

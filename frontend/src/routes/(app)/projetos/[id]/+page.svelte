@@ -1482,6 +1482,7 @@
 			}}
 			onEditField={onHeaderEditField}
 			onShare={canShare ? () => (shareOpen = true) : undefined}
+			onHistory={() => (historyOpen = true)}
 		/>
 
 		<!-- Mesmo padrão da seção Etapas: título + linha (termina antes das ações). -->
@@ -1505,14 +1506,12 @@
 						>{relacionados.length}</span>
 					{/if}
 				</button>
-				<button
-					type="button"
-					onclick={() => (historyOpen = true)}
-					class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-fast hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-				>
-					<ProjectIcon id="historico" size={14} />
-					Ver Histórico
-				</button>
+				<DocumentosComputador
+					bind:this={documentosDaTela}
+					dados={data}
+					podeEditar={!fieldsLocked}
+					onMudou={doProjeto(projectId, onDocumentosMudaram)}
+				/>
 				{#if canEdit && isVigente}
 					<button
 						type="button"
@@ -1660,11 +1659,11 @@
 
 				<div class="flex flex-col gap-3">
 					<h3 class="font-heading text-md font-semibold text-text-primary">
-						Links, Observação e Documentos
+						Links e Observação
 					</h3>
 					<div class="ficha-bloco">
-					<!-- TRÊS colunas: links (fixos e depois os personalizados), observação e
-					     documentos. A altura vem dos links; as outras duas não a esticam. -->
+					<!-- Links (fixos e depois os personalizados) e observação, com o dobro da
+					     largura. A altura vem dos links; a observação não a estica. -->
 					<div class="ficha-colunas">
 						<div class="ficha-coluna">
 						<div class="ficha-campo">
@@ -1872,12 +1871,6 @@
 							cartao={cartaoDoProjeto}
 							onSalva={doProjeto(projectId, onObservacaoSalva)}
 							onMencao={(ref) => void irAteMencao(ref)}
-						/>
-						<DocumentosComputador
-							bind:this={documentosDaTela}
-							dados={data}
-							podeEditar={!fieldsLocked}
-							onMudou={doProjeto(projectId, onDocumentosMudaram)}
 						/>
 					</div>
 				</div>
@@ -2124,7 +2117,7 @@
 		border-radius: var(--ds-radius-lg, 12px);
 		background: var(--ds-color-surface-base);
 	}
-	/* Links | Observação | Documentos. O divisor é o vão de 1px mostrando o fundo. */
+	/* Links | Observação. O divisor é o vão de 1px mostrando o fundo. */
 	.ficha-colunas {
 		display: grid;
 		grid-template-columns: 1fr;
@@ -2258,14 +2251,14 @@
 			border-right: 1px solid var(--ds-color-border-base);
 		}
 		.ficha-colunas {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			/* Quatro linhas de link. Sem "Adicionar link" sobram três, e o nome do
-			   documento não caberia embaixo do desenho. */
+			/* Uma e duas das três trilhas da ficha de cima: as divisórias se alinham. */
+			grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+			/* Quatro linhas de link; sem "Adicionar link" sobram três. */
 			grid-auto-rows: minmax(180px, auto);
 			gap: 0;
 		}
 		/* Divisória igual à da ficha de cima: com o vão de 1px, ficava meio pixel ao lado. */
-		.ficha-colunas > :global(:nth-child(-n + 2)) {
+		.ficha-colunas > :global(:first-child) {
 			border-right: 1px solid var(--ds-color-border-base);
 		}
 	}

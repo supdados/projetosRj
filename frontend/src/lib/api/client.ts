@@ -20,6 +20,8 @@
 
 import type { ApiResult, PageMeta } from '$lib/types/api';
 import { buildLoginRedirectPath } from '$lib/utils/loginParams';
+import { enviarComProgresso } from './envioComProgresso';
+import type { AoProgredir } from './envioComProgresso';
 
 /**
  * Erro estruturado lancado quando o backend devolve `{ok:false}`.
@@ -114,6 +116,8 @@ interface RequestConfig {
 	keepalive?: boolean;
 	/** 401 sobe como erro em vez de navegar para /login. */
 	quiet?: boolean;
+	/** Só com `formData`: recebe de 0 a 1 enquanto o arquivo sobe. */
+	aoProgredir?: AoProgredir;
 }
 
 const NON_GET = (method: string): boolean => method.toUpperCase() !== 'GET';
@@ -143,14 +147,19 @@ async function sendOnce<T>(path: string, config: RequestConfig): Promise<ApiResu
 		if (token) headers['X-CSRFToken'] = token;
 	}
 
-	const res = await fetch(`${API_PREFIX}${path}`, {
-		method: config.method,
-		credentials: 'include',
-		headers,
-		body: payload,
-		signal: config.signal,
-		...(config.keepalive ? { keepalive: true } : {})
-	});
+	const url = `${API_PREFIX}${path}`;
+	const { method, signal, formData, aoProgredir } = config;
+	const res =
+		formData && aoProgredir
+			? await enviarComProgresso({ url, method, headers, body: formData, signal }, aoProgredir)
+			: await fetch(url, {
+					method,
+					credentials: 'include',
+					headers,
+					body: payload,
+					signal,
+					...(config.keepalive ? { keepalive: true } : {})
+				});
 
 	// Respostas sem corpo JSON (ex.: 204) — devolve envelope vazio.
 	const text = await res.text();
@@ -344,8 +353,18 @@ export function del<T>(path: string, body?: unknown, signal?: AbortSignal): Prom
  *   fd.append('file', file);
  *   const { anexo } = await postForm(`/api/tarefas/${id}/anexos`, fd);
  */
-export function postForm<T>(path: string, formData: FormData, signal?: AbortSignal): Promise<T> {
-	return request<T>(path, { method: 'POST', formData, signal });
+export function postForm<T>(
+	path: string,
+	formData: FormData,
+	signal?: AbortSignal,
+	aoProgredir?: AoProgredir
+): Promise<T> {
+	return request<T>(path, { method: 'POST', formData, signal, aoProgredir });
+}
+
+/** `postForm` de FUNDO: o 401 sobe como erro em vez de navegar para /login, como no `putQuiet`. */
+export function postFormQuiet<T>(path: string, formData: FormData): Promise<T> {
+	return request<T>(path, { method: 'POST', formData, quiet: true });
 }
 
 /**

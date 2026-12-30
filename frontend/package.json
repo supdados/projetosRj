@@ -8,13 +8,14 @@
     },
     "scripts": {
         "dev": "vite dev",
-        "build": "vite build && node scripts/inject-csp-nonce.js && node scripts/emit-routes-manifest.js",
+        "build": "vite build && node scripts/inject-csp-nonce.js && node scripts/emit-routes-manifest.js && node scripts/copiar-pdfjs.js",
         "preview": "vite preview",
         "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
         "test": "svelte-kit sync && vitest run"
     },
     "devDependencies": {
+        "@fontsource/carlito": "6.0.1",
         "@sveltejs/adapter-static": "3.0.10",
         "@sveltejs/kit": "2.70.3",
         "@sveltejs/vite-plugin-svelte": "5.1.1",
@@ -32,6 +33,10 @@
         "@tiptap/suggestion": "3.35.3",
         "@types/node": "26.6.4",
         "autoprefixer": "10.6.1",
+        "docx-preview": "0.4.1",
+        "jszip": "3.10.2",
+        "numfmt": "4.1.5",
+        "pdfjs-dist": "6.5.438",
         "postcss": "8.5.29",
         "svelte": "5.57.2",
         "svelte-check": "4.7.6",

@@ -1,0 +1,170 @@
+/* Peças comuns da prévia, da janela e da pergunta. Tudo dentro de `.camada-documentos`. */
+.camada-documentos {
+	--tinta: var(--ds-color-neutral-900);
+	--texto: var(--ds-color-neutral-700);
+	--suave: #686f76;
+	--fio: #e3e6e9;
+	--borda: var(--ds-color-neutral-200);
+	--passa: #f0f2f4;
+	--marca: var(--ds-color-primary-600);
+	--foco: var(--ds-color-primary-500);
+	--perigo: var(--ds-color-danger-600);
+	--papel: var(--ds-color-neutral-0);
+	color: var(--tinta);
+	font-size: 14px;
+	line-height: 1.45;
+}
+.camada-documentos svg {
+	display: block;
+	flex: none;
+}
+.camada-documentos .leve {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	height: 34px;
+	padding: 0 11px;
+	border-radius: 7px;
+	color: var(--texto);
+	font-size: 13.5px;
+	font-weight: 500;
+	transition:
+		background 0.12s,
+		color 0.12s;
+}
+.camada-documentos .leve svg {
+	color: var(--suave);
+}
+.camada-documentos .leve:hover {
+	background: var(--passa);
+	color: var(--tinta);
+}
+.camada-documentos .leve:hover svg {
+	color: var(--tinta);
+}
+.camada-documentos .ico {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 6px;
+	color: var(--ds-color-neutral-600);
+	transition:
+		background 0.12s,
+		color 0.12s;
+}
+.camada-documentos .ico:hover {
+	background: var(--ds-color-neutral-100);
+	color: var(--tinta);
+}
+.camada-documentos .ico:disabled {
+	background: none;
+	color: var(--ds-color-neutral-300);
+	cursor: default;
+}
+.camada-documentos .ico.excluir:hover,
+.camada-documentos .ico.perguntando {
+	background: var(--ds-color-danger-100) !important;
+	color: var(--perigo) !important;
+}
+.camada-documentos .bt {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 38px;
+	padding: 0 12px;
+	border: 1px solid var(--borda);
+	border-radius: 6px;
+	background: var(--papel);
+	color: inherit;
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
+	transition:
+		background 0.12s,
+		border-color 0.12s;
+}
+.camada-documentos .bt:hover {
+	background: var(--ds-color-neutral-50);
+}
+.camada-documentos .bt.azul {
+	border-color: var(--marca);
+	background: var(--marca);
+	color: var(--papel);
+	font-weight: 600;
+}
+.camada-documentos .bt.azul:hover {
+	background: #094f79;
+}
+.camada-documentos .bt.perigo {
+	border-color: var(--perigo);
+	background: var(--perigo);
+	color: var(--papel);
+	font-weight: 600;
+}
+.camada-documentos .bt.perigo:hover {
+	background: var(--ds-color-danger-700);
+}
+.camada-documentos .data {
+	color: var(--suave);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.camada-documentos .falha {
+	color: var(--perigo);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 18px;
+	white-space: nowrap;
+}
+.camada-documentos .trilho {
+	display: block;
+	height: 3px;
+	border-radius: 2px;
+	background: #dfe3e6;
+	overflow: hidden;
+}
+.camada-documentos .trilho i {
+	display: block;
+	height: 100%;
+	border-radius: 2px;
+	background: var(--marca);
+	transform-origin: 0 0;
+}
+.camada-documentos .sem {
+	margin: 0;
+	padding: 28px 8px;
+	color: var(--suave);
+	font-size: 13.5px;
+	text-align: center;
+}
+.camada-documentos .solte {
+	position: absolute;
+	inset: 6px;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 2px dashed var(--marca);
+	border-radius: 9px;
+	background: rgb(221 240 255 / 0.95);
+	color: var(--marca);
+	font-weight: 600;
+	pointer-events: none;
+}
+.camada-documentos :focus-visible {
+	outline: 2px solid var(--foco);
+	outline-offset: 2px;
+}
+.camada-documentos [tabindex='-1']:focus-visible {
+	outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.camada-documentos *,
+	.camada-documentos *::before {
+		transition: none !important;
+		animation: none !important;
+	}
+}

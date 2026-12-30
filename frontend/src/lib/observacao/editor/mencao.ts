@@ -102,7 +102,10 @@ function desenharMencao(
 	atributos: Record<string, unknown>,
 	itens: readonly ItemDeMencao[]
 ): void {
-	const item = acharItem(itens, refDe(atributos));
+	const ref = refDe(atributos);
+	const item = acharItem(itens, ref);
+	// Como na leitura: a tela acha a menção por aqui (a janela do documento nasce dela).
+	Object.assign(dom.dataset, { tipo: ref.tipo, id: ref.id });
 	dom.className = item ? 'mencao' : '';
 	dom.title = item && (item.tipo === 'data' || item.tipo === 'area') ? (item.detalhe ?? '') : '';
 	if (!item) {

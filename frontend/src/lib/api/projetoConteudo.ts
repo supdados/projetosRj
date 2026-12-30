@@ -9,7 +9,8 @@
 import type { DocumentoDoProjeto } from '$lib/documentos/tipos';
 import type { DocObservacao, ObservacaoSalva } from '$lib/observacao/tipos';
 import type { ProjectDetailData } from '$lib/types/projectDetail';
-import { getQuiet, post, postForm, putQuiet } from './client';
+import type { AoProgredir } from './envioComProgresso';
+import { getQuiet, post, postForm, postFormQuiet, putQuiet } from './client';
 import { patchProjectDetailCache } from './projectDetail';
 
 /** O navegador recusa `keepalive` acima de 64 KiB somados; abaixo disto passa com folga. */
@@ -51,12 +52,29 @@ export async function buscarObservacaoAtual(
 export function enviarDocumento(
 	projetoId: number,
 	arquivo: File,
-	miniatura: Blob | null
+	miniatura: Blob | null,
+	aoProgredir?: AoProgredir
 ): Promise<{ documento: DocumentoDoProjeto; documentos: DocumentoDoProjeto[] }> {
 	const formulario = new FormData();
 	formulario.append('file', arquivo);
 	if (miniatura) formulario.append('miniatura', miniatura, 'miniatura.jpg');
-	return postForm(`/api/projetos/${projetoId}/documentos`, formulario);
+	return postForm(`/api/projetos/${projetoId}/documentos`, formulario, undefined, aoProgredir);
+}
+
+/** A lista como está no servidor agora; em segundo plano, sem levar ao login. */
+export async function buscarDocumentos(projetoId: number): Promise<DocumentoDoProjeto[]> {
+	const detalhe = await getQuiet<ProjectDetailData>(`/api/projetos/${projetoId}/detalhe`);
+	return detalhe.documentos ?? [];
+}
+
+/** Põe a miniatura num documento que não tem; a que já existe o servidor não troca. */
+export function enviarMiniatura(
+	id: number,
+	miniatura: Blob
+): Promise<{ documento: DocumentoDoProjeto; documentos: DocumentoDoProjeto[] }> {
+	const formulario = new FormData();
+	formulario.append('miniatura', miniatura, 'miniatura.jpg');
+	return postFormQuiet(`/api/documentos/${id}/miniatura`, formulario);
 }
 
 export function excluirDocumento(

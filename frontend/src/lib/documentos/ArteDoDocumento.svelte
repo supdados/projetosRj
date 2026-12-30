@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * Desenho de um documento (folha, símbolo e etiqueta), com a miniatura quando é imagem.
+	 * Desenho de um documento (folha, símbolo e etiqueta), com a miniatura quando é imagem. A dos
+	 * outros tipos é uma página inteira: neste tamanho seria só um borrão claro.
 	 * O tamanho vem de `--arte` (80px por padrão).
 	 */
 	import { arte } from './artes';
@@ -13,9 +14,9 @@
 
 	let { documento }: Props = $props();
 
-	const desenho = $derived(
-		arte({ nome: documento.nome, tipo: tipoDe(documento.nome), mini: documento.url_miniatura })
-	);
+	const tipo = $derived(tipoDe(documento.nome));
+	const mini = $derived(tipo === 'imagem' ? documento.url_miniatura : null);
+	const desenho = $derived(arte({ nome: documento.nome, tipo, mini }));
 </script>
 
 <!-- Desenho fixo por tipo: do nome só entram letras e números da extensão (artes.ts). -->

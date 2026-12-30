@@ -1,21 +1,18 @@
 <script lang="ts">
 	/**
-	 * Os documentos do projeto no computador: uma prateleira que rola para o lado, com enviar por
-	 * botão ou arrastando para a página. A altura vem da coluna de Links, nunca da quantidade.
+	 * Os documentos do projeto no computador: o botão com a quantidade, a escolha de arquivo e o que
+	 * é arrastado para a página. A prévia e a janela (`documentos/Camada.svelte`) só são baixadas
+	 * quando a pessoa chega perto do botão.
 	 */
 	import { tick, untrack } from 'svelte';
-	import { urlDeBaixar } from '$lib/api/projetoConteudo';
 	import AppIcon from '$lib/components/AppIcon.svelte';
-	import ArteDoDocumento from '$lib/documentos/ArteDoDocumento.svelte';
-	import { NOME_DO_TIPO, nomeEmDuasLinhas, tipoDe } from '$lib/documentos/arquivos';
 	import { DocumentosDoProjeto } from '$lib/documentos/documentosDoProjeto.svelte';
-	import type { DocumentoDoProjeto } from '$lib/documentos/tipos';
-	import { TRACOS, iconeDeTraco } from '$lib/observacao/comandos';
+	import type { DocumentoDoProjeto, DocumentoNaTela } from '$lib/documentos/tipos';
+	import { flash } from '$lib/stores/flash';
 	import type { ProjectDetailData } from '$lib/types/projectDetail';
 	import { ACEITA_NO_ANEXO } from '$lib/utils/tarefaMobile';
-	import DocumentoDialogo from './DocumentoDialogo.svelte';
+	import type Camada from './documentos/Camada.svelte';
 	import { temJanelaAberta } from './janelas';
-	import RecadoDesfazer from './RecadoDesfazer.svelte';
 
 	interface Props {
 		dados: ProjectDetailData;
@@ -25,457 +22,241 @@
 
 	let { dados, podeEditar, onMudou }: Props = $props();
 
-	let recado = $state<ReturnType<typeof RecadoDesfazer> | null>(null);
+	let botao = $state<HTMLButtonElement | null>(null);
+	let campo = $state<HTMLInputElement | null>(null);
+	let expandida = $state(false);
+	let ModuloDaCamada = $state.raw<typeof Camada | null>(null);
+	let camada = $state<ReturnType<typeof Camada> | null>(null);
 
 	// Lidos uma vez: um envio pode terminar depois de a pessoa já ter ido para outro projeto.
 	const documentos = untrack(
 		() =>
 			new DocumentosDoProjeto({
 				projetoId: dados.project.id,
-				avisar: (texto, desfazer) => recado?.mostrar(texto, desfazer),
-				aoMudar: onMudou
+				aoMudar: onMudou,
+				guardarFalhas: true,
+				aoFalhar: anotarFalha,
+				gerarMiniatura: async (origem) =>
+					(await import('$lib/documentos/miniatura')).gerarMiniatura(origem),
+				avisar: (texto) => (camada?.estaAberta() ? camada.recados.avisar(texto) : flash.warning(texto)),
+				aoExcluir: (documento, desfazer) => camada?.recados.foiExcluido(documento, desfazer)
 			})
 	);
 	untrack(() => documentos.receber(dados.documentos ?? []));
 	$effect(() => documentos.receber(dados.documentos ?? []));
 
 	const lista = $derived(documentos.lista);
+	const quantos = $derived(lista.filter((d) => !d.enviando && !d.falha).length);
+	/** Quem só lê não tem o que fazer com nenhum documento: o botão nem aparece. */
+	const comBotao = $derived(podeEditar || lista.length > 0);
 
-	let abertoId = $state<number | null>(null);
-	const aberto = $derived(lista.find((d) => d.id === abertoId) ?? null);
-	let prateleira = $state<HTMLElement | null>(null);
-	let trazendo = $state(false);
-	let haAntes = $state(false);
-	let haDepois = $state(false);
+	let carregando: Promise<void> | null = null;
+	/** Baixa a camada uma vez. Se falhar (rede), a próxima chamada tenta de novo. */
+	function carregar(): Promise<void> {
+		carregando ??= import('./documentos/Camada.svelte')
+			.then(async (modulo) => {
+				ModuloDaCamada = modulo.default;
+				await tick();
+			})
+			.catch((erro: unknown) => {
+				carregando = null;
+				throw erro;
+			});
+		return carregando;
+	}
+	const adiantar = (): void => void carregar().catch(() => undefined);
 
-	/** Abre o documento; a menção na Observação chama por aqui. */
+	async function comCamada(usar: (aberta: ReturnType<typeof Camada>) => void): Promise<void> {
+		try {
+			await carregar();
+			if (camada) usar(camada);
+		} catch {
+			flash.warning('Não foi possível abrir os documentos. Tente de novo.');
+		}
+	}
+
+	/** Abre o documento citado na Observação, a partir da citação. */
 	export function abrir(id: number): void {
-		abertoId = id;
+		const citacoes = document.querySelectorAll<HTMLElement>(`.mencao[data-tipo="documento"][data-id="${id}"]`);
+		const clicada = [...citacoes].find((no) => no.matches(':hover, :focus')) ?? citacoes[0] ?? botao;
+		if (clicada) void comCamada((c) => c.abrirJanela(id, clicada));
 	}
 
-	async function fechar(): Promise<void> {
-		const id = abertoId;
-		abertoId = null;
-		await tick();
-		document.getElementById(`documento-${id}`)?.focus({ preventScroll: true });
+	function enviar(arquivos: Iterable<File>): void {
+		const novos = [...arquivos];
+		if (novos.length === 0) return;
+		void documentos.enviar(novos);
+		camada?.mostrarEnviados();
 	}
 
-	async function enviar(arquivos: Iterable<File>): Promise<void> {
-		const envio = documentos.enviar(arquivos);
-		await tick();
-		if (prateleira) prateleira.scrollLeft = 0;
-		await envio;
+	/** Falhas que ainda não foram ditas; as antigas continuam na lista, mas não contam de novo. */
+	let porAvisar: DocumentoNaTela[] = [];
+	let relogioDoAviso: ReturnType<typeof setTimeout> | undefined;
+	const JUNTAR_FALHAS_MS = 400;
+
+	function anotarFalha(documento: DocumentoNaTela): void {
+		porAvisar.push(documento);
+		clearTimeout(relogioDoAviso);
+		relogioDoAviso = setTimeout(avisarFalhas, JUNTAR_FALHAS_MS);
+	}
+
+	/** Com a prévia e a janela fechadas, a falha só é vista se for dita. */
+	function avisarFalhas(): void {
+		const falhas = porAvisar;
+		porAvisar = [];
+		if (falhas.length === 0 || camada?.estaAberta()) return;
+		const [primeira] = falhas;
+		flash.warning(
+			falhas.length > 1
+				? `${falhas.length} documentos não foram enviados.`
+				: `${primeira.nome}: ${primeira.falha?.detalhe}`
+		);
 	}
 
 	function escolher(evento: Event & { currentTarget: HTMLInputElement }): void {
-		const campo = evento.currentTarget;
-		void enviar([...(campo.files ?? [])]);
-		campo.value = ''; // o mesmo arquivo pode ser escolhido de novo
-	}
-
-	// --- Setas --------------------------------------------------------------------
-
-	function medirSetas(): void {
-		if (!prateleira) return void (haAntes = haDepois = false);
-		const { scrollLeft, scrollWidth, clientWidth } = prateleira;
-		haAntes = scrollLeft >= 4;
-		haDepois = scrollLeft <= scrollWidth - clientWidth - 4;
-	}
-
-	$effect(() => {
-		void lista;
-		void tick().then(medirSetas);
-	});
-
-	$effect(() => {
-		if (!prateleira) return;
-		const tamanho = new ResizeObserver(medirSetas);
-		tamanho.observe(prateleira);
-		return () => tamanho.disconnect();
-	});
-
-	function rolar(quanto: number): void {
-		if (prateleira) prateleira.scrollLeft += quanto;
+		const { currentTarget } = evento;
+		enviar([...(currentTarget.files ?? [])]);
+		currentTarget.value = ''; // o mesmo arquivo pode ser escolhido de novo
 	}
 
 	// --- Arrastar para a página -----------------------------------------------------
 
+	let trazendo = $state(false);
+	/** A prévia abriu por causa do arquivo: se ele for embora, ela fecha. */
+	let abertaPeloArquivo = false;
+
 	const aceita = (evento: DragEvent): boolean =>
-		podeEditar && !!evento.dataTransfer?.types.includes('Files') && !temJanelaAberta();
+		podeEditar &&
+		!!evento.dataTransfer?.types.includes('Files') &&
+		!temJanelaAberta((janela) => !!camada?.contem(janela));
 
 	function arrastar(evento: DragEvent): void {
 		if (evento.defaultPrevented || !aceita(evento)) return;
 		evento.preventDefault();
+		if (trazendo) return;
 		trazendo = true;
+		void comCamada((c) => {
+			if (!trazendo || c.estaAberta()) return;
+			abertaPeloArquivo = true;
+			c.abrirPrevia({ focar: false });
+		});
 	}
 
 	function sair(evento: DragEvent): void {
-		if (!evento.relatedTarget) trazendo = false; // saiu da janela, não de um elemento
+		if (evento.relatedTarget) return; // saiu de um elemento, não da janela do navegador
+		trazendo = false;
+		if (abertaPeloArquivo) camada?.fecharPrevia(false);
+		abertaPeloArquivo = false;
 	}
 
 	function soltar(evento: DragEvent): void {
-		trazendo = false;
+		trazendo = abertaPeloArquivo = false;
 		if (evento.defaultPrevented || !aceita(evento)) return;
 		evento.preventDefault();
-		void enviar([...(evento.dataTransfer?.files ?? [])]);
+		enviar([...(evento.dataTransfer?.files ?? [])]);
 	}
 </script>
 
 <svelte:window ondragover={arrastar} ondragleave={sair} ondrop={soltar} />
 
-{#snippet campoDeArquivo(rotulo?: string)}
-	<input type="file" multiple accept={ACEITA_NO_ANEXO} aria-label={rotulo} onchange={escolher} />
-{/snippet}
-
-{#snippet seta(rotulo: string, traco: string, quanto: number)}
+{#if comBotao}
 	<button
+		bind:this={botao}
 		type="button"
-		class="seta"
-		class:antes={quanto < 0}
-		aria-label={rotulo}
-		onclick={() => rolar(quanto)}
+		class="documentos"
+		class:apagado={quantos === 0}
+		aria-haspopup="dialog"
+		aria-expanded={expandida}
+		aria-label={quantos > 0 ? `Documentos, ${quantos}` : 'Documentos, nenhum'}
+		onpointerenter={adiantar}
+		onfocus={adiantar}
+		onclick={() => void comCamada((c) => c.alternarPrevia())}
 	>
-		<svg
-			width="14"
-			height="14"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="3"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			aria-hidden="true"><path d={traco} /></svg
-		>
+		<AppIcon id="anexo" size={14} />
+		Documentos
+		{#if quantos > 0}<b>{quantos}</b>{/if}
 	</button>
-{/snippet}
-
-<section class="celula" class:trazendo aria-labelledby="project-documentos-rotulo">
-	<div class="campo">
-		<div class="rotulo" id="project-documentos-rotulo">
-			<AppIcon id="anexo" size={13} />Documentos
-			{#if lista.length > 0}<em>{lista.length}</em>{/if}
-		</div>
-		{#if podeEditar && lista.length > 0}
-			<label class="adicionar">
-				<AppIcon id="criacao" size={13} /><span>Adicionar</span>{@render campoDeArquivo('Adicionar documento')}
-			</label>
-		{/if}
-
-		{#if lista.length > 0}
-			<div class="faixa">
-				<ul bind:this={prateleira} onscroll={medirSetas}>
-					{#each lista as d (d.id)}
-						<li class="doc" class:novo={d.novo} class:enviando={d.enviando} aria-busy={d.enviando}>
-							<button
-								type="button"
-								class="abre"
-								id="documento-{d.id}"
-								title={d.nome}
-								aria-label="{d.enviando ? 'Enviando' : 'Abrir'} {d.nome}, {NOME_DO_TIPO[tipoDe(d.nome)]}"
-								disabled={d.enviando}
-								onclick={() => abrir(d.id)}
-							>
-								<ArteDoDocumento documento={d} />
-								<span class="nome">
-									{#each nomeEmDuasLinhas(d.nome) as linha}<span>{linha}</span>{/each}
-								</span>
-							</button>
-							{#if !d.enviando}
-								<div class="acoes">
-									<a href={urlDeBaixar(d)} download={d.nome} title="Baixar" aria-label="Baixar {d.nome}">
-										{@html iconeDeTraco(TRACOS.baixar, 14)}
-									</a>
-									{#if d.pode_excluir}
-										<button
-											type="button"
-											title="Excluir"
-											aria-label="Excluir {d.nome}"
-											onclick={() => void documentos.excluir(d)}
-										>
-											{@html iconeDeTraco(TRACOS.lixo, 14)}
-										</button>
-									{/if}
-								</div>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-				{#if haAntes}{@render seta('Documentos anteriores', 'M15 5l-7 7 7 7', -276)}{/if}
-				{#if haDepois}{@render seta('Próximos documentos', 'M9 5l7 7-7 7', 276)}{/if}
-			</div>
-		{:else if podeEditar}
-			<div class="faixa">
-				<label class="solte">+&nbsp; Adicionar documento{@render campoDeArquivo()}</label>
-			</div>
-		{:else}
-			<p class="vazio">Nenhum documento enviado.</p>
-		{/if}
-	</div>
-</section>
-
-{#if aberto}
-	<DocumentoDialogo
-		documento={aberto}
-		onFechar={() => void fechar()}
-		onExcluir={(d) => void documentos.excluir(d)}
+	<input
+		bind:this={campo}
+		class="hidden"
+		type="file"
+		multiple
+		accept={ACEITA_NO_ANEXO}
+		aria-label="Adicionar documento"
+		onchange={escolher}
 	/>
 {/if}
 
-<RecadoDesfazer bind:this={recado} />
+{#if ModuloDaCamada && botao}
+	<ModuloDaCamada
+		bind:this={camada}
+		{documentos}
+		{podeEditar}
+		{botao}
+		{trazendo}
+		onAdicionar={() => campo?.click()}
+		onExpandir={(sim) => (expandida = sim)}
+	/>
+{/if}
 
 <style>
-	.celula {
-		container-type: inline-size;
-		position: relative;
-		min-width: 0;
-		background: var(--ds-color-surface-base);
-	}
-	.campo {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		flex-direction: column;
-		padding: 12px 16px 10px;
-	}
-	.rotulo {
-		display: flex;
-		flex: none;
+	/* Mesma caixa dos botões vizinhos ("Projetos Relacionados"). */
+	.documentos {
+		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		height: 16px;
-		color: var(--ds-color-text-muted);
-		font-size: 11px;
-		font-weight: 600;
-		letter-spacing: 0.06em;
-		line-height: 16px;
-		text-transform: uppercase;
-	}
-	.rotulo :global(svg),
-	.rotulo em {
-		color: var(--ds-color-text-brand);
-	}
-	.rotulo em {
-		margin-left: 2px;
-		font-size: 12px;
-		font-style: normal;
-		letter-spacing: 0;
-	}
-	.adicionar {
-		position: absolute;
-		right: 10px;
-		top: 7px;
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		height: 26px;
-		padding: 0 8px;
+		height: 38px;
+		padding: 0 12px;
+		border: 1px solid var(--ds-color-border-base);
 		border-radius: 6px;
-		color: var(--ds-color-text-brand);
-		font-size: 13px;
-		font-weight: 600;
-		cursor: pointer;
-	}
-	/* Coluna estreita: só o "+", senão o botão cobre o título e o número. */
-	@container (max-width: 270px) {
-		.adicionar span {
-			display: none;
-		}
-	}
-	.adicionar:hover {
-		background: var(--ds-color-primary-50);
-	}
-	input[type='file'] {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		opacity: 0;
-	}
-	label:has(input:focus-visible) {
-		outline: 2px solid var(--ds-color-primary-500);
-		outline-offset: 2px;
-	}
-
-	.faixa {
-		position: relative;
-		flex: 1;
-		min-height: 0;
-		margin: 5px -8px 0;
-	}
-	ul {
-		display: flex;
-		gap: 4px;
-		height: 100%;
-		padding: 0 4px;
-		overflow: auto hidden;
-		list-style: none;
-		scroll-behavior: smooth;
-		scrollbar-width: none;
-	}
-	ul::-webkit-scrollbar {
-		display: none;
-	}
-	.doc {
-		position: relative;
-		flex: none;
-		width: 88px;
-	}
-	.doc.novo {
-		animation: pousa 0.28s cubic-bezier(0.3, 1.4, 0.5, 1);
-	}
-	@keyframes pousa {
-		from {
-			opacity: 0;
-			transform: translateY(-10px) scale(0.92);
-		}
-	}
-	.doc.enviando .abre {
-		opacity: 0.5;
-		cursor: progress;
-	}
-	/* Coluna, e não bloco: o botão centraria o conteúdo na altura, e a seta ficaria fora do desenho. */
-	.abre {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		width: 100%;
-		height: 100%;
-		padding: 3px 4px 0;
-		border-radius: 8px;
-		text-align: center;
-	}
-	.doc:not(.enviando) .abre:hover,
-	.doc:focus-within .abre {
-		background: var(--ds-color-neutral-50);
-	}
-	.abre :global(.arte-do-documento) {
-		transition: transform 0.16s;
-	}
-	.doc:not(.enviando):hover :global(.arte-do-documento) {
-		transform: translateY(-2px);
-	}
-	.nome {
-		flex: none;
-		width: 100%;
-		height: 30px;
-		margin-top: 4px;
-		overflow: hidden;
+		background: var(--ds-color-surface-base);
 		color: var(--ds-color-text-primary);
-		font-size: 11.5px;
-		line-height: 15px;
-		white-space: nowrap;
-	}
-	.nome > span {
-		display: block;
-	}
-	.acoes {
-		position: absolute;
-		right: 2px;
-		top: 2px;
-		display: flex;
-		flex-direction: column;
-		border: 1px solid var(--ds-color-neutral-200);
-		border-radius: 7px;
-		background: var(--ds-color-surface-base);
-		box-shadow: 0 2px 6px rgb(28 30 33 / 0.14);
-		opacity: 0;
-		transition: opacity 0.12s;
-	}
-	.doc:hover .acoes,
-	.doc:focus-within .acoes {
-		opacity: 1;
-	}
-	.acoes > * {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		border-radius: 6px;
-		color: var(--ds-color-neutral-600);
-	}
-	.acoes > :hover {
-		background: var(--ds-color-neutral-100);
-		color: var(--ds-color-neutral-900);
-	}
-	.abre:focus-visible,
-	.acoes > :focus-visible {
-		outline: 2px solid var(--ds-color-primary-500);
-		outline-offset: -2px;
-	}
-
-	.solte {
-		position: relative;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: calc(100% - 4px);
-		margin: 1px 8px 0;
-		border: 1px dashed var(--ds-color-neutral-300);
-		border-radius: 8px;
-		color: var(--ds-color-text-brand);
 		font-size: 14px;
-		font-weight: 600;
-		cursor: pointer;
+		font-weight: 500;
+		white-space: nowrap;
+		transition:
+			background 0.12s,
+			border-color 0.12s;
 	}
-	.solte:hover {
+	.documentos:not([aria-expanded='true']):hover {
 		background: var(--ds-color-neutral-50);
 	}
-	.vazio {
-		margin: 4px 0 0;
-		padding: 4px 8px;
+	.documentos.apagado {
+		border-color: var(--ds-color-neutral-100);
+		background: transparent;
 		color: #686f76;
-		font-size: 14px;
-		line-height: 20px;
 	}
-	.trazendo::after {
-		content: 'Solte para enviar';
-		position: absolute;
-		inset: 6px;
-		z-index: 3;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: 2px dashed var(--ds-color-primary-600);
-		border-radius: 9px;
-		background: rgb(221 240 255 / 0.95);
-		color: var(--ds-color-primary-600);
-		font-size: 14px;
-		font-weight: 600;
-	}
-
-	.seta {
-		position: absolute;
-		right: -6px;
-		top: 28px;
-		z-index: 2;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		border: 1px solid var(--ds-color-neutral-200);
-		border-radius: 50%;
+	.documentos.apagado:not([aria-expanded='true']):hover {
+		border-color: var(--ds-color-neutral-200);
 		background: var(--ds-color-surface-base);
-		box-shadow: 0 2px 6px rgb(28 30 33 / 0.18);
+		color: var(--ds-color-text-primary);
 	}
-	.seta.antes {
-		right: auto;
-		left: -6px;
+	.documentos[aria-expanded='true'] {
+		border-color: var(--ds-color-neutral-300);
+		background: var(--ds-color-neutral-100);
+		color: var(--ds-color-text-primary);
 	}
-	.seta:focus-visible {
+	.documentos:focus-visible {
 		outline: 2px solid var(--ds-color-primary-500);
 		outline-offset: 2px;
 	}
-
+	b {
+		min-width: 20px;
+		margin-left: 2px;
+		padding: 1px 6px;
+		border-radius: 6px;
+		background: var(--ds-color-neutral-100);
+		color: var(--ds-color-primary-600);
+		font-size: 12px;
+		font-weight: 700;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.documentos[aria-expanded='true'] b {
+		background: var(--ds-color-surface-base);
+	}
 	@media (prefers-reduced-motion: reduce) {
-		.doc.novo {
-			animation: none;
-		}
-		ul {
-			scroll-behavior: auto;
-		}
-		.abre :global(.arte-do-documento),
-		.acoes {
+		.documentos {
 			transition: none;
 		}
 	}

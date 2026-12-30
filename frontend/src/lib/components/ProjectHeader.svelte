@@ -20,6 +20,7 @@
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import ProjectIcon from '$lib/components/ProjectIcon.svelte';
+	import ProjectOptionsMenu from '$lib/components/ProjectOptionsMenu.svelte';
 	import StateIcon from '$lib/components/StateIcon.svelte';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
 	import { PRIORIDADE_LABEL, SEM_PRIORIDADE, priorityIconId } from '$lib/utils/taskLabels';
@@ -63,8 +64,10 @@
 		/** Projeto finalizado: header inteiro vira somente leitura (reabrir só pelo botão). */
 		locked?: boolean;
 		onEditField: (field: HeaderField, value: string) => void;
-		/** Abre o modal "Compartilhar" (S4). Ausente = botão não aparece. */
+		/** Abre o modal "Compartilhar" (S4). Ausente = o item não aparece em Opções. */
 		onShare?: () => void;
+		/** Abre a gaveta do histórico. */
+		onHistory: () => void;
 	}
 
 	let {
@@ -76,7 +79,8 @@
 		fieldStates = {},
 		locked = false,
 		onEditField,
-		onShare
+		onShare,
+		onHistory
 	}: Props = $props();
 
 	// Gate autoritativo do servidor; ausente (release anterior) = negado.
@@ -504,12 +508,7 @@
 			{/if}
 		</div>
 		<div class="ph-header-actions">
-			{#if canShare}
-				<button type="button" class="ph-back-button" onclick={() => onShare?.()}>
-					<AppIcon id="convite" size={14} />
-					<span>Compartilhar</span>
-				</button>
-			{/if}
+			<ProjectOptionsMenu onShare={canShare ? onShare : undefined} {onHistory} />
 			<a href={`${base}/projetos`} class="ph-back-button">
 				<i class="fas fa-arrow-left" aria-hidden="true"></i>
 				<span>Voltar</span>
@@ -760,8 +759,8 @@
 		--ph-desc-box: calc(
 			var(--ph-desc-line) + 2 * var(--ph-desc-pad-y) + 2 * var(--ph-desc-border)
 		);
+		/* Sem recorte: o menu Opções pode passar da borda de baixo. */
 		position: relative;
-		overflow: hidden;
 		border-radius: 12px;
 		padding: 1.25rem 1.5rem;
 		color: var(--ds-color-on-brand-strong);
@@ -780,6 +779,7 @@
 		content: '';
 		position: absolute;
 		inset: 0;
+		border-radius: inherit;
 		background-image:
 			radial-gradient(circle at 20% 80%, var(--ds-color-on-brand-hover) 1px, transparent 1px),
 			radial-gradient(circle at 80% 20%, var(--ds-color-on-brand-hover) 1px, transparent 1px);
@@ -792,7 +792,7 @@
 
 	.ph-main-row {
 		position: relative;
-		z-index: 1;
+		z-index: 2; /* o menu Opções passa por cima dos chips */
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
