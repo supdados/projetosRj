@@ -15,7 +15,7 @@ export const AUTOMATICA = 'observacaoAutomatica';
 /** Mudança nas próprias colunas: o plugin não a corrige. */
 export const NAS_COLUNAS = 'colunas';
 
-export const Documento = Document.extend({ content: '(block+ | colunas)' });
+export const Documento = Document.extend({ content: '((block | table)+ | colunas)' });
 
 /** Sem parseHTML: texto copiado das colunas é colado como blocos comuns. */
 export const Colunas = Node.create({
@@ -25,7 +25,7 @@ export const Colunas = Node.create({
 });
 export const Coluna = Node.create({
 	name: 'coluna',
-	content: 'block+',
+	content: '(block | table)+',
 	isolating: true,
 	renderHTML: () => ['div', { class: 'coluna' }, 0]
 });

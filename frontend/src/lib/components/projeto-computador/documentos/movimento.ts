@@ -1,9 +1,11 @@
-/** A prévia cresce e vira janela, e o documento vai da miniatura para a mesa. E a volta. */
+/** A prévia cresce e vira janela, e o documento vai da miniatura para a mesa. */
 
 import type { Caixa } from '$lib/documentos/leitor/leitor.svelte';
 
 export const PESO = 'cubic-bezier(.25,.9,.25,1)';
 export const VOLTA = 'cubic-bezier(.35,0,.15,1)';
+/** A janela que veio da prévia sai no lugar, no ritmo em que a prévia sai. */
+const SAIR_MS = 160;
 export const calmo = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SOMBRA_DA_PREVIA = '0 0 0 1px rgba(28,30,33,.1),0 12px 32px rgba(28,30,33,.16)';
@@ -68,6 +70,17 @@ export class Movimento {
 		this.#ativas.push(relogio);
 		// O fim de um movimento já trocado por outro não pode encerrar o novo.
 		relogio.onfinish = () => this.#ativas.includes(relogio) && this.terminar();
+	}
+
+	/** Tudo se apaga onde está, mesmo no meio da abertura. */
+	sumir(janela: HTMLElement | null, fim: () => void): void {
+		const parada = !this.andando;
+		this.#ativas.forEach((animacao) => animacao.pause());
+		const opcoes = { easing: 'ease-in' };
+		this.animar(this.#tela, [{ opacity: 1 }, { opacity: 0 }], SAIR_MS, opcoes);
+		const recuo = [{ transform: 'none' }, { transform: 'scale(.985)' }];
+		if (parada) this.animar(janela, recuo, SAIR_MS, opcoes);
+		this.comecar(SAIR_MS, fim);
 	}
 
 	/** Uma cópia da miniatura vai de um lugar ao outro, por cima de tudo. */

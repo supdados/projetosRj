@@ -1,6 +1,7 @@
 /**
  * A passagem entre a prévia e a janela: a moldura cresce, as partes da janela aparecem e o documento
- * vai do papel da prévia para a mesa do leitor. Na volta, tudo ao contrário e mais depressa.
+ * vai do papel da prévia para a mesa do leitor. A janela que nasceu de uma citação volta para ela,
+ * mais depressa; a que veio da prévia só some (`Movimento.sumir`).
  */
 
 import type { Caixa, Leitor } from '$lib/documentos/leitor/leitor.svelte';
@@ -92,15 +93,11 @@ function abrir({ mov, menor, previa, janela, partes, veu, palco }: Passagem): vo
 	mov.animar(palco, [{ backgroundColor: '#fff' }, {}], 260, { easing: 'ease-out' });
 }
 
-function voltar({ mov, menor, previa, janela, partes, veu, casca, palco }: Passagem): void {
+function voltar({ mov, menor, janela, partes, veu, casca, palco }: Passagem): void {
 	mov.moldura(janela, menor, false, FECHAR_MS, VOLTA);
 	mov.animar(veu, aparecer(false), FECHAR_MS, { easing: 'ease-in' });
 	for (const parte of partes) mov.animar(parte, aparecer(false), 70, { easing: 'linear' });
 	mov.animar(palco, [{}, { backgroundColor: '#fff' }], FECHAR_MS * 0.8, { easing: 'ease-in' });
-	if (previa) {
-		mov.animar(previa, [{ opacity: 0 }, ...aparecer(true)], FECHAR_MS, { easing: 'linear' });
-		return;
-	}
 	const quadros = [{ opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.75 }, { opacity: 0 }];
 	for (const no of [janela, casca]) mov.animar(no, quadros, FECHAR_MS, { easing: 'linear' });
 }

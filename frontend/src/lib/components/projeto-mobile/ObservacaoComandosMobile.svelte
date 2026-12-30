@@ -1,12 +1,18 @@
+<script lang="ts" module>
+	/** O que está aberto por cima da barra. */
+	export type PainelDaBarra = 'cor' | 'tabela' | 'grade' | null;
+</script>
+
 <script lang="ts">
 	/**
 	 * Comandos do texto da Observação no celular: a barra logo acima do teclado (rola para o lado) e,
-	 * em "Cor", o painel de cores por cima dela. Desfazer e Refazer ficam no cabeçalho da tela.
+	 * em "Cor", o painel de cores por cima dela. "Tabela" abre a grade do tamanho da nova
+	 * ou, com o cursor numa tabela, o que se faz com ela. Desfazer e Refazer ficam no cabeçalho da tela.
 	 *
 	 * O toque nunca tira o cursor do texto (`mousedown` impedido): sem isso o teclado fecharia.
 	 *
 	 * Exemplo:
-	 *   <ObservacaoComandosMobile {editor} {estado} bind:coresAbertas />
+	 *   <ObservacaoComandosMobile {editor} {estado} bind:painel />
 	 */
 	import {
 		COMANDOS,
@@ -18,15 +24,18 @@
 		type ComandoDaBarra
 	} from '$lib/observacao/comandos';
 	import type { EditorDaObservacao, EstadoDoTexto } from '$lib/observacao/editor/criarEditor';
+	import GradeDaTabela from '$lib/observacao/GradeDaTabela.svelte';
+	import MenuDaTabela from '$lib/observacao/MenuDaTabela.svelte';
+	import type { AcaoDaTabela, TamanhoDaTabela } from '$lib/observacao/tabela';
 
 	interface Props {
 		/** `null` enquanto o editor carrega. */
 		editor: EditorDaObservacao | null;
 		estado: EstadoDoTexto | null;
-		coresAbertas: boolean;
+		painel: PainelDaBarra;
 	}
 
-	let { editor, estado, coresAbertas = $bindable() }: Props = $props();
+	let { editor, estado, painel = $bindable() }: Props = $props();
 
 	const NA_BARRA = [
 		'titulo',
@@ -36,7 +45,8 @@
 		'lista',
 		'numerada',
 		'caixinhas',
-		'mencionar'
+		'mencionar',
+		'tabela'
 	] as const;
 	type ComandoDoCelular = (typeof NA_BARRA)[number];
 	const naBarra = (acao: ComandoDaBarra): acao is ComandoDoCelular =>
@@ -62,34 +72,63 @@
 	function aceso(acao: ComandoDoCelular): boolean | undefined {
 		if (acao === 'mencionar') return undefined;
 		if (acao === 'cor') return Boolean(estado?.cor || estado?.marca);
+		if (acao === 'tabela') return Boolean(estado?.tabela);
 		return estado?.[acao] ?? false;
+	}
+
+	/** Célula de tabela não tem título nem lista. */
+	const SO_FORA_DA_TABELA: readonly ComandoDoCelular[] = ['titulo', 'lista', 'numerada', 'caixinhas'];
+	const impedido = (acao: ComandoDoCelular): boolean =>
+		Boolean(estado?.tabela) && SO_FORA_DA_TABELA.includes(acao);
+
+	/** O painel que o botão abre; `null` nos que agem na hora. */
+	function painelDo(acao: ComandoDoCelular): PainelDaBarra {
+		if (acao === 'cor') return 'cor';
+		if (acao !== 'tabela') return null;
+		return estado?.tabela ? 'tabela' : 'grade';
 	}
 
 	function tocar(acao: ComandoDoCelular): void {
 		if (!editor) return;
-		if (acao === 'cor') {
+		if (acao === 'cor' || acao === 'tabela') {
+			const seu = painelDo(acao);
 			editor.focar('atual');
-			coresAbertas = !coresAbertas;
+			painel = painel === seu ? null : seu;
 			return;
 		}
-		coresAbertas = false;
-		editor.executar(acao);
+		painel = null;
+		if (!impedido(acao)) editor.executar(acao);
 	}
 
 	function pintar(marca: 'corTexto' | 'marcaTexto', cor: string): void {
 		editor?.pintar(marca, cor);
-		coresAbertas = false;
+		painel = null;
 	}
+
+	function mudarTabela(acao: AcaoDaTabela): void {
+		editor?.mudarTabela(acao);
+		painel = null;
+	}
+
+	function criarTabela(tamanho: TamanhoDaTabela): void {
+		painel = null;
+		editor?.criarTabela(tamanho);
+	}
+
+	// O cursor entrou numa tabela, ou saiu dela, com o painel do outro caso aberto.
+	$effect(() => {
+		if (painel === (estado?.tabela ? 'grade' : 'tabela')) painel = null;
+	});
 
 	function tirarCor(): void {
 		editor?.tirarCor();
-		coresAbertas = false;
+		painel = null;
 	}
 
 	const segurarFoco = (evento: MouseEvent): void => evento.preventDefault();
 </script>
 
-{#if coresAbertas}
+{#if painel === 'cor'}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div class="cores obs-cor" role="group" aria-label="Cor" onmousedown={segurarFoco}>
 		<div role="group" aria-label="Cor do texto">
@@ -114,6 +153,24 @@
 		</div>
 		<button type="button" class="sem-cor" onclick={tirarCor}>Sem cor</button>
 	</div>
+{:else if painel === 'tabela'}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="cores" onmousedown={segurarFoco}>
+		<MenuDaTabela
+			celular
+			tamanho={estado?.tabela ?? null}
+			onAcao={mudarTabela}
+			onFechar={() => {
+				painel = null;
+				editor?.focar('atual');
+			}}
+		/>
+	</div>
+{:else if painel === 'grade'}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="cores" onmousedown={segurarFoco}>
+		<GradeDaTabela celular onEscolher={criarTabela} onFechar={() => (painel = null)} />
+	</div>
 {/if}
 
 <!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -131,7 +188,8 @@
 		<button
 			type="button"
 			aria-pressed={aceso(acao)}
-			aria-expanded={acao === 'cor' ? coresAbertas : undefined}
+			aria-disabled={impedido(acao) || undefined}
+			aria-expanded={painelDo(acao) ? painel === painelDo(acao) : undefined}
 			onclick={() => tocar(acao)}
 		>
 			{@html acao === 'cor' ? iconeDaCor(estado?.cor ?? null, 22) : iconeDeTraco(TRACOS[acao], 22)}
@@ -247,6 +305,9 @@
 		font-size: 19px;
 		font-style: normal;
 		font-weight: 700;
+	}
+	button[aria-disabled='true'] {
+		opacity: 0.4;
 	}
 	.cores .sem-cor {
 		width: 100%;

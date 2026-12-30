@@ -19,6 +19,9 @@
 		{ acao: 'caixinhas', nome: 'Checklist', traco: TRACOS.checklist }
 	] as const;
 
+	/** Célula de tabela não tem lista. */
+	const acoes = $derived(estado.tabela ? ACOES.slice(0, 1) : ACOES);
+
 	let barra = $state<HTMLElement | null>(null);
 	/** Enquanto o botão do mouse está apertado, a seleção ainda está sendo feita. */
 	let apertado = $state(false);
@@ -72,7 +75,7 @@
 	style:top="{lugar.y}px"
 	onmousedown={(e) => e.preventDefault()}
 >
-	{#each ACOES as { acao, nome, traco } (acao)}
+	{#each acoes as { acao, nome, traco } (acao)}
 		<button
 			type="button"
 			title={nome}

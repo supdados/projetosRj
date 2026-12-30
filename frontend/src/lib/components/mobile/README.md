@@ -674,6 +674,7 @@ O que é comum ao computador mora em `$lib/observacao` e `$lib/documentos`; aqui
   do título abre a tela cheia. Vazia: "Nenhuma observação registrada." para quem edita; para os outros a seção some.
 - **`ObservacaoTelaCheia`** (z-index 1040, fora de `AbasDeslizantes`: o `transform` das abas prende o fixo): "Desfazer",
   "Refazer" e "Concluir" no alto, o texto, a faixa do SEI ou a lista do "@", e `ObservacaoComandosMobile` colada ao teclado.
+  "Tabela" na barra abre a grade do tamanho (`GradeDaTabela`); com o cursor numa tabela, abre o painel de incluir e apagar, como o de "Cor".
   Quem só lê vê o texto e "Concluir". Texto pronto abre para ler; em branco, já com o teclado. O editor só é baixado
   aqui, depois do toque: `anteciparTeclado()` no toque e `entregarFocoAoCampo()` quando ele chega. A altura segue o
   `visualViewport`, e a página de trás sai do layout (`hidden`) enquanto a tela a cobre.

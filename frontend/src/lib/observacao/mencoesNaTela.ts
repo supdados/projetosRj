@@ -49,7 +49,7 @@ export function destacarMencao(raiz: ParentNode, ref: RefDaMencao): boolean {
  */
 export function fimDoTexto(raiz: ParentNode): number {
 	const cheios = [...raiz.querySelectorAll('.obs-rica>:not(.colunas), .coluna>*')].filter(
-		(e) => e.textContent?.trim() || e.matches('ul,ol')
+		(e) => e.textContent?.trim() || e.matches('ul,ol,.tabela')
 	);
 	return Math.max(0, ...cheios.map((e) => e.getBoundingClientRect().bottom));
 }

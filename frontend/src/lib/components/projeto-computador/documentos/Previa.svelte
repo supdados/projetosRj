@@ -69,13 +69,13 @@
 	export const lixeira = (id: number): HTMLElement | null =>
 		itemDe(id)?.querySelector('.excluir') ?? null;
 
-	export function mostrar(animada = true): void {
+	export function mostrar(): void {
 		saida?.cancel();
 		aberta = true;
 		onExpandir(true);
 		flushSync(); // escondida, a caixa não aceita foco
 		posicionar();
-		if (!animada || calmo()) return;
+		if (calmo()) return;
 		no?.animate(
 			[
 				{ opacity: 0, transform: 'translateY(-6px) scale(.94)' },
@@ -101,7 +101,7 @@
 		);
 	}
 
-	/** Onde está a miniatura, se estiver à vista: é de lá que o documento sai e para lá que volta. */
+	/** Onde está a miniatura, se estiver à vista: é de lá que o documento sai. */
 	export function papelDe(id: number): DOMRect | null {
 		const papel = itemDe(id)?.querySelector('.papel')?.getBoundingClientRect();
 		const area = rolo?.getBoundingClientRect();

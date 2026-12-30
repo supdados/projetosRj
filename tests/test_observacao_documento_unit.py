@@ -3,9 +3,12 @@
 import pytest
 
 from services.observacao_documento import (
+    COLUNAS_DA_TABELA_MAX,
     LIMITE_BYTES,
+    LINHAS_DA_TABELA_MAX,
     MENSAGEM_GRANDE_DEMAIS,
     MENSAGEM_NAO_RECONHECIDO,
+    MENSAGEM_TABELA_GRANDE,
     DocumentoInvalido,
     compactar_documento,
     serializar_documento,
@@ -54,11 +57,38 @@ def _colunas(*colunas: list[dict]) -> dict:
     }
 
 
+def _celula(*inline: dict, tipo: str = "tableCell") -> dict:
+    return {"type": tipo, "content": [_paragrafo(*inline) if inline else _VAZIO]}
+
+
+def _tabela(*linhas: list[dict]) -> dict:
+    return {
+        "type": "table",
+        "content": [{"type": "tableRow", "content": celulas} for celulas in linhas],
+    }
+
+
 def _recusado(bruto: object) -> str:
     with pytest.raises(DocumentoInvalido) as erro:
         validar_documento(bruto)
     return str(erro.value)
 
+
+_VAZIO = {"type": "paragraph"}
+TABELA = _tabela(
+    [
+        _celula(_texto("Etapa"), tipo="tableHeader"),
+        _celula(_texto("Prazo"), tipo="tableHeader"),
+    ],
+    [
+        _celula(_mencao("etapa", "7", "Protótipo")),
+        _celula(
+            _texto("dia 1", {"type": "bold"}), {"type": "hardBreak"}, _texto("ou 2")
+        ),
+    ],
+    [_celula(), _celula()],
+    [_celula(), _celula(_texto("fim"))],
+)
 
 COMPLETO = _doc(
     _colunas(
@@ -296,3 +326,74 @@ def test_texto_antigo_normaliza_quebra_do_windows():
 @pytest.mark.parametrize("vazio", [None, "", " \n "])
 def test_texto_vazio_nao_vira_documento(vazio):
     assert texto_para_documento(vazio) is None
+
+
+# ── Tabela ───────────────────────────────────────────────────────────────────
+
+
+def test_tabela_passa_igual_solta_e_dentro_de_coluna():
+    solta = _doc(TABELA, _paragrafo(_texto("depois")))
+    em_coluna = _doc(_colunas([TABELA], [_paragrafo(_texto("lado"))]))
+    assert validar_documento(solta) == solta
+    assert validar_documento(em_coluna) == em_coluna
+
+
+def test_tabela_perde_atributos_da_celula():
+    celula = {**_celula(_texto("a")), "attrs": {"colspan": 3, "style": "x"}}
+    assert validar_documento(_doc(_tabela([celula]))) == _doc(
+        _tabela([_celula(_texto("a"))])
+    )
+
+
+def test_tabela_so_com_celulas_vazias_nao_e_observacao_vazia():
+    doc = _doc(_tabela([_celula(), _celula()]))
+    assert validar_documento(doc) == doc
+    assert texto_da_observacao(doc) == ""
+
+
+@pytest.mark.parametrize(
+    "tabela",
+    [
+        {"type": "table"},
+        _tabela([]),
+        _tabela([_celula(), _celula()], [_celula()]),
+        {"type": "table", "content": [_celula()]},
+        _tabela([_paragrafo(_texto("x"))]),
+        _tabela([{"type": "tableCell"}]),
+        _tabela([{"type": "tableCell", "content": [_VAZIO, _VAZIO]}]),
+        _tabela([{"type": "tableCell", "content": [TABELA]}]),
+        _tabela(
+            [
+                {
+                    "type": "tableCell",
+                    "content": [{"type": "bulletList", "content": [_item(_VAZIO)]}],
+                }
+            ]
+        ),
+        _item(TABELA),
+        {"type": "bulletList", "content": [_item(_VAZIO, TABELA)]},
+        _celula(_texto("solta")),
+    ],
+)
+def test_recusa_tabela_fora_do_esquema(tabela):
+    assert _recusado(_doc(tabela)) == MENSAGEM_NAO_RECONHECIDO
+
+
+def test_limite_de_linhas_e_colunas_da_tabela():
+    linha = [_celula()]
+    no_limite = _tabela(*[linha] * LINHAS_DA_TABELA_MAX)
+    assert validar_documento(_doc(no_limite)) == _doc(no_limite)
+    largas = _tabela([_celula()] * COLUNAS_DA_TABELA_MAX)
+    assert validar_documento(_doc(largas)) == _doc(largas)
+    for grande in (
+        _tabela(*[linha] * (LINHAS_DA_TABELA_MAX + 1)),
+        _tabela([_celula()] * (COLUNAS_DA_TABELA_MAX + 1)),
+    ):
+        assert _recusado(_doc(grande)) == MENSAGEM_TABELA_GRANDE
+
+
+def test_texto_da_tabela_tem_uma_linha_por_linha():
+    doc = _doc(_paragrafo(_texto("antes")), TABELA, _paragrafo(_texto("depois")))
+    assert texto_da_observacao(doc) == (
+        "antes\nEtapa | Prazo\nProtótipo | dia 1 ou 2\n\n | fim\ndepois"
+    )

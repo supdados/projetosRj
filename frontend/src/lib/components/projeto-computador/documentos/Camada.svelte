@@ -13,6 +13,7 @@
 	import type { Acoes, Pergunta } from './acoes';
 	import './base.css';
 	import Confirma from './Confirma.svelte';
+	import { focarSemRolar } from './focarSemRolar';
 	import Janela from './Janela.svelte';
 	import { Movimento, calmo } from './movimento';
 	import { combina } from './nomes';
@@ -101,6 +102,7 @@
 
 	export function abrirPrevia({ focar = true } = {}): void {
 		if (modo !== 'fechado') return;
+		mov?.terminar(); // a janela ainda pode estar saindo
 		modo = 'previa';
 		flushSync();
 		previa?.mostrar();
@@ -197,48 +199,44 @@
 		mov.comecar(ABRIR_MS, fim);
 	}
 
+	/** Fecha tudo, também quando a janela veio da prévia: quem lê na maior não quer a menor depois. */
 	function fecharJanela(): void {
 		if (!mov || modo !== 'janela') return;
 		confirma?.fechar(false);
-		const lido = aberto;
-		const paraPrevia = origem === 'previa';
-		ultimo = lido?.id ?? null;
-		modo = paraPrevia ? 'previa' : 'fechado';
-		if (!paraPrevia) busca = '';
+		ultimo = aberto?.id ?? null;
+		modo = 'fechado';
 		const fim = (): void => {
 			indo = false;
 			soltarLeitor();
 			descobrir();
 			previa?.viajar(undefined);
-			abertoId = abertoId === ultimo && modo === 'previa' ? abertoId : null;
-			esquecerSumidos();
-			if (modo === 'fechado') leitor.abre(null);
-			devolverFoco(paraPrevia, lido);
+			previa?.esconder(false);
+			busca = '';
+			ler(null);
+			devolverFoco();
 		};
-		if (mov.andando) return mov.inverter(fim);
+		const daPrevia = origem === 'previa';
+		if (mov.andando && !daPrevia) return mov.inverter(fim);
 		indo = true;
 		flushSync();
-		if (paraPrevia) {
-			previa?.mostrar(false);
-			if (lido) previa?.mostrarItem(lido.id);
-		}
 		if (calmo()) return fim();
-		animarJanela(false, lido, (paraPrevia && lido && previa?.papelDe(lido.id)) || null);
+		if (daPrevia) return mov.sumir(janela?.elemento() ?? null, fim);
+		animarJanela(false, aberto, null);
 		mov.comecar(FECHAR_MS, fim);
 	}
 
-	function devolverFoco(paraPrevia: boolean, lido: DocumentoNaTela | null): void {
-		if (paraPrevia) return previa?.focar(lido?.id);
-		const citacao = origem === 'previa' ? null : origem;
-		const editor = citacao?.closest<HTMLElement>('[contenteditable="true"]');
+	function devolverFoco(): void {
+		if (origem === 'previa') return botao.focus({ preventScroll: true });
+		const citacao = origem;
+		const editor = citacao.closest<HTMLElement>('[contenteditable="true"]');
 		for (const alvo of [citacao, focoAntes, editor, botao]) {
 			if (!(alvo instanceof HTMLElement) || alvo === document.body || !alvo.isConnected) continue;
-			alvo.focus({ preventScroll: true });
+			focarSemRolar(alvo);
 			if (document.activeElement === alvo) return;
 		}
 	}
 
-	/** A janela cresce da prévia (ou da citação) até o lugar dela, ou faz a volta. */
+	/** A janela cresce da prévia (ou da citação) até o lugar dela, ou volta para a citação. */
 	function animarJanela(abrindo: boolean, alvo: DocumentoNaTela | null, papel: DOMRect | null): void {
 		const no = janela?.elemento();
 		if (!mov || !no || !janela) return;
@@ -284,11 +282,9 @@
 		void documentos.excluir(alvo);
 		flushSync();
 		if (modo === 'janela') {
-			if (eraAberto && proximo) ler(proximo.id);
-			janela?.focar();
-			if (proximo) return;
-			origem = 'previa';
-			return fecharJanela();
+			if (eraAberto) ler(proximo?.id ?? null);
+			// Sem mais nenhum, ela fica aberta: é nela que está o "Desfazer".
+			return janela?.focar();
 		}
 		if (eraAberto) ler(null);
 		previa?.focar(proximo?.id);

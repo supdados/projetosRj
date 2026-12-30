@@ -12,6 +12,7 @@ import type { ItemDeMencao, NoObservacao } from '../tipos';
 import { Coluna, Colunas, ComportamentoColunas, Documento } from './colunas';
 import { formatos } from './formatos';
 import { Mencao, Sugestao, type OpcoesDaMencao, type OpcoesDaSugestao } from './mencao';
+import { Celula, CelulaDeTitulo, ComportamentoTabela, LinhaDaTabela, Tabela } from './tabela';
 
 export interface OpcoesDasExtensoes {
 	itens: () => readonly ItemDeMencao[];
@@ -26,6 +27,11 @@ export function extensoes({ itens, expandida, mencao, sugestao }: OpcoesDasExten
 		Colunas,
 		Coluna,
 		ComportamentoColunas.configure({ expandida }),
+		Tabela,
+		LinhaDaTabela,
+		Celula,
+		CelulaDeTitulo,
+		ComportamentoTabela.configure({ expandida, celular: sugestao.celular ?? false }),
 		Paragraph,
 		Text,
 		Bold,
@@ -43,15 +49,4 @@ export function extensoes({ itens, expandida, mencao, sugestao }: OpcoesDasExten
 		Mencao.configure({ itens, ...mencao }),
 		Sugestao.configure({ itens, ...sugestao })
 	];
-}
-
-/** O Google Docs embrulha tudo num `<b>` que não é negrito. */
-export function semNegritoFalso(html: string): string {
-	const pagina = new DOMParser().parseFromString(html, 'text/html');
-	pagina.querySelectorAll('b[style*="font-weight"]').forEach((b) => {
-		if (/font-weight:\s*(normal|400)/.test(b.getAttribute('style') ?? '')) {
-			b.replaceWith(...b.childNodes);
-		}
-	});
-	return pagina.body.innerHTML;
 }

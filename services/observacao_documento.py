@@ -27,10 +27,17 @@ LIMITE_BYTES = 60_000
 NIVEIS_MAXIMOS = 40
 NOME_DA_MENCAO_MAX = 300
 ID_DA_MENCAO_MAX = 510
+#: Os mesmos do editor (``$lib/observacao/tabela.ts``).
+LINHAS_DA_TABELA_MAX = 200
+COLUNAS_DA_TABELA_MAX = 20
 
 MENSAGEM_NAO_RECONHECIDO = "A observação tem um conteúdo que o sistema não reconhece."
 MENSAGEM_GRANDE_DEMAIS = (
     "A observação passou do tamanho máximo. Reduza o texto para salvar."
+)
+MENSAGEM_TABELA_GRANDE = (
+    f"A tabela pode ter até {LINHAS_DA_TABELA_MAX} linhas"
+    f" e {COLUNAS_DA_TABELA_MAX} colunas."
 )
 
 _CORES_DA_MARCA: dict[str, frozenset[str]] = {
@@ -38,6 +45,7 @@ _CORES_DA_MARCA: dict[str, frozenset[str]] = {
     "marcaTexto": frozenset({"amarelo", "verde", "azul", "rosa"}),
 }
 _MARCAS_SIMPLES = frozenset({"bold", "italic"})
+_CELULAS = frozenset({"tableHeader", "tableCell"})
 
 _NUMERO = "[1-9][0-9]{0,9}"
 # Só formato e tamanho: se o item existe, e se quem lê pode vê-lo, é resolvido na
@@ -89,7 +97,7 @@ def validar_documento(bruto: object) -> NoDoDocumento | None:
     if len(filhos) == 1 and _tipo(filhos[0]) == "colunas":
         conteudo = [_colunas(filhos[0])]
     else:
-        conteudo = [_bloco(filho) for filho in filhos]
+        conteudo = [_bloco_ou_tabela(filho) for filho in filhos]
     doc: NoDoDocumento = {"type": "doc", "content": conteudo}
     return None if _sem_conteudo(doc) else doc
 
@@ -198,8 +206,42 @@ def _coluna(bruto: object) -> NoDoDocumento:
         raise DocumentoInvalido(MENSAGEM_NAO_RECONHECIDO)
     return {
         "type": "coluna",
-        "content": [_bloco(filho) for filho in _filhos_obrigatorios(bruto)],
+        "content": [_bloco_ou_tabela(filho) for filho in _filhos_obrigatorios(bruto)],
     }
+
+
+def _bloco_ou_tabela(bruto: object) -> NoDoDocumento:
+    """Tabela só existe solta no texto: nunca em item de lista nem noutra tabela."""
+    return _tabela(bruto) if _tipo(bruto) == "table" else _bloco(bruto)
+
+
+def _tabela(bruto: dict[str, object]) -> NoDoDocumento:
+    linhas = _filhos_obrigatorios(bruto)
+    if len(linhas) > LINHAS_DA_TABELA_MAX:
+        raise DocumentoInvalido(MENSAGEM_TABELA_GRANDE)
+    remontadas = [_linha_da_tabela(linha) for linha in linhas]
+    # Linha com célula a menos ou a mais desalinharia a tabela em toda tela.
+    if len({len(linha["content"]) for linha in remontadas}) != 1:
+        raise DocumentoInvalido(MENSAGEM_NAO_RECONHECIDO)
+    return {"type": "table", "content": remontadas}
+
+
+def _linha_da_tabela(bruto: object) -> NoDoDocumento:
+    if _tipo(bruto) != "tableRow":
+        raise DocumentoInvalido(MENSAGEM_NAO_RECONHECIDO)
+    celulas = _filhos_obrigatorios(bruto)
+    if len(celulas) > COLUNAS_DA_TABELA_MAX:
+        raise DocumentoInvalido(MENSAGEM_TABELA_GRANDE)
+    return {"type": "tableRow", "content": [_celula(celula) for celula in celulas]}
+
+
+def _celula(bruto: object) -> NoDoDocumento:
+    """Um parágrafo só; mesclagem não existe, e o atributo dela é descartado."""
+    tipo = _tipo(bruto)
+    filhos = _filhos(bruto) if tipo in _CELULAS else []
+    if len(filhos) != 1 or _tipo(filhos[0]) != "paragraph":
+        raise DocumentoInvalido(MENSAGEM_NAO_RECONHECIDO)
+    return {"type": tipo, "content": [_paragrafo(filhos[0])]}
 
 
 def _bloco(bruto: object) -> NoDoDocumento:
@@ -370,7 +412,19 @@ def _linhas(bloco: NoDoDocumento) -> list[str]:
         return _linhas_dos_itens(
             itens, lambda _posicao, item: "[x] " if item["attrs"]["checked"] else "[ ] "
         )
+    if bloco["type"] == "table":
+        return [_texto_da_linha(linha) for linha in itens]
     return "".join(_texto_do_inline(item) for item in itens).split("\n")
+
+
+def _texto_da_linha(linha: NoDoDocumento) -> str:
+    """Uma linha de texto por linha da tabela: ``"Etapa | Prazo"``.
+
+    Linha toda vazia vira linha em branco, sem separadores soltos.
+    """
+    celulas = [" ".join(_linhas(celula["content"][0])) for celula in linha["content"]]
+    limpas = [celula.strip() for celula in celulas]
+    return " | ".join(limpas).rstrip() if any(limpas) else ""
 
 
 def _linhas_dos_itens(

@@ -2,7 +2,7 @@
 	/**
 	 * A Observação do projeto no computador. Fechada, mostra a leitura com degradê no fim quando o
 	 * texto não cabe; clicar carrega o editor e põe o cursor no lugar do clique. Expandida, o mesmo
-	 * campo cobre o cartão inteiro, com a barra de comandos e uma ou duas colunas.
+	 * campo cobre o cartão inteiro, com uma ou duas colunas e a barra de comandos no pé.
 	 *
 	 * O campo é absoluto dentro da célula: a altura vem da coluna de Links, e nada do que se escreve
 	 * aqui empurra o resto da página.
@@ -21,9 +21,11 @@
 	import type { DocObservacao, ObservacaoSalva, RefDaMencao } from '$lib/observacao/tipos';
 	import { flash } from '$lib/stores/flash';
 	import type { ProjectDetailData } from '$lib/types/projectDetail';
+	import { destinoNaPagina } from './destinoDaMencao';
 	import { temJanelaAberta } from './janelas';
 	import ObservacaoBarraFlutuante from './ObservacaoBarraFlutuante.svelte';
 	import ObservacaoComandos from './ObservacaoComandos.svelte';
+	import { rolagemParaMostrar } from './mostrarCartao';
 	import { guardarPreferencia, lerPreferencia } from './preferenciaDeColunas';
 	import { selecionarTrecho, trechoSelecionado } from './selecaoDoTexto';
 
@@ -62,7 +64,8 @@
 	/** Continua ligado até a animação de voltar acabar. */
 	let cobrindo = $state(false);
 	let temMais = $state(false);
-	let topoDaBarra = $state(0);
+	/** Fora da animação de expandir e de voltar. */
+	let assentada = $state(false);
 
 	let celula = $state<HTMLElement | null>(null);
 	let campo = $state<HTMLElement | null>(null);
@@ -238,7 +241,7 @@
 	}
 
 	async function irParaMencao(ref: RefDaMencao): Promise<void> {
-		if (expandida) {
+		if (expandida && destinoNaPagina(ref.tipo)) {
 			editor?.desfocar();
 			await expandir(false);
 		}
@@ -273,14 +276,16 @@
 	async function expandir(sim: boolean): Promise<void> {
 		if (sim === expandida || !cartao) return;
 		expandida = sim;
+		assentada = false;
 		comandos?.fecharMenu();
+		let coube = true;
 		cobrirOResto(sim);
 		if (sim) {
-			topoDaBarra = alturaCoberta();
 			cobrindo = true;
 			flushSync();
 			porColunas();
 			editor?.focar('atual');
+			coube = mostrarCartao();
 			await animar(true);
 		} else {
 			await animar(false);
@@ -293,7 +298,8 @@
 		if (sim !== expandida || !vivo || !rolo) return;
 		if (!sim && !editor?.focado) rolo.scrollTop = 0;
 		else mostrarCursor();
-		if (sim) mostrarOAlto();
+		assentada = sim;
+		if (!coube) mostrarOAlto();
 		medirFim();
 	}
 
@@ -346,9 +352,35 @@
 		return alto + (document.querySelector('.project-compact-header.is-visible') ? alturaCoberta() : 0);
 	}
 
+	/** Rola a página só o que falta para ver o cartão inteiro, com a barra do pé; `false` se não cabe. */
+	function mostrarCartao(): boolean {
+		const pagina = celula?.closest('main');
+		if (!pagina || !cartao) return false;
+		const area = pagina.getBoundingClientRect().top;
+		const { top, bottom } = cartao.getBoundingClientRect();
+		const cabecalho = document.querySelector('.project-header')?.getBoundingClientRect().bottom;
+		const medidas = {
+			topo: top,
+			fim: bottom,
+			area,
+			janela: innerHeight,
+			fimDoResumo: area + alturaCoberta(),
+			fimDoCabecalho: cabecalho ?? area,
+			rolado: pagina.scrollTop,
+			aRolar: pagina.scrollHeight - pagina.clientHeight - pagina.scrollTop
+		};
+		// Com um respiro embaixo, se couber: colado na borda da janela, o cartão parece cortado.
+		const falta =
+			rolagemParaMostrar({ ...medidas, janela: innerHeight - 12 }) ?? rolagemParaMostrar(medidas);
+		if (falta === null) return false;
+		const parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+		if (falta !== 0) pagina.scrollBy({ top: falta, behavior: parado ? 'instant' : 'smooth' });
+		return true;
+	}
+
 	/**
-	 * Expandida com a página rolada, o título, o botão de voltar e o começo do texto ficariam embaixo
-	 * do cabeçalho. A página desce até o alto do cartão; se o cursor não couber junto, vale o cursor.
+	 * O cartão não cabe na janela. Se o alto dele está embaixo do cabeçalho, a página desce até ele;
+	 * se o cursor não couber junto, vale o cursor.
 	 */
 	function mostrarOAlto(): void {
 		const falta = cartao ? fimDoCabecalho() - cartao.getBoundingClientRect().top : 0;
@@ -358,12 +390,10 @@
 		else descobrirCursor();
 	}
 
-	/** Tira o cursor de baixo da barra de comandos, ou do cabeçalho no tamanho normal. */
+	/** Tira o cursor de baixo do cabeçalho compacto do projeto. */
 	function descobrirCursor(): void {
 		if (!editor) return;
-		const barra = cobrindo ? campo?.querySelector('.comandos') : null;
-		const limite = barra ? barra.getBoundingClientRect().bottom : fimDoCabecalho();
-		const falta = limite + 4 - editor.coordenadasDoCursor().top;
+		const falta = fimDoCabecalho() + 4 - editor.coordenadasDoCursor().top;
 		if (falta > 0) celula?.closest('main')?.scrollBy(0, -falta);
 	}
 
@@ -406,7 +436,7 @@
 <svelte:window onkeydown={teclarNaPagina} />
 
 <div class="celula" class:cobrindo bind:this={celula}>
-	<div class="campo" bind:this={campo} style:--topo-da-barra="{topoDaBarra}px">
+	<div class="campo" class:assentada bind:this={campo}>
 		<div class="rotulo" id={ID_DO_ROTULO}>
 			<ProjectIcon id="observacao" size={13} />Observação
 		</div>
@@ -424,10 +454,6 @@
 			>
 				{@html iconeDeTraco(expandida ? TRACOS.encolher : TRACOS.crescer, 15)}
 			</button>
-		{/if}
-
-		{#if cobrindo && editor && estado}
-			<ObservacaoComandos bind:this={comandos} {editor} {estado} />
 		{/if}
 
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -463,7 +489,12 @@
 			</div>
 		</div>
 
+		<!-- Acima da barra: o aviso toma espaço do texto, nunca dela. -->
 		<div class="aviso"><AvisoDaGravacao {viva} /></div>
+
+		{#if cobrindo && editor && estado}
+			<ObservacaoComandos bind:this={comandos} {editor} {estado} fimDoTopo={fimDoCabecalho} />
+		{/if}
 	</div>
 </div>
 
@@ -619,9 +650,15 @@
 		--obs-titulo-linha: 24px;
 		z-index: 5;
 		padding: 20px;
-		overflow: clip;
 		border-radius: 11px;
 		background: var(--ds-color-surface-base);
+	}
+	/* Só enquanto anda: depois, o menu de cor pode passar do cartão. */
+	.cobrindo .campo:not(.assentada) {
+		overflow: clip;
+	}
+	.cobrindo .campo:not(.assentada) :global(.comandos) {
+		flex-wrap: nowrap;
 	}
 	.cobrindo .expandir {
 		right: 14px;
@@ -637,8 +674,12 @@
 		outline: none !important;
 		background: none !important;
 	}
+	/* Linha de texto comprida cansa de ler: para em 860px. A tabela usa a largura toda. */
 	.cobrindo .rolo :global(.obs-rica) {
-		padding-right: max(8px, 100% - 860px);
+		padding-right: 8px;
+	}
+	.cobrindo .rolo :global(.obs-rica > :not(.tabela, .colunas)) {
+		max-width: 860px;
 	}
 	.cobrindo .rolo :global(.obs-rica:has(> .colunas)) {
 		display: flex;

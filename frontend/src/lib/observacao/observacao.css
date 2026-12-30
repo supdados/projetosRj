@@ -130,6 +130,64 @@
 	background: #ffd6df;
 }
 
+/* Tabela: larga demais, rola no próprio espaço. A folga é `padding` para entrar na medida do bloco. */
+.obs-rica .tabela {
+	padding: 6px 0;
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.obs-rica table {
+	width: 100%;
+	border: 1px solid var(--ds-color-border-base);
+	border-radius: 8px;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+.obs-rica :is(th, td) {
+	min-width: 6em;
+	/* Palavra inteira alarga a coluna; endereço comprido quebra em vez de tomar a tabela. */
+	max-width: 18em;
+	overflow-wrap: break-word;
+	padding: 5px 8px;
+	border: solid var(--ds-color-border-base);
+	border-width: 0 1px 1px 0;
+	text-align: left;
+	vertical-align: top;
+}
+.obs-rica :is(th, td):last-child {
+	border-right-width: 0;
+}
+.obs-rica tr:last-child > :is(th, td) {
+	border-bottom-width: 0;
+}
+.obs-rica th {
+	background: var(--ds-color-surface-muted);
+	color: var(--ds-color-text-secondary);
+	font-weight: 600;
+}
+.obs-rica tr:first-child > :first-child {
+	border-top-left-radius: 7px;
+}
+.obs-rica tr:first-child > :last-child {
+	border-top-right-radius: 7px;
+}
+.obs-rica tr:last-child > :first-child {
+	border-bottom-left-radius: 7px;
+}
+.obs-rica tr:last-child > :last-child {
+	border-bottom-right-radius: 7px;
+}
+/* Seleção de células: a do navegador some, e cada célula mostra a sua. */
+.obs-rica .selectedCell {
+	background: var(--ds-color-wash-brand);
+}
+.obs-rica.ProseMirror-hideselection {
+	caret-color: transparent;
+}
+.obs-rica.ProseMirror-hideselection ::selection {
+	background: transparent;
+}
+
 /* Menção */
 .obs-rica .mencao {
 	color: var(--ds-color-primary-600);
@@ -201,6 +259,10 @@
 	font-size: 14px;
 	line-height: 1.45;
 	scrollbar-width: thin;
+}
+/* O Tiptap põe `width: max-content` no elemento, e um item comprido levava a lista para fora da tela. */
+.obs-sugestoes:not(.celular) {
+	max-width: 340px;
 }
 .obs-sugestoes .grupo {
 	position: sticky;

@@ -13,6 +13,7 @@
 	import { ACEITA_NO_ANEXO } from '$lib/utils/tarefaMobile';
 	import type Camada from './documentos/Camada.svelte';
 	import { temJanelaAberta } from './janelas';
+	import MiniaturaDaCitacao from './MiniaturaDaCitacao.svelte';
 
 	interface Props {
 		dados: ProjectDetailData;
@@ -186,6 +187,8 @@
 		onchange={escolher}
 	/>
 {/if}
+
+<MiniaturaDaCitacao documentos={lista} />
 
 {#if ModuloDaCamada && botao}
 	<ModuloDaCamada

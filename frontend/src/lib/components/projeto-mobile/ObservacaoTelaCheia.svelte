@@ -29,7 +29,7 @@
 	import type { EditorDaObservacao, EstadoDoTexto } from '$lib/observacao/editor/criarEditor';
 	import type { ObservacaoViva } from '$lib/observacao/observacaoViva.svelte';
 	import type { ItemDeMencao, RefDaMencao } from '$lib/observacao/tipos';
-	import ObservacaoComandosMobile from './ObservacaoComandosMobile.svelte';
+	import ObservacaoComandosMobile, { type PainelDaBarra } from './ObservacaoComandosMobile.svelte';
 
 	interface Props {
 		viva: ObservacaoViva;
@@ -66,7 +66,7 @@
 	let lugarDaLista = $state<HTMLElement | null>(null);
 	let editor = $state.raw<EditorDaObservacao | null>(null);
 	let estado = $state.raw<EstadoDoTexto | null>(null);
-	let coresAbertas = $state(false);
+	let painel = $state<PainelDaBarra>(null);
 	/** A lista do "@" está aberta no lugar da barra; a função a fecha. */
 	let fecharLista = $state.raw<(() => void) | null>(null);
 	let comTecladoNaTela = $state(false);
@@ -128,7 +128,7 @@
 			editor = null;
 			estado = null;
 			fecharLista = null;
-			coresAbertas = false;
+			painel = null;
 		};
 	});
 
@@ -155,7 +155,9 @@
 	function tocarNaFolha(evento: MouseEvent): void {
 		if (!podeEditar) return;
 		if (editor) {
-			if (evento.target === rolo) editor.focar('fim');
+			if (evento.target !== rolo) return;
+			const acima = evento.clientY < editor.dom.getBoundingClientRect().top;
+			editor.focar(acima ? 'inicio' : 'fim');
 			return;
 		}
 		if (falhouAoAbrir) return;
@@ -176,7 +178,7 @@
 		{ comArroba, fechar }: { comArroba: boolean; fechar: () => void }
 	): () => void {
 		lugarDaLista?.replaceChildren(caixa);
-		coresAbertas = false;
+		painel = null;
 		fecharLista = comArroba ? fechar : null;
 		return () => {
 			caixa.remove();
@@ -250,7 +252,7 @@
 	const segurarFoco = (evento: MouseEvent): void => evento.preventDefault();
 
 	function historico(acao: 'desfazer' | 'refazer', pode: boolean | undefined): void {
-		coresAbertas = false;
+		painel = null;
 		if (pode) editor?.executar(acao);
 	}
 </script>
@@ -326,7 +328,7 @@
 			{/if}
 		</div>
 		<div class="barra" hidden={fecharLista !== null}>
-			<ObservacaoComandosMobile {editor} {estado} bind:coresAbertas />
+			<ObservacaoComandosMobile {editor} {estado} bind:painel />
 		</div>
 	{/if}
 </div>

@@ -24,9 +24,18 @@ import type {
 	NoObservacao,
 	RefDaMencao
 } from '../tipos';
+import type { AcaoDaTabela, TamanhoDaTabela } from '../tabela';
+import {
+	inserirTabela,
+	mostrarCelula,
+	mudarTabela,
+	paragrafoEm,
+	tamanhoDaTabela
+} from './acoesDaTabela';
 import { AUTOMATICA, dividir, ladoVazio, NAS_COLUNAS, temColunas, unir } from './colunas';
-import { extensoes, semNegritoFalso } from './extensoes';
+import { extensoes } from './extensoes';
 import { alternarTitulo } from './formatos';
+import { prepararColado } from './htmlColado';
 import { comArroba, fecharLista, mencionar } from './mencao';
 
 export type { AcaoDoTexto } from '../comandos';
@@ -43,6 +52,8 @@ export interface EstadoDoTexto {
 	podeDesfazer: boolean;
 	podeRefazer: boolean;
 	duasColunas: boolean;
+	/** O tamanho da tabela em que o cursor está. */
+	tabela: TamanhoDaTabela | null;
 	vazio: boolean;
 	ladoVazio: 'esquerda' | 'direita' | null;
 	/** Há texto selecionado (a barra flutuante do computador). */
@@ -84,9 +95,14 @@ export interface EditorDaObservacao {
 	readonly dom: HTMLElement;
 	readonly focado: boolean;
 	executar(acao: AcaoDoTexto): void;
+	/** Só com o cursor fora de tabela; a primeira linha é a de títulos. */
+	criarTabela(tamanho: TamanhoDaTabela): void;
+	/** Só com o cursor numa tabela. */
+	mudarTabela(acao: AcaoDaTabela): void;
 	pintar(marca: 'corTexto' | 'marcaTexto', cor: string): void;
 	tirarCor(): void;
-	focar(onde?: 'fim' | 'atual' | { x: number; y: number }): void;
+	/** `inicio`: com uma tabela no alto do texto, cria a linha acima dela. */
+	focar(onde?: 'inicio' | 'fim' | 'atual' | { x: number; y: number }): void;
 	desfocar(): void;
 	dividir(op: { lado?: 'esquerda' | 'direita'; automatica: boolean }): void;
 	unir(op: { automatica: boolean }): void;
@@ -101,12 +117,16 @@ export interface EditorDaObservacao {
 
 const VAZIO: DocObservacao = { type: 'doc', content: [{ type: 'paragraph' }] };
 
-/** O JSON a gravar: vazio é `null`, e nenhuma lista sai com início que o servidor recusa. */
+/**
+ * O JSON a gravar: vazio é `null`, nenhuma lista sai com início que o servidor recusa e as células
+ * saem sem os atributos de mesclagem, que ele descarta.
+ */
 function documentoDe(editor: Editor): DocObservacao | null {
 	const doc = editor.getJSON() as DocObservacao;
 	if (documentoVazio(doc)) return null;
 	const acertar = (no: NoObservacao): void => {
 		if (no.type === 'orderedList') no.attrs = { start: inicioDaLista(no.attrs?.start) };
+		if (no.type === 'tableCell' || no.type === 'tableHeader') delete no.attrs;
 		no.content?.forEach(acertar);
 	};
 	acertar(doc);
@@ -138,6 +158,7 @@ function lerEstado(editor: Editor): EstadoDoTexto {
 		podeDesfazer: undoDepth(state) > 0,
 		podeRefazer: redoDepth(state) > 0,
 		duasColunas: temColunas(state.doc),
+		tabela: tamanhoDaTabela(state),
 		vazio: documentoVazio(state.doc.toJSON() as DocObservacao),
 		ladoVazio: ladoVazio(state.doc),
 		temSelecao: !empty && state.doc.textBetween(from, to, '', 'x').trim() !== ''
@@ -158,19 +179,40 @@ function atualizarNomes(editor: Editor, itens: readonly ItemDeMencao[]): void {
 	}
 }
 
-/** Espaço em branco de uma coluna: escreve no fim dela. */
+/** Espaço em branco de uma coluna: escreve no fim dela, abaixo da tabela se ela for a última. */
 function cursorNoFimDaColuna(editor: Editor, evento: MouseEvent): boolean {
 	const alvo = evento.target;
 	if (!(alvo instanceof HTMLElement) || !alvo.matches('.coluna') || evento.button !== 0) return false;
 	if (!editor.isEditable) return false;
 	evento.preventDefault();
 	const fim = editor.view.posAtDOM(alvo, alvo.childNodes.length);
+	const { state } = editor;
+	if (state.doc.resolve(fim).nodeBefore?.type.name === 'table') {
+		editor.view.dispatch(paragrafoEm(state, fim));
+	}
 	editor
 		.chain()
 		.focus(undefined, { scrollIntoView: false })
-		.setTextSelection(fim - 1)
+		.setTextSelection(editor.view.posAtDOM(alvo, alvo.childNodes.length) - 1)
 		.run();
 	return true;
+}
+
+/** Clique logo acima de uma tabela que abre o texto: cria a linha em que escrever. */
+function cursorAcimaDaTabela(editor: Editor, evento: MouseEvent): boolean {
+	const tabela = editor.view.dom.querySelector(':scope > .tabela:first-child > table');
+	if (!tabela || !editor.isEditable || evento.button !== 0) return false;
+	if (evento.clientY >= tabela.getBoundingClientRect().top) return false;
+	evento.preventDefault();
+	focarNoInicio(editor);
+	return true;
+}
+
+/** Com uma tabela no alto do texto, cria a linha acima dela. */
+function focarNoInicio(editor: Editor): void {
+	const comTabela = editor.state.doc.firstChild?.type.name === 'table';
+	if (comTabela) editor.view.dispatch(paragrafoEm(editor.state, 0));
+	editor.commands.focus('start', { scrollIntoView: false });
 }
 
 /** Marcar uma caixinha enquanto se lê não põe o cursor no texto nem chama o teclado. */
@@ -193,13 +235,17 @@ function marcarSemFoco(editor: Editor, evento: Event): void {
 function acoesDo(editor: Editor, foco: () => ChainedCommands, celular: boolean): Record<AcaoDoTexto, () => void> {
 	// No celular, desfazer enquanto se lê não chama o teclado.
 	const historico = (): ChainedCommands => (celular ? editor.chain() : foco());
+	/** Célula não tem título nem lista. */
+	const noBloco = (mudar: () => void) => (): void => {
+		if (!tamanhoDaTabela(editor.state)) mudar();
+	};
 	return {
-		titulo: () => alternarTitulo(foco(), editor).run(),
+		titulo: noBloco(() => alternarTitulo(foco(), editor).run()),
 		negrito: () => foco().toggleBold().run(),
 		italico: () => foco().toggleItalic().run(),
-		lista: () => foco().toggleBulletList().run(),
-		numerada: () => foco().toggleOrderedList().run(),
-		caixinhas: () => foco().toggleTaskList().run(),
+		lista: noBloco(() => foco().toggleBulletList().run()),
+		numerada: noBloco(() => foco().toggleOrderedList().run()),
+		caixinhas: noBloco(() => foco().toggleTaskList().run()),
 		mencionar: () => mencionar(editor),
 		desfazer: () => historico().undo().run(),
 		refazer: () => historico().redo().run()
@@ -244,9 +290,15 @@ export function criarEditor(op: OpcoesDoEditor): EditorDaObservacao {
 		],
 		editorProps: {
 			attributes: { ...op.atributos, class: `obs-rica ${op.atributos.class ?? ''}`.trim() },
-			transformPastedHTML: semNegritoFalso,
-			handleScrollToSelection: () => op.aoRolarAteCursor?.() ?? false,
-			handleDOMEvents: { mousedown: (_, evento) => cursorNoFimDaColuna(editor, evento) }
+			transformPastedHTML: prepararColado,
+			handleScrollToSelection: (view) => {
+				mostrarCelula(view);
+				return op.aoRolarAteCursor?.() ?? false;
+			},
+			handleDOMEvents: {
+				mousedown: (_, evento) =>
+					cursorNoFimDaColuna(editor, evento) || cursorAcimaDaTabela(editor, evento)
+			}
 		},
 		onUpdate: ({ transaction }) => {
 			if (transaction.getMeta(AUTOMATICA)) return;
@@ -299,10 +351,21 @@ export function criarEditor(op: OpcoesDoEditor): EditorDaObservacao {
 			return editor.isFocused;
 		},
 		executar: (acao) => acoes[acao](),
+		criarTabela(tamanho) {
+			foco().run();
+			inserirTabela(tamanho)(editor.state, editor.view.dispatch);
+			// Um Desfazer para o que se escrever nela, outro para ela.
+			editor.view.dispatch(closeHistory(editor.state.tr));
+		},
+		mudarTabela(acao) {
+			foco().run();
+			mudarTabela(acao)(editor.state, editor.view.dispatch);
+		},
 		pintar: (marca, cor) => void foco().setMark(marca, { cor }).run(),
 		tirarCor: () => void foco().unsetMark('corTexto').unsetMark('marcaTexto').run(),
 		focar(onde = 'atual') {
 			if (onde === 'atual') return void foco().run();
+			if (onde === 'inicio') return focarNoInicio(editor);
 			const ponto = onde === 'fim' ? null : editor.view.posAtCoords({ left: onde.x, top: onde.y });
 			if (!ponto) return void editor.commands.focus('end', { scrollIntoView: false });
 			editor.commands.focus(ponto.pos, { scrollIntoView: false });

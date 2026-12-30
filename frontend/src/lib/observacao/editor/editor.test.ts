@@ -3,7 +3,7 @@ import { getSchema } from '@tiptap/core';
 import { history, undo } from '@tiptap/pm/history';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
-import { doc, p, texto } from '../dadosDeTeste';
+import { doc, p, tabela, texto } from '../dadosDeTeste';
 import type { DocObservacao } from '../tipos';
 import { ehRotulo, juntar, ladoVazio, ondeCortar, separar, temColunas } from './colunas';
 import { extensoes } from './extensoes';
@@ -119,12 +119,16 @@ describe('gatilhoEm', () => {
 	});
 });
 
-it('o esquema é o do contrato: colunas só na raiz e título de um nível', () => {
+it('o esquema é o do contrato: colunas e tabela só na raiz e título de um nível', () => {
 	const colunas = { type: 'colunas', content: [{ type: 'coluna', content: [p('a')] }] };
 	expect(() => schema.nodeFromJSON(doc(colunas)).check()).not.toThrow();
 	expect(() => schema.nodeFromJSON(doc(p('a'), colunas)).check()).toThrow();
+	const t = tabela(['a', 'b']);
+	expect(() => schema.nodeFromJSON(doc(t, p('a'))).check()).not.toThrow();
+	const numItem = { type: 'bulletList', content: [{ type: 'listItem', content: [p('a'), t] }] };
+	expect(() => schema.nodeFromJSON(doc(numItem)).check()).toThrow();
 	expect(Object.keys(schema.nodes).sort()).toEqual(
-		'bulletList coluna colunas doc hardBreak heading listItem mencao orderedList paragraph taskItem taskList text'.split(' ')
+		'bulletList coluna colunas doc hardBreak heading listItem mencao orderedList paragraph table tableCell tableHeader tableRow taskItem taskList text'.split(' ')
 	);
 	expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'corTexto', 'italic', 'marcaTexto']);
 	expect(Object.keys(schema.nodes.orderedList.spec.attrs ?? {})).toEqual(['start']);

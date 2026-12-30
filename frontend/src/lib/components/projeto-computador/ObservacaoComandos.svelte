@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** Barra de comandos da Observação expandida: sempre à vista, ícone com nome. */
+	/** Barra de comandos no pé da Observação expandida: sempre no mesmo lugar, ícone com nome. */
 	import {
 		COMANDOS,
 		CORES,
@@ -10,39 +10,81 @@
 		type ComandoDaBarra
 	} from '$lib/observacao/comandos';
 	import type { EditorDaObservacao, EstadoDoTexto } from '$lib/observacao/editor/criarEditor';
+	import GradeDaTabela from '$lib/observacao/GradeDaTabela.svelte';
+	import MenuDaTabela from '$lib/observacao/MenuDaTabela.svelte';
 
 	interface Props {
 		editor: EditorDaObservacao;
 		estado: EstadoDoTexto;
+		/** Até onde o topo da página (menu e resumo do projeto) tapa. */
+		fimDoTopo: () => number;
 	}
 
-	let { editor, estado }: Props = $props();
+	let { editor, estado, fimDoTopo }: Props = $props();
 
-	let menuAberto = $state(false);
+	/** Altura do menu de cor, o mais alto, com a folga dele. */
+	const ALTURA_DO_MENU = 216;
+
+	/** `grade`: o tamanho da tabela nova; `tabela`: o que se faz com a do cursor. */
+	type Menu = 'cor' | 'tabela' | 'grade';
+	let menuAberto = $state<Menu | null>(null);
+	let paraBaixo = $state(false);
 	let caixaDaCor = $state<HTMLElement | null>(null);
+	let caixaDaTabela = $state<HTMLElement | null>(null);
+	let botaoDaTabela = $state<HTMLElement | null>(null);
+	/** O botão Tabela está apertado: dá para arrastar até a grade e soltar. */
+	let apertandoTabela = $state(false);
 
 	const rotulos = new Map(COMANDOS.map(({ acao, rotulo }) => [acao, rotulo]));
 	const DO_TEXTO = ['titulo', 'negrito', 'italico'] as const;
 	const DA_LISTA = ['lista', 'numerada', 'caixinhas'] as const;
 
-	/** Fecha o menu de cor; devolve se ele estava aberto. */
+	/** Fecha o menu de cor ou o de tabela; devolve se havia um aberto. */
 	export function fecharMenu(): boolean {
-		const estava = menuAberto;
-		menuAberto = false;
+		const estava = menuAberto !== null;
+		menuAberto = null;
 		return estava;
 	}
 
 	/** O cursor continua no texto. */
 	const semTirarOFoco = (evento: MouseEvent): void => evento.preventDefault();
 
-	function alternarMenu(evento: MouseEvent): void {
-		if (fecharMenu()) return;
-		menuAberto = true;
+	function alternarMenu(evento: MouseEvent, menu: Menu): void {
+		const era = menuAberto;
+		if (fecharMenu() && era === menu) return;
+		const { top, bottom } = (evento.currentTarget as HTMLElement).getBoundingClientRect();
+		// Para cima, sobre o texto. Só desce se o alto do cartão já passou para baixo do cabeçalho.
+		paraBaixo = top - fimDoTopo() < ALTURA_DO_MENU && innerHeight - bottom > ALTURA_DO_MENU;
+		menuAberto = menu;
 		const peloTeclado = evento.detail === 0;
-		if (peloTeclado) queueMicrotask(() => caixaDaCor?.querySelector<HTMLElement>('.menu button')?.focus());
+		if (peloTeclado) queueMicrotask(() => caixaDoMenu()?.querySelector<HTMLElement>('.menu button')?.focus());
 	}
 
-	/** Todo comando fecha o menu de cor antes. */
+	const caixaDoMenu = (): HTMLElement | null => (menuAberto === 'cor' ? caixaDaCor : caixaDaTabela);
+
+	/** Fora de uma tabela, a grade abre já ao apertar, para o mesmo gesto escolher o tamanho. */
+	function apertarTabela(evento: PointerEvent): void {
+		if (evento.button !== 0 || estado.tabela) return;
+		apertandoTabela = true;
+		alternarMenu(evento, 'grade');
+	}
+
+	/** O clique que termina o aperto não conta: a grade já abriu, ou fechou, nele. */
+	function clicarTabela(evento: MouseEvent): void {
+		if (!apertandoTabela) alternarMenu(evento, estado.tabela ? 'tabela' : 'grade');
+	}
+
+	function fecharEVoltar(devolver: boolean): void {
+		fecharMenu();
+		if (devolver) editor.focar('atual');
+	}
+
+	// O cursor entrou numa tabela, ou saiu dela, com o menu do outro caso aberto.
+	$effect(() => {
+		if (menuAberto === (estado.tabela ? 'grade' : 'tabela')) fecharMenu();
+	});
+
+	/** Todo comando fecha o menu antes. */
 	function aoClicar(executar: () => void): () => void {
 		return () => {
 			fecharMenu();
@@ -51,14 +93,24 @@
 	}
 
 	function clicarFora(evento: PointerEvent): void {
-		if (!(evento.target instanceof Node && caixaDaCor?.contains(evento.target))) fecharMenu();
+		if (!(evento.target instanceof Node && caixaDoMenu()?.contains(evento.target))) fecharMenu();
 	}
 </script>
 
 <svelte:document onpointerdown={clicarFora} />
+<!-- Depois do clique, que vem logo em seguida ao soltar. -->
+<svelte:window
+	onpointerup={() => setTimeout(() => (apertandoTabela = false))}
+	onpointercancel={() => (apertandoTabela = false)}
+/>
 
-{#snippet comando(acao: ComandoDaBarra, executar: () => void, apertado?: boolean)}
-	<button type="button" aria-pressed={apertado} onclick={aoClicar(executar)}>
+{#snippet comando(acao: ComandoDaBarra, executar: () => void, apertado?: boolean, pode = true)}
+	<button
+		type="button"
+		aria-pressed={apertado}
+		aria-disabled={!pode || undefined}
+		onclick={aoClicar(() => pode && executar())}
+	>
 		{@html iconeDeTraco(TRACOS[acao as keyof typeof TRACOS])}<span>{rotulos.get(acao)}</span>
 	</button>
 {/snippet}
@@ -80,19 +132,20 @@
 <!-- svelte-ignore a11y_interactive_supports_focus -->
 <div class="comandos obs-cor" role="toolbar" aria-label="Comandos do texto" onmousedown={semTirarOFoco}>
 	{#each DO_TEXTO as acao (acao)}
-		{@render comando(acao, () => editor.executar(acao), estado[acao])}
+		{@const pode = acao !== 'titulo' || !estado.tabela}
+		{@render comando(acao, () => editor.executar(acao), estado[acao], pode)}
 	{/each}
 	<div class="cor" bind:this={caixaDaCor}>
 		<button
 			type="button"
-			aria-expanded={menuAberto}
+			aria-expanded={menuAberto === 'cor'}
 			aria-pressed={estado.cor !== null || estado.marca !== null}
-			onclick={alternarMenu}
+			onclick={(e) => alternarMenu(e, 'cor')}
 		>
 			{@html iconeDaCor(estado.cor)}<span>{rotulos.get('cor')}</span>{@html iconeDeTraco(TRACOS.seta, 12)}
 		</button>
-		{#if menuAberto}
-			<div class="menu">
+		{#if menuAberto === 'cor'}
+			<div class="menu" class:para-baixo={paraBaixo}>
 				<div role="group" aria-label="Cor do texto">
 					<b aria-hidden="true">Cor do texto</b>
 					{#each CORES as { id, nome } (id)}
@@ -123,9 +176,39 @@
 	</div>
 	<hr />
 	{#each DA_LISTA as acao (acao)}
-		{@render comando(acao, () => editor.executar(acao), estado[acao])}
+		{@render comando(acao, () => editor.executar(acao), estado[acao], !estado.tabela)}
 	{/each}
 	{@render comando('mencionar', () => editor.executar('mencionar'))}
+	<div class="cor" bind:this={caixaDaTabela}>
+		<button
+			type="button"
+			bind:this={botaoDaTabela}
+			aria-expanded={menuAberto === 'tabela' || menuAberto === 'grade'}
+			aria-pressed={estado.tabela !== null}
+			onpointerdown={apertarTabela}
+			onclick={clicarTabela}
+		>
+			{@html iconeDeTraco(TRACOS.tabela)}<span>{rotulos.get('tabela')}</span>{@html iconeDeTraco(TRACOS.seta, 12)}
+		</button>
+		{#if menuAberto === 'tabela'}
+			<div class="menu justo" class:para-baixo={paraBaixo}>
+				<MenuDaTabela
+					tamanho={estado.tabela}
+					onAcao={(acao) => aoClicar(() => editor.mudarTabela(acao))()}
+					onFechar={() => fecharEVoltar(true)}
+				/>
+			</div>
+		{:else if menuAberto === 'grade'}
+			<div class="menu justo" class:para-baixo={paraBaixo}>
+				<GradeDaTabela
+					apertado={apertandoTabela}
+					botao={botaoDaTabela}
+					onEscolher={(tamanho) => aoClicar(() => editor.criarTabela(tamanho))()}
+					onFechar={fecharEVoltar}
+				/>
+			</div>
+		{/if}
+	</div>
 	<hr />
 	{@render historico('desfazer', estado.podeDesfazer)}
 	{@render historico('refazer', estado.podeRefazer)}
@@ -136,19 +219,20 @@
 </div>
 
 <style>
-	/* `--topo-da-barra`: o que a página já cobre no alto (cabeçalho compacto). */
+	/* No pé do cartão, encostada nele. Nada de `sticky`: ela não acompanha a rolagem da página. */
 	.comandos {
-		position: sticky;
-		top: var(--topo-da-barra, 0);
+		position: relative;
+		flex: none;
 		z-index: 2;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 2px;
-		margin: 10px -20px 0;
+		margin: 14px -20px -20px;
 		padding: 6px 14px;
 		border: solid var(--ds-color-neutral-200);
-		border-width: 1px 0;
+		border-width: 1px 0 0;
+		border-radius: 0 0 11px 11px;
 		background: var(--ds-color-surface-base);
 	}
 	button {
@@ -204,7 +288,7 @@
 	.menu {
 		position: absolute;
 		left: 0;
-		top: calc(100% + 6px);
+		bottom: calc(100% + 6px);
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 4px 8px;
@@ -214,6 +298,14 @@
 		border-radius: 8px;
 		background: var(--ds-color-surface-base);
 		box-shadow: 0 8px 24px rgb(28 30 33 / 0.16);
+	}
+	.menu.justo {
+		display: block;
+		width: max-content;
+	}
+	.menu.para-baixo {
+		top: calc(100% + 6px);
+		bottom: auto;
 	}
 	.menu b {
 		display: block;
@@ -247,5 +339,41 @@
 		display: flex;
 		gap: 2px;
 		margin-left: auto;
+	}
+
+	/* A 1280 a barra continua numa linha só, mesmo com a seta da Tabela. */
+	@media (max-width: 1400px) {
+		:is(.comandos, .cor, .escolha) > button {
+			padding: 0 6px;
+		}
+		hr {
+			margin: 0 4px;
+		}
+	}
+
+	/* Os tons de `neutral` e `primary` não trocam com o tema: sem isto a barra some no escuro. */
+	:global([data-theme='dark']) :is(.comandos, .menu, .menu .sem-cor) {
+		border-color: var(--ds-color-border-base);
+	}
+	:global([data-theme='dark']) hr {
+		background: var(--ds-color-border-base);
+	}
+	:global([data-theme='dark']) button {
+		color: var(--ds-color-text-secondary);
+	}
+	:global([data-theme='dark']) button:hover {
+		background: var(--ds-color-surface-raised);
+		color: var(--ds-color-text-primary);
+	}
+	:global([data-theme='dark']) button[aria-pressed='true'] {
+		background: var(--ds-color-wash-brand);
+		color: var(--ds-color-text-brand);
+	}
+	:global([data-theme='dark']) button[aria-disabled='true'] {
+		background: none;
+		color: var(--ds-color-text-faint);
+	}
+	:global([data-theme='dark']) .menu b {
+		color: var(--ds-color-text-muted);
 	}
 </style>

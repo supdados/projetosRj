@@ -80,4 +80,16 @@ export const caixinha = (checked: boolean, ...content: NoObservacao[]): NoObserv
 	attrs: { checked },
 	content
 });
+export const celula = (tipo: 'tableCell' | 'tableHeader', ...nos: (string | NoObservacao)[]): NoObservacao => ({
+	type: tipo,
+	content: [p(...nos)]
+});
+/** A primeira linha é a de títulos: `tabela(['Etapa', 'Prazo'], ['Entrega', 'dia 1'])` */
+export const tabela = (...linhas: string[][]): NoObservacao => ({
+	type: 'table',
+	content: linhas.map((textos, i) => ({
+		type: 'tableRow',
+		content: textos.map((t) => celula(i === 0 ? 'tableHeader' : 'tableCell', ...(t ? [t] : [])))
+	}))
+});
 export const doc = (...content: NoObservacao[]): DocObservacao => ({ type: 'doc', content });
