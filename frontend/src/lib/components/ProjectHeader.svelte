@@ -508,11 +508,11 @@
 			{/if}
 		</div>
 		<div class="ph-header-actions">
-			<ProjectOptionsMenu onShare={canShare ? onShare : undefined} {onHistory} />
 			<a href={`${base}/projetos`} class="ph-back-button">
 				<i class="fas fa-arrow-left" aria-hidden="true"></i>
 				<span>Voltar</span>
 			</a>
+			<ProjectOptionsMenu onShare={canShare ? onShare : undefined} {onHistory} />
 		</div>
 	</div>
 
@@ -1321,23 +1321,37 @@
 	}
 
 	/* ----- Compact header ----- */
+	/* A transição anda nestes dois números, não em `opacity` e `transform`: com a página
+	   rolando, o Safari segura a transição direta delas no primeiro quadro e o card surge
+	   inteiro, de uma vez, só no fim. */
+	@property --resumo-opacidade {
+		syntax: '<number>';
+		inherits: false;
+		initial-value: 0;
+	}
+	@property --resumo-chegada {
+		syntax: '<number>';
+		inherits: false;
+		initial-value: 0;
+	}
 	.project-compact-header {
 		position: fixed;
 		top: var(--project-compact-top, 74px);
 		left: 1rem;
 		right: 1rem;
 		z-index: 40;
-		opacity: 0;
-		transform: translateY(-10px) scale(0.985);
+		opacity: var(--resumo-opacidade);
+		transform: translateY(calc((1 - var(--resumo-chegada)) * -10px))
+			scale(calc(0.985 + 0.015 * var(--resumo-chegada)));
 		pointer-events: none;
 		transition:
-			opacity 0.22s ease,
-			transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+			--resumo-opacidade 0.22s ease,
+			--resumo-chegada 0.24s cubic-bezier(0.4, 0, 0.2, 1);
 		will-change: opacity, transform;
 	}
 	.project-compact-header.is-visible {
-		opacity: 1;
-		transform: translateY(0) scale(1);
+		--resumo-opacidade: 1;
+		--resumo-chegada: 1;
 		pointer-events: auto;
 	}
 	.project-compact-inner {

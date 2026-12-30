@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** "Opções" no cabeçalho do projeto: Compartilhar (para quem pode) e Ver Histórico. */
+	/** Engrenagem no cabeçalho do projeto: Compartilhar (para quem pode) e Ver Histórico. */
 	import { tick } from 'svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import ProjectIcon from '$lib/components/ProjectIcon.svelte';
@@ -39,8 +39,10 @@
 
 	function alternar(evento: MouseEvent): void {
 		if (aberto) return fechar();
-		if (evento.detail) aberto = true; // pelo mouse, o foco fica no botão
-		else void abrir();
+		if (!evento.detail) return void abrir();
+		aberto = true;
+		// Pelo mouse, o foco fica no botão. O Safari não o põe sozinho, e o Esc e as setas não chegariam.
+		botao?.focus({ preventScroll: true });
 	}
 
 	function teclar(evento: KeyboardEvent): void {
@@ -71,14 +73,13 @@
 		bind:this={botao}
 		type="button"
 		class="botao"
+		title="Opções"
+		aria-label="Opções"
 		aria-haspopup="menu"
 		aria-expanded={aberto}
 		onclick={alternar}
 	>
-		<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-			<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
-		</svg>
-		Opções
+		<i class="fas fa-gear" aria-hidden="true"></i>
 	</button>
 	{#if aberto}
 		<div class="menu" role="menu" aria-label="Opções do projeto">
@@ -95,22 +96,23 @@
 </div>
 
 <style>
+	/* Estica até a altura do "Voltar", que fica ao lado. */
 	.opcoes {
 		position: relative;
+		align-self: stretch;
 	}
-	/* Mesma caixa do "Voltar" (`.ph-back-button`). */
+	/* Mesma caixa do "Voltar" (`.ph-back-button`), quadrada. */
 	.botao {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
-		padding: 0.4rem 0.85rem;
+		justify-content: center;
+		width: 2.125rem;
+		height: 100%;
 		border: 1px solid var(--ds-color-on-brand-divider);
 		border-radius: 8px;
 		background: var(--ds-color-on-brand-hover);
 		color: var(--ds-color-on-brand-strong);
-		font-size: 0.8125rem;
-		font-weight: 600;
-		white-space: nowrap;
+		font-size: 0.875rem;
 		transition:
 			background-color 0.16s ease,
 			border-color 0.16s ease;
