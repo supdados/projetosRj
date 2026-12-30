@@ -30,9 +30,11 @@
 		<!-- Placeholders %...% trocados por routes/spa.py (_render_spa) a cada request
 		     que serve este shell; em dev (vite) ficam literais e quem os lê
 		     (client.ts, ChatbotWidget, serverFlashes.ts) trata o literal como ausente.
+		     assistente: vazio = desligado; ligado = {"registro":bool,"som":bool}.
 		     server-flashes: flashes da sessão Flask drenados no servidor (JSON). -->
 		<meta name="csrf-token" content="%CSRF_TOKEN%" />
 		<meta name="chatbot-base-url" content="%CHATBOT_BASE_URL%" />
+		<meta name="assistente" content="%ASSISTENTE%" />
 		<meta name="server-flashes" content="%SERVER_FLASHES%" />
 		<!-- Valor inicial pre-hidratacao, sincronizado com --ds-color-surface-topnav (tema claro). -->
 		<meta name="theme-color" content="#004973" id="appThemeColorMeta" />

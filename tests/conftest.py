@@ -45,6 +45,7 @@ FAKE_SPA_SHELL_HTML = """<!DOCTYPE html>
 <title>ProjetosRJ</title>
 <meta name="csrf-token" content="%CSRF_TOKEN%" />
 <meta name="chatbot-base-url" content="%CHATBOT_BASE_URL%" />
+<meta name="assistente" content="%ASSISTENTE%" />
 <meta name="server-flashes" content="%SERVER_FLASHES%" />
 <script nonce="%CSP_NONCE%">window.__fakeSpaShell = true;</script>
 </head>
@@ -152,6 +153,8 @@ def app(tmp_path):
             # rede do SIORG só porque o .env local tem SIORG_API_KEY.
             "SIORG_API_KEY": "",
             "SIORG_ENABLED": "",
+            "ASSISTENTE_ATIVO": False,
+            "ASSISTENTE_REGISTRO": False,
         }
     )
 

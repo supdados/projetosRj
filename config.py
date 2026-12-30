@@ -164,6 +164,9 @@ def build_app_config(*, is_testing=False, is_debug=False):
         CHATBOT_BASE_URL=os.getenv("CHATBOT_BASE_URL", "").strip().rstrip("/"),
         CHATBOT_PORTAL_API_KEY=os.getenv("CHATBOT_PORTAL_API_KEY", "").strip(),
         CHATBOT_TIMEOUT_SECONDS=_env_int("CHATBOT_TIMEOUT_SECONDS", default=10),
+        # Só valem com as credenciais WATSONX_* (services/assistente/ativacao.py).
+        ASSISTENTE_ATIVO=_env_flag_is_true("ASSISTENTE_ATIVO", default="false"),
+        ASSISTENTE_REGISTRO=_env_flag_is_true("ASSISTENTE_REGISTRO", default="false"),
         LOGIN_PUBLIC_STATS_CACHE_SECONDS=_env_int(
             "LOGIN_PUBLIC_STATS_CACHE_SECONDS", default=300
         ),

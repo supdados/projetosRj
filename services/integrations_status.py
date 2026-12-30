@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from flask import Flask
 
 from services.ai.watsonx_client import ia_habilitada
+from services.assistente.ativacao import assistente_ativo
 from services.google_calendar import is_google_calendar_enabled
 from services.govbr_oidc import is_govbr_oidc_enabled
 from services.siorg_client import siorg_habilitado
@@ -85,6 +86,12 @@ def collect_integration_statuses(
         ),
         _chatbot_status(config),
         IntegrationStatus("Convites", convites, convites, ""),
+        IntegrationStatus(
+            "Assistente",
+            assistente_ativo(config),
+            bool(config.get("ASSISTENTE_ATIVO")),
+            "WATSONX_API_KEY e WATSONX_PROJECT_ID, sem WATSONX_ENABLED=0",
+        ),
     ]
 
 

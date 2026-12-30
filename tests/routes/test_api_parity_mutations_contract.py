@@ -154,6 +154,12 @@ def test_api_catalogo_objetivos(client_user):
     assert all("id" in o and "descricao" in o for o in data)
 
 
+def test_api_catalogo_objetivos_completo(client_user):
+    data = _ok(client_user.get("/api/catalogos/objetivos?completo=1").get_json())
+    indicadores = data[0]["resultados"][0]["indicadores"]
+    assert indicadores and {"id", "descricao"} <= set(indicadores[0])
+
+
 def test_api_etapa_tarefas_envelope(client_user, seed_data):
     response = client_user.get(
         f"/api/projetos/{seed_data['project_id']}/etapas/{seed_data['etapa_id']}/tarefas"

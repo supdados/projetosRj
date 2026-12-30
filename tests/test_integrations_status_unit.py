@@ -89,6 +89,7 @@ def test_collect_integration_statuses_tudo_desligado():
         "SIORG",
         "Chatbot",
         "Convites",
+        "Assistente",
     ]
     assert not any(s.ligada or s.pedida for s in statuses)
 

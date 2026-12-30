@@ -134,7 +134,12 @@ def _register_request_hooks(app):
                 "max-age=31536000; includeSubDomains"
             )
         nonce = getattr(g, "csp_nonce", None)
-        if nonce:
+        csp_da_resposta = getattr(g, "csp_da_resposta", None)
+        if csp_da_resposta:
+            # Só os arquivos de voz do assistente (routes/api/assistente.py): o
+            # trabalhador compila WebAssembly, e a página não ganha essa permissão.
+            response.headers["Content-Security-Policy"] = csp_da_resposta
+        elif nonce:
             chatbot_origin = _extract_origin(app.config.get("CHATBOT_BASE_URL", ""))
             response.headers["Content-Security-Policy"] = _build_csp_header(
                 nonce, chatbot_origin, "'self'" if moldura_propria else "'none'"

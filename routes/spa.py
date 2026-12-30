@@ -15,7 +15,8 @@ ABORDAGEM
    arquivo substituindo os placeholders em runtime — ``%CSP_NONCE%`` (nonce da
    CSP), ``%CSRF_TOKEN%`` (token da sessão p/ ``X-CSRFToken`` do client.ts e
    para o hidden ``csrf_token`` do formulário de login), ``%CHATBOT_BASE_URL%``
-   (vazio = chatbot desligado) e ``%SERVER_FLASHES%`` (flashes da sessão, em
+   (vazio = chatbot desligado), ``%ASSISTENTE%`` (vazio = assistente
+   desligado) e ``%SERVER_FLASHES%`` (flashes da sessão, em
    JSON escapado para atributo; o layout raiz da SPA os mostra como toast).
    NADA de template Jinja nem parsing de HTML por regex: o HTML do bundle vai
    integro para o cliente.
@@ -80,6 +81,8 @@ from flask import (
 from flask.sessions import SecureCookieSessionInterface, SessionMixin
 from flask_wtf.csrf import generate_csrf
 from markupsafe import escape
+
+from services.assistente.ativacao import meta_do_shell
 
 from .blueprint import main_bp
 
@@ -326,6 +329,7 @@ def _render_spa() -> str:
     html = html.replace("%CSP_NONCE%", _require_csp_nonce())
     html = html.replace("%CSRF_TOKEN%", generate_csrf())
     html = html.replace("%CHATBOT_BASE_URL%", str(escape(_chatbot_base_url())))
+    html = html.replace("%ASSISTENTE%", str(escape(meta_do_shell(current_app.config))))
     flashes = _serialize_flashes_for_shell(_drain_flashes_for_shell())
     return html.replace(_SERVER_FLASHES_PLACEHOLDER, flashes)
 

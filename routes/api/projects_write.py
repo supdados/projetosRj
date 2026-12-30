@@ -32,6 +32,7 @@ from flask import Response, g, request
 
 from catalogs.abep import normalize_abep_indicator
 from catalogs.objectives import (
+    GOAL_CATALOG,
     get_objetivos_choices,
     normalize_goal_selection,
 )
@@ -337,9 +338,14 @@ def api_catalogo_objetivos() -> Response | tuple[Response, int]:
     ``get_goal_catalog_context``). Resultados/indicadores continuam nos legados
     ``/api/resultados/<id>`` e ``/api/indicadores/<id>``.
 
+    ``?completo=1`` (o assistente) devolve a árvore inteira, com ``resultados`` e
+    ``indicadores``: um pedido no lugar de um por objetivo e por resultado.
+
     Returns:
         ``ok([{id, descricao}, ...])`` (200); 401 sem sessão.
     """
+    if request.args.get("completo") == "1":
+        return ok(GOAL_CATALOG)
     return ok(get_objetivos_choices())
 
 
