@@ -3,6 +3,14 @@
    Medidas por variável: o padrão é o tamanho normal do computador; o expandido e o celular
    trocam as delas em volta. */
 
+/* Quanto a moldura e os pontos da Observação expandida aparecem. Registrada para poder andar junto
+   com a animação de expandir: sem isso o cinza entraria e sairia de uma vez. */
+@property --obs-forca {
+	syntax: '<percentage>';
+	inherits: true;
+	initial-value: 100%;
+}
+
 .obs-rica {
 	position: relative;
 	min-height: 100%;

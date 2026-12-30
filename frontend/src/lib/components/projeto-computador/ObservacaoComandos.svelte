@@ -232,12 +232,15 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 2px;
-		margin: 14px -20px -20px;
 		padding: 6px 14px;
 		border: solid var(--ds-color-neutral-200);
 		border-width: 1px 0 0;
-		border-radius: 0 0 11px 11px;
-		background: var(--ds-color-surface-base);
+		border-radius: 0 0 var(--canto) var(--canto);
+		background: color-mix(
+			in srgb,
+			var(--ds-color-surface-muted) var(--obs-forca),
+			var(--ds-color-surface-base)
+		);
 	}
 	button {
 		display: flex;

@@ -33,6 +33,7 @@
 	import ObservacaoComandos from './ObservacaoComandos.svelte';
 	import { rolagemParaMostrar } from './mostrarCartao';
 	import { guardarPreferencia, lerPreferencia } from './preferenciaDeColunas';
+	import { guardarPontos, lerPontos } from './preferenciaDePontos';
 	import { selecionarTrecho, trechoSelecionado } from './selecaoDoTexto';
 
 	interface Props {
@@ -72,6 +73,7 @@
 	let temMais = $state(false);
 	/** Fora da animação de expandir e de voltar. */
 	let assentada = $state(false);
+	let comPontos = $state(lerPontos());
 
 	let celula = $state<HTMLElement | null>(null);
 	let campo = $state<HTMLElement | null>(null);
@@ -80,6 +82,9 @@
 	let comandos = $state<ReturnType<typeof ObservacaoComandos> | null>(null);
 
 	const rotuloDoBotao = $derived(expandida ? 'Voltar ao tamanho normal' : 'Expandir');
+	const rotuloDosPontos = $derived(
+		comPontos ? 'Tirar os pontos do fundo' : 'Mostrar os pontos do fundo'
+	);
 	/** Antes do editor, a leitura já se apresenta como campo: o Tab entra nela para escrever. */
 	const atributosDoRolo = $derived(
 		podeEditar && !comEditor
@@ -251,7 +256,21 @@
 		if (!editor || evento.target === null) return;
 		if (![evento.currentTarget, rolo, lugar].includes(evento.target as HTMLElement)) return;
 		evento.preventDefault();
-		editor.focar('fim');
+		editor.focar(expandida ? noTexto(editor.dom, evento) : 'fim');
+	}
+
+	/** Expandida, a margem do papel recebe o clique: o cursor vai para a linha ao lado dele. */
+	function noTexto(dom: HTMLElement, { clientX, clientY }: MouseEvent): { x: number; y: number } {
+		const { left, right, top, bottom } = dom.getBoundingClientRect();
+		return {
+			x: Math.min(Math.max(clientX, left + 1), right - 1),
+			y: Math.min(Math.max(clientY, top + 1), bottom - 1)
+		};
+	}
+
+	function alternarPontos(): void {
+		comPontos = !comPontos;
+		guardarPontos(comPontos);
 	}
 
 	function marcar(indice: number, marcada: boolean): void {
@@ -296,13 +315,26 @@
 		return lados.map((lado) => `${lado - borda}px`).join(' ');
 	}
 
-	async function animar(crescendo: boolean): Promise<void> {
-		if (!cartao || !celula || !campo) return;
-		if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+	/**
+	 * Devolve como soltar o último quadro, que fica preso até a tela trocar de estado: sem isso o
+	 * Chrome pode pintar um quadro com a Observação grande de novo ao encolher.
+	 */
+	async function animar(crescendo: boolean): Promise<() => void> {
+		if (!cartao || !celula || !campo) return () => undefined;
+		if (matchMedia('(prefers-reduced-motion:reduce)').matches) return () => undefined;
 		const quadros = [{ inset: recorte(cartao, celula) }, { inset: '0px' }];
-		if (!crescendo) quadros.reverse();
-		const opcoes = { duration: 170, easing: 'cubic-bezier(.2,.7,.2,1)' };
-		await campo.animate(quadros, opcoes).finished.catch(() => undefined);
+		const forcas = [{ '--obs-forca': '0%' }, { '--obs-forca': '100%' }];
+		if (!crescendo) [quadros, forcas].forEach((lista) => lista.reverse());
+		const opcoes: KeyframeAnimationOptions = {
+			duration: 170,
+			easing: 'cubic-bezier(.2,.7,.2,1)',
+			fill: 'both'
+		};
+		const tamanho = campo.animate(quadros, opcoes);
+		// A cor anda nos filhos: no mesmo elemento, o Safari deixa de animar o tamanho.
+		const cores = [...campo.children].map((filho) => filho.animate(forcas, opcoes));
+		await tamanho.finished.catch(() => undefined);
+		return () => [tamanho, ...cores].forEach((animacao) => animacao.cancel());
 	}
 
 	async function expandir(sim: boolean): Promise<void> {
@@ -318,14 +350,15 @@
 			porColunas();
 			editor?.focar('atual');
 			coube = mostrarCartao();
-			await animar(true);
+			(await animar(true))();
 		} else {
-			await animar(false);
+			const soltar = await animar(false);
 			if (!expandida && vivo) {
 				cobrindo = false;
 				flushSync();
 				soltarColunaVazia();
 			}
+			soltar();
 		}
 		if (sim !== expandida || !vivo || !rolo) return;
 		if (!sim && !editor?.focado) rolo.scrollTop = 0;
@@ -435,7 +468,11 @@
 		const cursor = editor.coordenadasDoCursor();
 		const area = rolo.getBoundingClientRect();
 		if (cursor.bottom > area.bottom - 40) rolo.scrollTop += cursor.bottom - area.bottom + 40;
-		else if (cursor.top < area.top) rolo.scrollTop -= area.top - cursor.top + 5;
+		else if (cursor.top < area.top) {
+			// Na primeira linha, a margem do alto aparece inteira.
+			const margem = parseFloat(getComputedStyle(rolo).paddingTop);
+			rolo.scrollTop -= area.top - cursor.top + Math.max(5, margem);
+		}
 	}
 
 	/** A página só rola se o cursor não estiver à vista; dentro do campo, quem rola é o campo. */
@@ -469,9 +506,23 @@
 
 <div class="celula" class:cobrindo bind:this={celula}>
 	<div class="campo" class:assentada data-ref="projeto.observacao" bind:this={campo}>
+		{#if cobrindo}<div class="faixa"></div>{/if}
 		<div class="rotulo" id={ID_DO_ROTULO}>
 			<ProjectIcon id="observacao" size={13} />Observação
 		</div>
+		{#if cobrindo}
+			<button
+				type="button"
+				class="pontos"
+				title={rotuloDosPontos}
+				aria-label={rotuloDosPontos}
+				aria-pressed={comPontos}
+				onmousedown={(e) => e.preventDefault()}
+				onclick={alternarPontos}
+			>
+				{@html iconeDeTraco(TRACOS.pontos, 15)}
+			</button>
+		{/if}
 		{#if podeEditar || !vazia}
 			<!-- O aperto não tira o cursor do texto. -->
 			<button
@@ -503,6 +554,7 @@
 			<div
 				class="rolo"
 				class:tem-mais={temMais}
+				class:com-pontos={comPontos}
 				bind:this={rolo}
 				{...atributosDoRolo}
 				onscroll={medirFim}
@@ -563,7 +615,8 @@
 	.rotulo :global(svg) {
 		color: var(--ds-color-text-brand);
 	}
-	.expandir {
+	.expandir,
+	.pontos {
 		position: absolute;
 		right: 10px;
 		top: 6px;
@@ -576,11 +629,13 @@
 		border-radius: 6px;
 		color: var(--ds-color-neutral-600);
 	}
-	.expandir:hover {
+	.expandir:hover,
+	.pontos:hover {
 		background: var(--ds-color-neutral-100);
 		color: var(--ds-color-neutral-900);
 	}
-	.expandir:focus-visible {
+	.expandir:focus-visible,
+	.pontos:focus-visible {
 		outline: 2px solid var(--ds-color-primary-500);
 		outline-offset: 2px;
 	}
@@ -680,10 +735,27 @@
 		--obs-linha: 24px;
 		--obs-titulo: 17px;
 		--obs-titulo-linha: 24px;
+		/* O canto de dentro do cartão: 16px menos a borda de 1px. */
+		--canto: 15px;
+		--obs-forca: 100%;
 		z-index: 5;
-		padding: 20px;
-		border-radius: 11px;
+		padding: 14px 0 0;
+		border-radius: var(--canto);
 		background: var(--ds-color-surface-base);
+	}
+	/* Atrás do rótulo e dos botões. */
+	.faixa {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: -1;
+		height: 44px;
+		border-bottom: 1px solid var(--ds-color-border-base);
+		border-radius: var(--canto) var(--canto) 0 0;
+		background: var(--ds-color-surface-muted);
+		opacity: var(--obs-forca);
+	}
+	.cobrindo .rotulo {
+		padding: 0 20px;
 	}
 	/* Só enquanto anda: depois, o menu de cor pode passar do cartão. */
 	.cobrindo .campo:not(.assentada) {
@@ -694,17 +766,49 @@
 	}
 	.cobrindo .expandir {
 		right: 14px;
-		top: 14px;
+		top: 8px;
+	}
+	.pontos {
+		right: 46px;
+		top: 8px;
+		opacity: var(--obs-forca);
+	}
+	.cobrindo :is(.expandir, .pontos):hover {
+		background: var(--ds-color-neutral-200);
+	}
+	.cobrindo .aviso > :global(*) {
+		margin: 6px 20px 14px;
 	}
 	.cobrindo .quadro,
 	.cobrindo .quadro.sem:not(.editando) {
 		flex: 1;
 		height: auto;
 		margin-top: 14px;
-		padding-left: 0;
-		border: 1px solid transparent !important;
+		padding: 0;
+		border: 0 !important;
 		outline: none !important;
 		background: none !important;
+	}
+	/* As margens ficam dentro do que rola, para os pontos irem de borda a borda. */
+	.cobrindo .rolo {
+		padding: 20px 23px 18px 21px;
+	}
+	/* Quem só lê não tem a barra: o pé do texto é o do cartão. */
+	.cobrindo .campo:not(:has(> :global(.comandos))) .rolo {
+		border-radius: 0 0 var(--canto) var(--canto);
+	}
+	/* Uma fileira por linha de texto, no vão entre elas, e rolando com ele. */
+	.cobrindo .rolo.com-pontos {
+		--ponto: color-mix(
+			in srgb,
+			var(--ds-color-border-base) calc(var(--obs-forca) * 0.75),
+			transparent
+		);
+		background: radial-gradient(circle, var(--ponto) 1px, transparent 1.4px) 9px 8px / 24px 24px
+			local;
+	}
+	.cobrindo .rolo :global(.obs-rica table) {
+		background: var(--ds-color-surface-base);
 	}
 	/* Linha de texto comprida cansa de ler: para em 860px. A tabela usa a largura toda. */
 	.cobrindo .rolo :global(.obs-rica) {
