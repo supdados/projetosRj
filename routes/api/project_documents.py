@@ -2,7 +2,8 @@
 
     - ``POST /api/projetos/<id>/documentos``     — envia um arquivo (multipart).
     - ``GET  /api/documentos/<id>``              — abre; ``?baixar=1`` baixa.
-    - ``GET  /api/documentos/<id>/miniatura``    — miniatura da imagem.
+    - ``GET  /api/documentos/<id>/miniatura``    — miniatura da primeira página.
+    - ``POST /api/documentos/<id>/miniatura``    — põe a miniatura que falta.
     - ``POST /api/documentos/<id>/delete``       — exclui, com volta por 1 hora.
     - ``POST /api/documentos/<id>/restaurar``    — o "Desfazer".
 
@@ -23,6 +24,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from models import Project, ProjectDocument, User, db
 from services.attachment_files import erro_do_arquivo_enviado, extension_of
 from services.authorization import PAPEL_LEITOR, require_project_rank
+from services.document_thumbnails import medidas_pelo_nome
 from services.project_documents import (
     apagar_excluidos_de_vez,
     arquivos_do_documento,
@@ -30,7 +32,9 @@ from services.project_documents import (
     documentos_do_projeto,
     excluir_documento,
     guardar_documento,
+    guardar_miniatura,
     pode_excluir_documento,
+    por_miniatura_que_falta,
     registrar_documento,
     remover_arquivos,
     restaurar_documento,
@@ -72,6 +76,7 @@ class DocumentoDoProjeto(TypedDict):
     enviado_em: str
     url: str
     url_miniatura: str | None
+    medidas_da_miniatura: tuple[int, int] | None
     pode_excluir: bool
 
 
@@ -89,6 +94,7 @@ def _serializar(documento: ProjectDocument, user: User) -> DocumentoDoProjeto:
             if documento.stored_thumbnail
             else None
         ),
+        "medidas_da_miniatura": medidas_pelo_nome(documento.stored_thumbnail),
         "pode_excluir": pode_excluir_documento(user, documento),
     }
 
@@ -229,6 +235,45 @@ def _negar_exclusao(documento: ProjectDocument) -> tuple[Response, int] | None:
     if not pode_excluir_documento(g.user, documento):
         return fail(_SOMENTE_QUEM_ENVIOU, status=403, code="forbidden")
     return None
+
+
+@main_bp.route("/api/documentos/<int:documento_id>/miniatura", methods=["POST"])
+@api_login_required
+def api_documento_miniatura_enviar(documento_id: int) -> _ApiResponse:
+    """Põe a miniatura (multipart: ``miniatura``) num documento que ainda não tem.
+
+    Ela vem do navegador, e o servidor não sabe se corresponde ao arquivo. Por isso só
+    quem pode excluir o documento a envia, e a que já existe nunca é trocada: ninguém
+    disfarça o arquivo de outra pessoa.
+
+    Returns:
+        ``ok({documento, documentos})`` (200), com a miniatura que ficou valendo; 422
+        miniatura recusada ou projeto Finalizado; 403; 404; 401.
+    """
+    documento, negado = _carregar_para_leitura(documento_id)
+    negado = negado or _negar_exclusao(documento)
+    if negado:
+        return negado
+    if documento.stored_thumbnail:
+        return _resposta_com_documento(documento)
+    nome = guardar_miniatura(request.files.get("miniatura"))
+    if nome is None:
+        return fail("Miniatura inválida.", status=422, code="validation")
+    try:
+        gravada = por_miniatura_que_falta(documento_id, nome)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        remover_arquivos([nome])
+        return fail_internal(
+            exc,
+            "api_documento_miniatura_enviar",
+            public_message="Erro ao salvar a miniatura.",
+        )
+    if not gravada:
+        remover_arquivos([nome])
+    db.session.refresh(documento)
+    return _resposta_com_documento(documento)
 
 
 @main_bp.route("/api/documentos/<int:documento_id>/delete", methods=["POST"])

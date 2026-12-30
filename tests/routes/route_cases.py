@@ -2032,6 +2032,17 @@ ROUTE_CASES += [
         "requires_admin": False,
     },
     {
+        "id": "api_documento_miniatura_enviar_post",
+        "method": "POST",
+        "rule": "/api/documentos/<int:documento_id>/miniatura",
+        "path": "/api/documentos/999999/miniatura",
+        "role": "user",
+        "data": {},
+        "expected_status": 404,
+        "requires_login": True,
+        "requires_admin": False,
+    },
+    {
         "id": "api_documento_excluir_post",
         "method": "POST",
         "rule": "/api/documentos/<int:documento_id>/delete",

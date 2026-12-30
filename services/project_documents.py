@@ -9,10 +9,9 @@ from __future__ import annotations
 
 import datetime
 import os
-import uuid
 
 from flask import current_app
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.orm import joinedload
 from werkzeug.datastructures import FileStorage
 
@@ -24,12 +23,11 @@ from services.authorization import (
     area_project_rank,
     user_can_edit_project,
 )
+from services.document_thumbnails import MINIATURA_MAX_BYTES, nome_da_miniatura
 from time_utils import utc_now
 
 #: Tempo em que o documento excluído ainda pode voltar pelo "Desfazer".
 RETENCAO_DO_EXCLUIDO = datetime.timedelta(hours=1)
-MINIATURA_MAX_BYTES = 60 * 1024
-_ASSINATURA_JPEG = b"\xff\xd8\xff"
 
 
 def pasta_dos_documentos() -> str:
@@ -84,7 +82,7 @@ def guardar_documento(
         project_id=project.id,
         filename=guardado.filename,
         stored_filename=guardado.stored_filename,
-        stored_thumbnail=_guardar_miniatura(miniatura),
+        stored_thumbnail=guardar_miniatura(miniatura),
         size_bytes=guardado.size_bytes,
         uploaded_by_id=user.id,
     )
@@ -170,14 +168,17 @@ def remover_arquivos(nomes: list[str]) -> list[str]:
     )
 
 
-def _guardar_miniatura(miniatura: FileStorage | None) -> str | None:
-    """Miniatura gerada no navegador; fora do esperado é ignorada, sem recusar o envio."""
+def guardar_miniatura(miniatura: FileStorage | None) -> str | None:
+    """Grava no disco a miniatura gerada no navegador; devolve o nome dela.
+
+    Fora do esperado é ignorada (``None``), sem recusar o envio do documento.
+    """
     if miniatura is None:
         return None
     conteudo = miniatura.stream.read(MINIATURA_MAX_BYTES + 1)
-    if len(conteudo) > MINIATURA_MAX_BYTES or not conteudo.startswith(_ASSINATURA_JPEG):
+    nome = nome_da_miniatura(conteudo)
+    if nome is None:
         return None
-    nome = f"{uuid.uuid4()}.jpg"
     try:
         with open(caminho_do_arquivo(nome), "wb") as destino:
             destino.write(conteudo)
@@ -190,6 +191,24 @@ def _guardar_miniatura(miniatura: FileStorage | None) -> str | None:
         remover_arquivos([nome])
         return None
     return nome
+
+
+def por_miniatura_que_falta(documento_id: int, nome: str) -> bool:
+    """Liga a miniatura a um documento que não tem; nunca troca a que já existe.
+
+    A condição vai no ``WHERE``: de dois pedidos ao mesmo tempo, só o primeiro vale.
+    """
+    resultado = db.session.execute(
+        update(ProjectDocument)
+        .where(
+            ProjectDocument.id == documento_id,
+            ProjectDocument.stored_thumbnail.is_(None),
+            ProjectDocument.deleted_at.is_(None),
+        )
+        .values(stored_thumbnail=nome)
+        .execution_options(synchronize_session=False)
+    )
+    return bool(resultado.rowcount)
 
 
 def _registrar_no_historico(

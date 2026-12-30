@@ -20,7 +20,16 @@ from time_utils import utc_now
 
 PDF = b"%PDF-1.4 conteudo"
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
-JPEG = b"\xff\xd8\xff" + b"0" * 32
+
+
+def _jpeg(largura: int = 300, altura: int = 424, sobra: int = 32) -> bytes:
+    """Cabeçalho JPEG com as medidas; o servidor não lê além dele."""
+    medidas = altura.to_bytes(2, "big") + largura.to_bytes(2, "big")
+    app0 = b"\xff\xe0\x00\x10" + b"0" * 14
+    return b"\xff\xd8" + app0 + b"\xff\xc0\x00\x11\x08" + medidas + b"0" * sobra
+
+
+JPEG = _jpeg()
 DOCX = b"PK\x03\x04" + b"0" * 32
 
 
@@ -151,9 +160,13 @@ def test_miniatura_boa_e_servida(client_user, project_id):
     resposta = client_user.get(documento["url_miniatura"])
     assert (resposta.status_code, resposta.mimetype) == (200, "image/jpeg")
     assert resposta.data == JPEG
+    assert documento["medidas_da_miniatura"] == [300, 424]
 
 
-@pytest.mark.parametrize("miniatura", [PNG, b"\xff\xd8\xff" + b"0" * 61_440])
+@pytest.mark.parametrize(
+    "miniatura",
+    [PNG, _jpeg(sobra=61_440), _jpeg(largura=1025), _jpeg(altura=0), b"\xff\xd8\xff"],
+)
 def test_miniatura_ruim_e_ignorada(client_user, project_id, pasta, miniatura):
     documento = _enviado(
         client_user, project_id, conteudo=PNG, nome="foto.png", miniatura=miniatura
@@ -162,6 +175,48 @@ def test_miniatura_ruim_e_ignorada(client_user, project_id, pasta, miniatura):
     assert len(_arquivos(pasta)) == 1
     url = f"/api/documentos/{documento['id']}/miniatura"
     assert client_user.get(url).status_code == 404
+
+
+def _por_miniatura(client, documento_id: int, miniatura: bytes = JPEG):
+    return client.post(
+        f"/api/documentos/{documento_id}/miniatura",
+        data={"miniatura": (io.BytesIO(miniatura), "miniatura.jpg")},
+        content_type="multipart/form-data",
+    )
+
+
+def test_miniatura_que_falta_entra_uma_vez_e_nunca_e_trocada(
+    client_user, project_id, pasta
+):
+    documento = _enviado(client_user, project_id)
+    assert documento["medidas_da_miniatura"] is None
+    assert _por_miniatura(client_user, documento["id"], PNG).status_code == 422
+    for enviada in (JPEG, _jpeg(100, 50)):
+        resposta = _por_miniatura(client_user, documento["id"], enviada)
+        assert resposta.status_code == 200
+        posta = resposta.get_json()["data"]["documento"]
+        assert posta["medidas_da_miniatura"] == [300, 424]
+    assert client_user.get(posta["url_miniatura"]).data == JPEG
+    assert len(_arquivos(pasta)) == 2
+
+
+def test_de_duas_miniaturas_ao_mesmo_tempo_vale_a_primeira(
+    app, client_user, project_id
+):
+    documento = _enviado(client_user, project_id)
+    with app.app_context():
+        assert project_documents.por_miniatura_que_falta(documento["id"], "a-1x1.jpg")
+        assert not project_documents.por_miniatura_que_falta(
+            documento["id"], "b-1x1.jpg"
+        )
+
+
+def test_so_quem_pode_excluir_poe_a_miniatura(
+    client_user, client_editable, client_admin_comum, project_id
+):
+    documento = _enviado(client_user, project_id)
+    assert _por_miniatura(client_editable, documento["id"]).status_code == 403
+    assert _por_miniatura(client_admin_comum, documento["id"]).status_code == 200
 
 
 def test_commit_que_falha_no_envio_nao_deixa_arquivo(
@@ -230,6 +285,7 @@ def _chamar(client, metodo: str, documento_id: int, sufixo: str):
 ROTAS_DO_DOCUMENTO = [
     ("get", ""),
     ("get", "/miniatura"),
+    ("post", "/miniatura"),
     ("post", "/delete"),
     ("post", "/restaurar"),
 ]
@@ -307,7 +363,7 @@ def test_excluir_some_de_tudo_e_desfazer_volta_com_o_mesmo_id(
         "documentos": [],
     }
     assert _documentos(client_user, project_id) == []
-    for metodo, sufixo in ROTAS_DO_DOCUMENTO[:3]:
+    for metodo, sufixo in ROTAS_DO_DOCUMENTO[:4]:
         resposta = _chamar(client_user, metodo, documento["id"], sufixo)
         assert resposta.status_code == 404
     assert len(_arquivos(pasta)) == 2
