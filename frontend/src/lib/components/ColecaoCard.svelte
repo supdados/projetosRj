@@ -1,33 +1,27 @@
 <script lang="ts">
 	/**
-	 * Cartão de coleção do índice (`/colecoes`) no formato CAPA (design
-	 * "Coleções 2b"): a capa leva o ícone, o nome e "N projetos"; embaixo ficam
-	 * a barra das etapas por situação e os três números. A pílula "N áreas"
-	 * abre, no hover/foco, quantos projetos vêm de cada área.
+	 * Cartão de coleção do índice (`/colecoes`) no computador: ícone 3D, nome e
+	 * "5 projetos · 2 áreas" na mesma altura, uma barra fina das etapas e uma
+	 * linha de texto. A cor da coleção aparece só no ícone.
 	 *
 	 * O card inteiro é clicável por um link SOBREPOSTO (`absolute inset-0`), e não
-	 * envolvendo o conteúdo num `<a>` — assim o kebab e a pílula continuam sendo
-	 * controles legítimos (interativo dentro de link é HTML inválido). Molde do
-	 * sobreposto: `dashboard/+page.svelte:474-478`.
+	 * envolvendo o conteúdo num `<a>` — assim o menu e "2 áreas" continuam sendo
+	 * controles legítimos (interativo dentro de link é HTML inválido).
 	 *
-	 * Variante Favoritos (`tipo === 'favoritos'`): badge "Padrão" no lugar do
-	 * kebab — coleção de sistema não é renomeável nem deletável — e, vazia, a
-	 * dica de usar a estrela no lugar dos números, sob a mesma barra (vazia) dos
-	 * outros cards: a anatomia barra + linha de texto se repete em todo card,
-	 * então a linha do grid fica alinhada (e sem o "0 projetos" na capa).
+	 * Favoritos (`tipo === 'favoritos'`) não tem menu — coleção de sistema não é
+	 * renomeável nem deletável — e, vazia, mostra a dica de usar a estrela sob a
+	 * mesma barra dos outros cards.
 	 *
-	 * Compartilhamento: coleção que chegou por share mostra a procedência
-	 * ("Compartilhada por Fulano · Leitura") no rodapé, com `mt-auto` para as
-	 * barras seguirem alinhadas na linha do grid, e NÃO tem kebab — editar,
-	 * apagar e gerir acessos são só do dono. Com quem está compartilhada fica
-	 * no modal Compartilhar, não no card.
+	 * Coleção que chegou por share mostra a procedência ("Compartilhada por
+	 * Fulano · Leitura") no pé e NÃO tem menu: editar, apagar e gerir acessos são
+	 * só do dono.
 	 */
 	import AppIcon from '$lib/components/AppIcon.svelte';
-	import ColecaoAndamento from '$lib/components/ColecaoAndamento.svelte';
 	import ColecaoAreasPill from '$lib/components/ColecaoAreasPill.svelte';
-	import ColecaoCapa from '$lib/components/ColecaoCapa.svelte';
+	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import SelectMenu from '$lib/components/SelectMenu.svelte';
-	import { plural } from '$lib/utils/colecaoCapa';
+	import { andamentoDoCartao, plural } from '$lib/utils/colecaoCapa';
+	import { COR_DA_PARTE } from '$lib/utils/coresDasEtapas';
 	import type { SelectMenuOption } from '$lib/types/selectMenu';
 	import type { ColecaoResumo } from '$lib/types/collections';
 
@@ -47,6 +41,8 @@
 
 	const isFavoritos = $derived(colecao.tipo === 'favoritos');
 	const isDono = $derived(colecao.papel === 'dono');
+	const favoritosVazio = $derived(isFavoritos && colecao.projetos === 0);
+	const andamento = $derived(andamentoDoCartao(colecao));
 	const projetosLabel = $derived(plural(colecao.projetos, 'projeto'));
 	const linkLabel = $derived(
 		`Abrir coleção ${colecao.nome}: ${projetosLabel}, ${plural(colecao.etapas_total, 'etapa')}, ${colecao.progresso_pct}% concluído`
@@ -83,7 +79,7 @@
      card esticava até o painel do estado vazio mesmo com `items-start`. A
      altura igual entre cards vem do `align-items: stretch` do grid. -->
 <article
-	class="relative flex flex-col rounded-xl border border-border-subtle bg-surface shadow-sm transition-ui duration-slow focus-within:border-brand hover:border-brand hover:shadow-md"
+	class="relative flex flex-col gap-4 rounded-xl border border-border-subtle bg-surface p-[1.125rem] shadow-sm transition-ui duration-fast focus-within:border-brand hover:border-brand motion-reduce:transition-none"
 >
 	<a
 		{href}
@@ -91,65 +87,82 @@
 		class="absolute inset-0 z-10 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 	></a>
 
-	<ColecaoCapa
-		icone={colecao.icone}
-		cor={colecao.cor}
-		nome={colecao.nome}
-		meta={isFavoritos && colecao.projetos === 0 ? undefined : projetosLabel}
-		class="rounded-t-[15px]"
-	>
-		{#snippet acoes()}
-			{#if areas.length > 0}
-				<ColecaoAreasPill {areas} cor={colecao.cor} detalhe />
-			{/if}
-			{#if isFavoritos}
-				<span
-					class="bg-capa-veu inline-flex h-6 items-center rounded-full px-2.5 text-2xs font-semibold text-text-secondary"
-				>
-					Padrão
-				</span>
-			{:else if isDono && acoesMenu.length > 0}
-				<div class="w-7 shrink-0">
-					<SelectMenu
-						options={acoesMenu}
-						value={null}
-						onSelect={executarAcao}
-						unstyled
-						hideCheck
-						align="right"
-						ariaLabel={`Ações da coleção ${colecao.nome}`}
-					>
-						{#snippet trigger()}
-							<span
-								class="bg-capa-veu flex h-7 w-7 items-center justify-center rounded-full text-text-secondary transition-colors duration-fast hover:text-text-primary"
-							>
-								<AppIcon id="kebab" size={16} />
-							</span>
-						{/snippet}
-					</SelectMenu>
+	<div class="flex min-h-[2.625rem] items-center gap-3">
+		<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={38} class="shrink-0" />
+		<div class="min-w-0 flex-1">
+			<span
+				class="line-clamp-2 break-words text-base font-semibold leading-[1.375rem] text-text-primary"
+			>
+				{colecao.nome}
+			</span>
+			{#if !favoritosVazio}
+				<div class="text-sm text-text-muted">
+					{projetosLabel}{#if areas.length > 0}{' · '}<ColecaoAreasPill
+							{areas}
+							cor={colecao.cor}
+							detalhe
+						/>{/if}
 				</div>
 			{/if}
-		{/snippet}
-	</ColecaoCapa>
-
-	<div class="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3.5">
-		{#if isFavoritos && colecao.projetos === 0}
-			<!-- Mesma anatomia do ColecaoAndamento (barra de 6px + gap-2.5 + texto),
-			     com a trilha vazia: o texto cai onde os números caem nos vizinhos. -->
-			<div class="flex flex-col gap-2.5">
-				<div class="h-1.5 rounded-full bg-progress-track" aria-hidden="true"></div>
-				<p class="m-0 text-xs leading-snug text-text-muted">
-					Use a estrela nos projetos para guardá-los aqui.
-				</p>
-			</div>
-		{:else}
-			<ColecaoAndamento etapas={colecao} />
-		{/if}
-
-		{#if procedencia}
-			<div class="mt-auto border-t border-border-hairline pt-3">
-				<span class="block min-w-0 truncate text-xs text-text-muted">{procedencia}</span>
+		</div>
+		{#if !isFavoritos && isDono && acoesMenu.length > 0}
+			<div class="relative z-20 -mr-2 -mt-1 w-[1.875rem] shrink-0 self-start focus-within:z-30">
+				<SelectMenu
+					options={acoesMenu}
+					value={null}
+					onSelect={executarAcao}
+					unstyled
+					hideCheck
+					align="right"
+					ariaLabel={`Ações da coleção ${colecao.nome}`}
+				>
+					{#snippet trigger()}
+						<span
+							class="flex h-[1.875rem] w-[1.875rem] items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-wash-neutral hover:text-text-primary"
+						>
+							<AppIcon id="kebab" size={16} />
+						</span>
+					{/snippet}
+				</SelectMenu>
 			</div>
 		{/if}
 	</div>
+
+	<div class="flex flex-col gap-[0.5625rem]">
+		<!-- A barra repete o link do card por cima dele: é o que deixa o `title`
+		     aparecer no mouse sem abrir um buraco na área clicável. -->
+		<a
+			{href}
+			tabindex="-1"
+			aria-hidden="true"
+			title={andamento.detalhe || undefined}
+			class="relative z-20 flex h-[5px] gap-0.5 overflow-hidden rounded-full"
+		>
+			{#each andamento.partes as parte (parte.faixa)}
+				<span class={COR_DA_PARTE[parte.faixa]} style:flex="{parte.valor} 0 0"></span>
+			{:else}
+				<span class="flex-1 {COR_DA_PARTE.resto}"></span>
+			{/each}
+		</a>
+		{#if favoritosVazio}
+			<p class="m-0 text-sm text-text-muted">
+				Use a estrela nos projetos para <span class="whitespace-nowrap">guardá-los</span> aqui.
+			</p>
+		{:else}
+			<div class="flex flex-wrap justify-between gap-x-2.5 text-sm">
+				<span class="text-text-primary">{andamento.texto}</span>
+				{#if andamento.atraso}
+					<span class={andamento.temAtraso ? 'font-semibold text-danger' : 'text-text-muted'}>
+						{andamento.atraso}
+					</span>
+				{/if}
+			</div>
+		{/if}
+	</div>
+
+	{#if procedencia}
+		<span class="mt-auto block min-w-0 truncate text-sm text-text-muted" title={procedencia}>
+			{procedencia}
+		</span>
+	{/if}
 </article>

@@ -3,11 +3,11 @@
 	 * Página interna da coleção (tela 3c). URL: /colecoes/<id>.
 	 *
 	 * Consome `GET /api/colecoes/<id>/projetos` via `$lib/api/collections` (SWR)
-	 * e compõe breadcrumb + header + linha de meta + 4 KPIs + tabela de projetos
-	 * (filtros client-side: busca e Todos/Atrasados) + cronograma (Gantt, fetch
-	 * próprio). Toda mutação que muda os ITENS (incluir, remover, aceitar,
-	 * revogar/rebaixar no modal de compartilhar — a poda tira itens) recarrega
-	 * as duas coisas (`recarregarTudo`).
+	 * e compõe voltar + topo num cartão só (identidade, ações e a faixa de números,
+	 * ColecaoNumeros) + tabela de projetos (filtros client-side: busca e
+	 * Todos/Atrasados) + cronograma (Gantt, fetch próprio). Toda mutação que muda
+	 * os ITENS (incluir, remover, aceitar, revogar/rebaixar no modal de
+	 * compartilhar — a poda tira itens) recarrega as duas coisas (`recarregarTudo`).
 	 *
 	 * Mutações: renomear inline no título (caneta, padrão do ProjectHeader),
 	 * trocar ícone/cor num popover ancorado ao tile (a descrição não é editável
@@ -29,7 +29,7 @@
 	 *     os metadados com Aceitar/Recusar (ColecaoConvitePendente);
 	 *   - COM acesso (ex.: Leitor que recebeu share de área como Editor):
 	 *     `.../projetos` dá 200 e a coleção abre normal, com um banner de
-	 *     Aceitar/Recusar acima dos KPIs (ColecaoConviteExtraBanner, gatilho no
+	 *     Aceitar/Recusar acima da tabela (ColecaoConviteExtraBanner, gatilho no
 	 *     resumo do sino). Aceitar recarrega tudo (o papel sobe); recusar só
 	 *     fecha o banner — o acesso atual continua.
 	 * Quem já participa (não dono) ganha "Sair da coleção", com a contagem do
@@ -68,20 +68,19 @@
 	import ColecaoAdicionarProjetosModal from '$lib/components/ColecaoAdicionarProjetosModal.svelte';
 	import ColecaoConvitePendente from '$lib/components/ColecaoConvitePendente.svelte';
 	import ColecaoConviteExtraBanner from '$lib/components/ColecaoConviteExtraBanner.svelte';
+	import ColecaoNumeros from '$lib/components/ColecaoNumeros.svelte';
 	import ColecaoProjetosTabela from '$lib/components/ColecaoProjetosTabela.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ColecaoAreasPill from '$lib/components/ColecaoAreasPill.svelte';
 	import ColecaoIcone3d from '$lib/components/ColecaoIcone3d.svelte';
 	import LoadErrorState from '$lib/components/LoadErrorState.svelte';
 	import ColecaoDetalheSkeleton from '$lib/components/skeletons/ColecaoDetalheSkeleton.svelte';
-	import Skeleton from '$lib/components/Skeleton.svelte';
+	import CronogramaSkeleton from '$lib/components/skeletons/CronogramaSkeleton.svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
 	import {
 		COLECAO_COR_OPTIONS,
 		COLECAO_ICONE_ATIVO_CLASS,
-		COLECAO_ICONE_3D_OPTIONS,
-		tomDaCapa
+		COLECAO_ICONE_3D_OPTIONS
 	} from '$lib/icons/collectionIdentity';
 	import { auth } from '$lib/stores/auth';
 	import { confirmAction } from '$lib/stores/confirm';
@@ -91,11 +90,10 @@
 		accessErrorMessage,
 		type AccessErrorKind
 	} from '$lib/utils/accessErrorMessages';
-	import { segmentosDaBarra } from '$lib/utils/colecaoCapa';
+	import { plural } from '$lib/utils/colecaoCapa';
 	import { textoDeSaida } from '$lib/utils/colecaoShares';
 	import type { DesfechoConvite } from '$lib/utils/conviteColecao';
 	import type { ProjectsVisibilidadePicker } from '$lib/types/projects';
-	import { formatIsoDateBR } from '$lib/utils/dateFormat';
 
 	/** `convite` = sem acesso à coleção, mas com convite pendente para mim. */
 	type LoadState = 'loading' | 'ready' | 'convite' | 'error';
@@ -230,7 +228,7 @@
 		cronoInFlight?.abort();
 	});
 
-	// ── Derivados de meta/KPIs (tudo a partir dos rows + rollup) ─────────────
+	// ── Derivados do topo (tudo a partir dos rows + rollup) ─────────────
 	const colecao = $derived(data?.colecao ?? null);
 	const rows = $derived(data?.projetos ?? []);
 	const isFavoritos = $derived(colecao?.tipo === 'favoritos');
@@ -243,23 +241,16 @@
 	const meuId = $derived($auth.user?.id ?? null);
 
 	const PAPEL_LABEL: Record<string, string> = { viewer: 'leitor', editor: 'editor' };
-	// Procedência de coleção alheia: quem compartilhou + o papel (este na cor da coleção).
+	// Procedência de coleção alheia: quem compartilhou + o papel.
 	const procedencia = $derived(
 		colecao && !isDono && colecao.owner
 			? { dono: colecao.owner.nome, papel: PAPEL_LABEL[colecao.papel] ?? 'leitor' }
 			: null
 	);
 
-	// Identidade da capa no cabeçalho (design "Cabeçalho B"): a barra de título é
-	// a capa na horizontal — fundo e tinta da família da coleção — e o progresso
-	// usa a mesma barra segmentada dos cards do índice.
-	const tom = $derived(colecao ? tomDaCapa(colecao.cor) : null);
-	const segmentos = $derived(colecao ? segmentosDaBarra(colecao) : []);
-
+	// `?? []`: payload antigo em cache SWR (pré-capa) não quebra o topo.
+	const areas = $derived(colecao?.areas ?? []);
 	const tarefasTotal = $derived(rows.reduce((s, r) => s + r.tarefas_total, 0));
-	const areasCount = $derived(
-		new Set(rows.map((r) => r.orgao_sigla).filter((s): s is string => Boolean(s))).size
-	);
 	const prazoMaisDistante = $derived.by<string | null>(() => {
 		let max: string | null = null;
 		for (const r of rows) {
@@ -273,12 +264,6 @@
 
 	const atrasadosCount = $derived(rows.filter((r) => r.atrasado).length);
 	const concluidosCount = $derived(rows.filter((r) => CONCLUIDO_KEYS.has(statusKey(r.status))).length);
-
-	// ── Apresentação ─────────────────────────────────────────────────────────
-	const pluralizar = (n: number, singular: string, plural: string): string =>
-		`${n} ${n === 1 ? singular : plural}`;
-	const palavra = (n: number, singular: string, plural: string): string =>
-		n === 1 ? singular : plural;
 
 	// ── Compartilhar (só dono; o modal cuida das concessões) ─────────────────
 	let shareOpen = $state(false);
@@ -482,7 +467,7 @@
 {#if $telaMobile}
 	<ColecaoMobile {collectionId} />
 {:else}
-<section aria-labelledby="colecao-title" class="flex flex-col gap-4">
+<section aria-labelledby="colecao-title" class="flex flex-col gap-3.5">
 	{#if loadState === 'loading' && !data}
 		<p role="status" aria-live="polite" class="sr-only">Carregando coleção…</p>
 		<ColecaoDetalheSkeleton />
@@ -497,195 +482,173 @@
 	{:else if loadState === 'convite' && convite}
 		<ColecaoConvitePendente {convite} onRespondido={onConviteRespondido} />
 	{:else if colecao}
-		<!-- Header-card: tile + nome + ações; linha de meta embutida. -->
-		<div class="relative rounded-xl border border-border-subtle bg-surface shadow-sm">
-			<!-- Barra de título = capa na horizontal: fundo na cor da coleção e o mesmo
-			     ícone, grande e apagado, vazando por cima (recortado pela faixa). -->
-			<div class="relative overflow-hidden rounded-t-[11px] {tom?.wash ?? ''}">
-				<div class="pointer-events-none absolute inset-0" aria-hidden="true">
-					<ColecaoIcone3d
-						icone={colecao.icone}
-						cor={colecao.cor}
-						size={132}
-						marcaDagua
-						class="absolute -top-[38px] right-[22rem] opacity-[.18]"
-					/>
-				</div>
-				<PageHeader compact embedded class="relative min-h-[3.5rem]" labelId="colecao-title">
-					{#snippet titleContent()}
-						<span class="group/titulo inline-flex max-w-full items-center gap-2 align-middle">
-							{#if podeEditarIdentidade}
-								<button
-									type="button"
-									bind:this={tileBtnEl}
-									onclick={alternarTilePopover}
-									aria-haspopup="dialog"
-									aria-expanded={tileOpen}
-									aria-label="Alterar ícone e cor da coleção"
-									class="grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors duration-fast hover:bg-capa-veu focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-								>
-									<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={30} />
-								</button>
-							{:else}
-								<span class="grid h-8 w-8 shrink-0 place-items-center" aria-hidden="true">
-									<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={30} />
-								</span>
-							{/if}
-							{#if tituloEditando}
-								<input
-									bind:this={tituloInputEl}
-									bind:value={tituloDraft}
-									type="text"
-									aria-label="Nome da coleção"
-									onkeydown={onTituloKeydown}
-									onblur={() => void commitTitulo()}
-									class="h-8 w-72 min-w-0 max-w-full rounded-md border border-brand bg-surface px-2 font-heading text-xl font-bold leading-tight text-text-primary focus:outline-none"
-								/>
-							{:else}
-								<span class="min-w-0 truncate text-text-primary">{shownNome}</span>
-							{/if}
-							{#if !isFavoritos && (colecao.areas ?? []).length > 0}
-								<span class="shrink-0 font-sans text-base font-normal">
-									<ColecaoAreasPill areas={colecao.areas} cor={colecao.cor} />
-								</span>
-							{/if}
-							{#if isFavoritos}
-								<span
-									class="shrink-0 rounded-sm border border-border-subtle bg-wash-neutral px-2 py-0.5 text-2xs font-medium text-text-secondary"
-								>
-									Padrão
-								</span>
-							{/if}
-							{#if podeEditarIdentidade}
-								<button
-									type="button"
-									bind:this={tituloPenEl}
-									disabled={tituloSaving}
-									aria-label={tituloEditando ? 'Salvar nome da coleção' : 'Editar nome da coleção'}
-									onmousedown={onPenMousedown}
-									onclick={onPenClick}
-									class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-secondary transition-opacity duration-fast hover:bg-capa-veu hover:text-text-primary focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand group-hover/titulo:opacity-100 group-focus-within/titulo:opacity-100 {tituloEditando ||
-									tituloSaving
-										? 'opacity-100'
-										: 'opacity-0'}"
-								>
-									{#if tituloSaving}
-										<i class="fas fa-spinner fa-spin text-xs" aria-hidden="true"></i>
-									{:else if tituloEditando}
-										<i class="fas fa-check text-xs" aria-hidden="true"></i>
-									{:else}
-										<AppIcon id="edicao" size={14} />
-									{/if}
-								</button>
-							{/if}
+		<a
+			href={`${base}/colecoes`}
+			class="inline-flex items-center gap-1.5 self-start rounded-sm text-sm font-medium text-text-muted no-underline transition-colors duration-fast hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+		>
+			<i class="fas fa-chevron-left text-2xs" aria-hidden="true"></i>
+			Coleções
+		</a>
+
+		<!-- Topo: ícone + nome + resumo + ações; números na faixa de baixo. -->
+		<div class="rounded-xl border border-border-subtle bg-surface shadow-sm">
+			<header class="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-5 py-4">
+				<div class="relative shrink-0">
+					{#if podeEditarIdentidade}
+						<button
+							type="button"
+							bind:this={tileBtnEl}
+							onclick={alternarTilePopover}
+							aria-haspopup="dialog"
+							aria-expanded={tileOpen}
+							aria-label="Alterar ícone e cor da coleção"
+							class="grid h-12 w-12 place-items-center rounded-md transition-colors duration-fast hover:bg-wash-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+						>
+							<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={44} />
+						</button>
+					{:else}
+						<span class="grid h-12 w-12 place-items-center" aria-hidden="true">
+							<ColecaoIcone3d icone={colecao.icone} cor={colecao.cor} size={44} />
 						</span>
-					{/snippet}
-					{#snippet actions()}
-						{#if podeSair}
-							<Button size="sm" variant="ghost" onclick={() => void confirmarSaida()}>
-								Sair da coleção
-							</Button>
-						{/if}
-						{#if !isFavoritos && isDono}
-							<Button size="sm" variant="secondary" onclick={() => (shareOpen = true)}>
-								Compartilhar
-							</Button>
-						{/if}
-						{#if podeMexerNosItens}
-							<Button size="sm" onclick={() => (pickerOpen = true)}>
-								{#snippet icon()}
-									<i class="fas fa-plus" aria-hidden="true"></i>
-								{/snippet}
-								Adicionar projetos
-							</Button>
-						{/if}
-					{/snippet}
-				</PageHeader>
-			</div>
-			{#if tileOpen}
-				<!-- Overlay absoluto abaixo do tile: não altera a altura da barra. -->
-				<div
-					bind:this={tilePopEl}
-					role="dialog"
-					aria-label="Alterar ícone e cor da coleção"
-					tabindex="-1"
-					class="absolute left-4 top-[3.25rem] z-30 flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-3 shadow-lg focus:outline-none"
-				>
-					<div class="flex flex-col gap-2">
-						<span id="tile-icone-label" class={labelCls}>Ícone</span>
-						<div role="group" aria-labelledby="tile-icone-label" class="grid grid-cols-5 gap-2">
-							{#each COLECAO_ICONE_3D_OPTIONS as opcao (opcao.id)}
-								{@const ativo = colecao.icone === opcao.id}
-								<button
-									type="button"
-									aria-pressed={ativo}
-									aria-label={opcao.label}
-									disabled={tileSaving}
-									onclick={() => void aplicarIdentidade({ icone: opcao.id })}
-									class="grid h-10 w-10 place-items-center rounded-md border-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 {ativo
-										? COLECAO_ICONE_ATIVO_CLASS[colecao.cor]
-										: 'border-transparent hover:bg-surface-muted'}"
-								>
-									<ColecaoIcone3d icone={opcao.id} cor={colecao.cor} size={32} />
-								</button>
-							{/each}
+					{/if}
+					{#if tileOpen}
+						<!-- Overlay absoluto abaixo do tile: não altera a altura do topo. -->
+						<div
+							bind:this={tilePopEl}
+							role="dialog"
+							aria-label="Alterar ícone e cor da coleção"
+							tabindex="-1"
+							class="absolute left-0 top-full mt-2 z-30 flex flex-col gap-3 rounded-lg border border-border-subtle bg-surface p-3 shadow-lg focus:outline-none"
+						>
+							<div class="flex flex-col gap-2">
+								<span id="tile-icone-label" class={labelCls}>Ícone</span>
+								<div role="group" aria-labelledby="tile-icone-label" class="grid grid-cols-5 gap-2">
+									{#each COLECAO_ICONE_3D_OPTIONS as opcao (opcao.id)}
+										{@const ativo = colecao.icone === opcao.id}
+										<button
+											type="button"
+											aria-pressed={ativo}
+											aria-label={opcao.label}
+											disabled={tileSaving}
+											onclick={() => void aplicarIdentidade({ icone: opcao.id })}
+											class="grid h-10 w-10 place-items-center rounded-md border-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60 {ativo
+												? COLECAO_ICONE_ATIVO_CLASS[colecao.cor]
+												: 'border-transparent hover:bg-surface-muted'}"
+										>
+											<ColecaoIcone3d icone={opcao.id} cor={colecao.cor} size={32} />
+										</button>
+									{/each}
+								</div>
+							</div>
+							<div class="flex flex-col gap-2">
+								<span id="tile-cor-label" class={labelCls}>Cor</span>
+								<div role="group" aria-labelledby="tile-cor-label" class="flex gap-2">
+									{#each COLECAO_COR_OPTIONS as opcao (opcao.id)}
+										{@const ativo = colecao.cor === opcao.id}
+										<button
+											type="button"
+											aria-pressed={ativo}
+											aria-label={opcao.label}
+											disabled={tileSaving}
+											onclick={() => void aplicarIdentidade({ cor: opcao.id })}
+											class="grid h-8 w-8 place-items-center rounded-md border-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 disabled:opacity-60 {opcao.wash} {ativo
+												? opcao.ativo
+												: 'border-transparent hover:border-border-subtle'}"
+										>
+											<span class="h-3.5 w-3.5 rounded-full {opcao.dot}" aria-hidden="true"></span>
+										</button>
+									{/each}
+								</div>
+							</div>
 						</div>
-					</div>
-					<div class="flex flex-col gap-2">
-						<span id="tile-cor-label" class={labelCls}>Cor</span>
-						<div role="group" aria-labelledby="tile-cor-label" class="flex gap-2">
-							{#each COLECAO_COR_OPTIONS as opcao (opcao.id)}
-								{@const ativo = colecao.cor === opcao.id}
-								<button
-									type="button"
-									aria-pressed={ativo}
-									aria-label={opcao.label}
-									disabled={tileSaving}
-									onclick={() => void aplicarIdentidade({ cor: opcao.id })}
-									class="grid h-8 w-8 place-items-center rounded-md border-2 transition-colors duration-fast focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 disabled:opacity-60 {opcao.wash} {ativo
-										? opcao.ativo
-										: 'border-transparent hover:border-border-subtle'}"
-								>
-									<span class="h-3.5 w-3.5 rounded-full {opcao.dot}" aria-hidden="true"></span>
-								</button>
-							{/each}
-						</div>
+					{/if}
+				</div>
+				<div class="min-w-[16rem] flex-1">
+					<h1
+						id="colecao-title"
+						class="group/titulo m-0 flex items-center gap-2 font-heading text-xl font-bold text-text-primary"
+					>
+						{#if tituloEditando}
+							<input
+								bind:this={tituloInputEl}
+								bind:value={tituloDraft}
+								type="text"
+								aria-label="Nome da coleção"
+								onkeydown={onTituloKeydown}
+								onblur={() => void commitTitulo()}
+								class="h-7 w-96 min-w-0 max-w-full rounded-md border border-brand bg-surface px-2 font-heading text-xl font-bold leading-tight text-text-primary focus:outline-none"
+							/>
+						{:else}
+							<span class="line-clamp-2 min-w-0 break-words">{shownNome}</span>
+						{/if}
+						{#if isFavoritos}
+							<span
+								class="shrink-0 rounded-sm border border-border-subtle bg-wash-neutral px-2 py-0.5 font-sans text-2xs font-medium text-text-secondary"
+							>
+								Padrão
+							</span>
+						{/if}
+						{#if podeEditarIdentidade}
+							<button
+								type="button"
+								bind:this={tituloPenEl}
+								disabled={tituloSaving}
+								aria-label={tituloEditando ? 'Salvar nome da coleção' : 'Editar nome da coleção'}
+								onmousedown={onPenMousedown}
+								onclick={onPenClick}
+								class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-secondary transition-opacity duration-fast hover:bg-wash-neutral hover:text-text-primary focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand group-hover/titulo:opacity-100 group-focus-within/titulo:opacity-100 {tituloEditando ||
+								tituloSaving
+									? 'opacity-100'
+									: 'opacity-0'}"
+							>
+								{#if tituloSaving}
+									<i class="fas fa-spinner fa-spin text-xs" aria-hidden="true"></i>
+								{:else if tituloEditando}
+									<i class="fas fa-check text-xs" aria-hidden="true"></i>
+								{:else}
+									<AppIcon id="edicao" size={14} />
+								{/if}
+							</button>
+						{/if}
+					</h1>
+					<!-- As áreas abrem a lista "SIGLA · N projetos" no hover/foco. -->
+					<div class="text-sm text-text-muted">
+						{plural(colecao.projetos, 'projeto')}{#if areas.length > 0}{' · '}<ColecaoAreasPill
+								{areas}
+								cor={colecao.cor}
+								detalhe
+							/>{/if}{' · '}{plural(tarefasTotal, 'tarefa')}{#if procedencia}{' · '}Compartilhada
+							por {procedencia.dono} ·
+							<span class="font-semibold text-text-secondary">você é {procedencia.papel}</span>{/if}
 					</div>
 				</div>
-			{/if}
-			<div
-				class="flex min-h-[calc(var(--control-h-md)+1.25rem)] flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-subtle px-4 py-2.5 text-sm text-text-secondary"
-			>
-				<span>
-					<span class="font-semibold text-text-primary">{colecao.etapas_total}</span>
-					{palavra(colecao.etapas_total, 'etapa', 'etapas')}
-				</span>
-				<span class="text-text-faint" aria-hidden="true">|</span>
-				<span>
-					<span class="font-semibold text-text-primary">{tarefasTotal}</span>
-					{palavra(tarefasTotal, 'tarefa', 'tarefas')}
-				</span>
-				<span class="text-text-faint" aria-hidden="true">|</span>
-				<span>
-					<span class="font-semibold text-text-primary">{areasCount}</span>
-					{palavra(areasCount, 'área responsável', 'áreas responsáveis')}
-				</span>
-				{#if prazoMaisDistante}
-					<span class="text-text-faint" aria-hidden="true">|</span>
-					<span>
-						Prazo mais distante
-						<time datetime={prazoMaisDistante} class="font-semibold text-text-primary">
-							{formatIsoDateBR(prazoMaisDistante)}
-						</time>
-					</span>
-				{/if}
-				{#if procedencia}
-					<span class="ml-auto text-xs text-text-muted">
-						Compartilhada por {procedencia.dono} ·
-						<span class="font-semibold {tom?.tinta ?? ''}">você é {procedencia.papel}</span>
-					</span>
-				{/if}
-			</div>
+				<div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-4">
+					{#if podeSair}
+						<Button size="sm" variant="ghost" onclick={() => void confirmarSaida()}>
+							Sair da coleção
+						</Button>
+					{/if}
+					{#if !isFavoritos && isDono}
+						<Button size="sm" variant="secondary" onclick={() => (shareOpen = true)}>
+							Compartilhar
+						</Button>
+					{/if}
+					{#if podeMexerNosItens}
+						<Button size="sm" onclick={() => (pickerOpen = true)}>
+							{#snippet icon()}
+								<i class="fas fa-plus" aria-hidden="true"></i>
+							{/snippet}
+							Adicionar projetos
+						</Button>
+					{/if}
+				</div>
+			</header>
+			<ColecaoNumeros
+				{colecao}
+				atrasados={atrasadosCount}
+				concluidos={concluidosCount}
+				prazo={prazoMaisDistante}
+			/>
 		</div>
 
 		{#if podeSair}
@@ -695,89 +658,6 @@
 				onAceito={recarregarTudo}
 			/>
 		{/if}
-
-		<!-- KPIs: progresso geral destacado + projetos + atrasados + concluídos. -->
-		<div class="grid grid-cols-2 gap-4 xl:grid-cols-[1.3fr_1fr_1fr_1fr]">
-			<!-- Progresso: a mesma barra segmentada dos cards (concluídas · vigentes ·
-			     atrasadas · não iniciadas); o % na cor das concluídas. -->
-			<div
-				class="flex items-center gap-4 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm"
-			>
-				<span class="shrink-0 font-heading text-4xl font-bold tracking-tight text-success">
-					{colecao.progresso_pct}%
-				</span>
-				<div class="flex min-w-0 flex-1 flex-col gap-2">
-					<p class="m-0 truncate text-md font-semibold text-text-primary">
-						Progresso geral
-						<span class="font-normal text-text-muted">
-							· {colecao.etapas_concluidas} de {colecao.etapas_total}
-							{colecao.etapas_total === 1 ? 'etapa concluída' : 'etapas concluídas'}
-						</span>
-					</p>
-					<div
-						class="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-progress-track"
-						aria-hidden="true"
-					>
-						{#each segmentos as segmento (segmento.faixa)}
-							<div
-								class="rounded-sm {segmento.classe}"
-								style:flex-grow={segmento.valor}
-								title={segmento.rotulo}
-							></div>
-						{/each}
-					</div>
-				</div>
-			</div>
-			<div
-				class="flex items-center gap-4 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm"
-			>
-				<span class="shrink-0 font-heading text-4xl font-bold tracking-tight text-text-primary">
-					{colecao.projetos}
-				</span>
-				<div class="min-w-0">
-					<p class="m-0 text-md font-semibold text-text-primary">
-						{colecao.projetos === 1 ? 'Projeto na coleção' : 'Projetos na coleção'}
-					</p>
-					<p class="m-0 text-sm text-text-muted">
-						{pluralizar(colecao.etapas_total, 'etapa', 'etapas')} · {pluralizar(
-							tarefasTotal,
-							'tarefa',
-							'tarefas'
-						)}
-					</p>
-				</div>
-			</div>
-			<div
-				class="flex items-center gap-4 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm"
-			>
-				<span class="shrink-0 font-heading text-4xl font-bold tracking-tight text-danger">
-					{atrasadosCount}
-				</span>
-				<div class="min-w-0">
-					<p class="m-0 text-md font-semibold text-text-primary">
-						{atrasadosCount === 1 ? 'Atrasado' : 'Atrasados'}
-					</p>
-					<p class="m-0 text-sm text-text-muted">
-						{atrasadosCount === 1 ? 'projeto com prazo vencido' : 'projetos com prazo vencido'}
-					</p>
-				</div>
-			</div>
-			<div
-				class="flex items-center gap-4 rounded-lg border border-border-subtle bg-surface p-4 shadow-sm"
-			>
-				<span class="shrink-0 font-heading text-4xl font-bold tracking-tight text-success">
-					{concluidosCount}
-				</span>
-				<div class="min-w-0">
-					<p class="m-0 text-md font-semibold text-text-primary">
-						{concluidosCount === 1 ? 'Concluído' : 'Concluídos'}
-					</p>
-					<p class="m-0 text-sm text-text-muted">
-						{concluidosCount === 1 ? 'projeto finalizado' : 'projetos finalizados'}
-					</p>
-				</div>
-			</div>
-		</div>
 
 		<!-- Tabela de projetos da coleção (filtros client-side, lixeira por linha). -->
 		<ColecaoProjetosTabela
@@ -793,18 +673,7 @@
 		<!-- Cronograma das etapas (Gantt): fetch próprio, janela fixa de 7 meses. -->
 		<div class="rounded-xl border border-border-subtle bg-surface shadow-sm">
 			{#if cronoState === 'loading' && !cronoData}
-				<div aria-hidden="true" class="flex flex-col gap-4 px-5 py-4">
-					<div class="flex items-center gap-3">
-						<Skeleton class="h-5 w-56 rounded" />
-						<Skeleton class="ml-auto h-3.5 w-80 rounded" />
-					</div>
-					{#each { length: 3 } as _, i (i)}
-						<div class="grid grid-cols-[280px_1fr] items-center gap-4">
-							<Skeleton class="h-8 w-4/5 rounded" />
-							<Skeleton class="h-3.5 w-full rounded" />
-						</div>
-					{/each}
-				</div>
+				<CronogramaSkeleton linhas={rows.length} />
 			{:else if cronoState === 'error'}
 				<p class="m-0 px-5 py-6 text-center text-sm text-text-muted">
 					Não foi possível carregar o cronograma das etapas.

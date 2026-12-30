@@ -104,6 +104,46 @@ export function numerosDoAndamento(etapas: EtapasDaColecao): NumeroAndamento[] {
 	});
 }
 
+/** Barra, texto e atraso do cartão do índice (`ColecaoCard`). */
+export interface AndamentoDoCartao {
+	/** Só três partes: concluídas, atrasadas e o resto (vigentes + não iniciadas). */
+	partes: { faixa: 'concluidas' | 'atrasadas' | 'resto'; valor: number }[];
+	/** "78 de 96 etapas concluídas"; sem etapa nenhuma, "Sem etapas". */
+	texto: string;
+	/** "13 atrasadas" / "Sem atraso"; vazio quando não há etapas. */
+	atraso: string;
+	temAtraso: boolean;
+	/** As quatro situações, para o `title` da barra (é onde as vigentes aparecem). */
+	detalhe: string;
+}
+
+/**
+ * Exemplo: `andamentoDoCartao({ etapas_total: 10, etapas_concluidas: 4,
+ * etapas_em_andamento: 3, etapas_atrasadas: 1 }).texto` → "4 de 10 etapas concluídas".
+ */
+export function andamentoDoCartao(etapas: EtapasDaColecao): AndamentoDoCartao {
+	const total = etapas.etapas_total ?? 0;
+	const { concluidas, andamento, atrasadas, nao_iniciadas } = contagemPorFaixa(etapas);
+	const partes: AndamentoDoCartao['partes'] = [
+		{ faixa: 'concluidas', valor: concluidas },
+		{ faixa: 'atrasadas', valor: atrasadas },
+		{ faixa: 'resto', valor: andamento + nao_iniciadas }
+	];
+	const comAtraso = atrasadas > 0 ? plural(atrasadas, 'atrasada') : 'Sem atraso';
+	return {
+		partes: partes.filter((parte) => parte.valor > 0),
+		texto:
+			total === 0
+				? 'Sem etapas'
+				: `${concluidas} de ${plural(total, 'etapa concluída', 'etapas concluídas')}`,
+		atraso: total === 0 ? '' : comAtraso,
+		temAtraso: atrasadas > 0,
+		detalhe: segmentosDaBarra(etapas)
+			.map((segmento) => segmento.rotulo)
+			.join(' · ')
+	};
+}
+
 /** Nome exibido de uma área; projeto sem órgão vira "Sem área". */
 export function nomeDaArea(area: Pick<AreaColecao, 'sigla'>): string {
 	return area.sigla ?? 'Sem área';

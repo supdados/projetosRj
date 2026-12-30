@@ -19,6 +19,7 @@
 	import { base } from '$app/paths';
 	import FilterChipGroup from '$lib/components/FilterChipGroup.svelte';
 	import type { BarraEtapa, CronogramaEtapa, CronogramaProjeto } from '$lib/types/collections';
+	import { COR_NO_CRONOGRAMA } from '$lib/utils/coresDasEtapas';
 	import { formatIsoDatePartsBR } from '$lib/utils/dateFormat';
 
 	const { projetos }: { projetos: CronogramaProjeto[] } = $props();
@@ -97,13 +98,6 @@
 		return pcts;
 	});
 
-	const BARRA_CLASS: Record<BarraEtapa, string> = {
-		concluida: 'bg-success-600 dark:bg-success-400',
-		execucao: 'bg-brand',
-		vencida: 'bg-fill-danger',
-		prevista: 'bg-progress-track'
-	};
-
 	const BARRA_LABEL: Record<BarraEtapa, string> = {
 		concluida: 'Concluída',
 		execucao: 'Em execução',
@@ -121,10 +115,19 @@
 		return ((meses + (dia - (fimDoDia ? 0 : 1)) / diasNoMes) / totalMeses) * 100;
 	}
 
+	// Coluna dos nomes: encolhe em janela estreita para sobrar área de barras.
+	const COLUNA_NOMES = 'clamp(180px, 25%, 300px)';
+	const gridLinha = `grid-template-columns: ${COLUNA_NOMES} 1fr`;
+
+	/** `left` de quem é posicionado sobre a linha inteira, mas medido na área das barras. */
+	function leftNaArea(pct: number): string {
+		return `calc(${COLUNA_NOMES} + (100% - ${COLUNA_NOMES}) * ${(pct / 100).toFixed(4)})`;
+	}
+
 	const hojePct = $derived(
 		((MESES_ANTES[escala] + (hoje.getDate() - 1) / diasNoMesAtual) / totalMeses) * 100
 	);
-	const hojeLeft = $derived(`calc(280px + (100% - 280px) * ${(hojePct / 100).toFixed(4)})`);
+	const hojeLeft = $derived(leftNaArea(hojePct));
 
 	function periodoEtapa(etapa: CronogramaEtapa): string {
 		if (etapa.data_inicio && etapa.data_fim) {
@@ -197,7 +200,7 @@
 		return alocarLanes(barras);
 	}
 
-	// 1 lane = linha de 52px (visual original: barra de 14px com 19px de folga).
+	// 1 lane = linha de 52px (barra de 12px com 20px de folga).
 	const PASSO_LANE = 20;
 
 	function alturaLinha(lanes: number): number {
@@ -205,7 +208,7 @@
 	}
 
 	function topoBarra(lane: number): number {
-		return 19 + lane * PASSO_LANE;
+		return 20 + lane * PASSO_LANE;
 	}
 
 	function resumoLinha(projeto: CronogramaProjeto): string {
@@ -216,7 +219,7 @@
 	}
 </script>
 
-<div class="flex flex-wrap items-center gap-3 border-b border-border-subtle px-5 py-4">
+<div class="flex flex-wrap items-center gap-3 px-5 py-3.5">
 	<h2 class="m-0 text-base font-bold text-text-primary">Cronograma das etapas</h2>
 	<FilterChipGroup
 		label="Escala do cronograma"
@@ -224,10 +227,10 @@
 		value={escala}
 		onchange={(id) => (escala = id as EscalaGantt)}
 	/>
-	<span class="ml-auto flex flex-wrap items-center gap-3 text-xs text-text-muted">
+	<span class="ml-auto flex flex-wrap items-center gap-3.5 text-sm text-text-muted">
 		{#each LEGENDA as barra (barra)}
 			<span class="flex items-center gap-1.5">
-				<span class="h-2 w-3.5 rounded {BARRA_CLASS[barra]}" aria-hidden="true"></span>
+				<span class="h-2.5 w-2.5 rounded {COR_NO_CRONOGRAMA[barra]}" aria-hidden="true"></span>
 				{BARRA_LABEL[barra]}
 			</span>
 		{/each}
@@ -239,9 +242,9 @@
 		Nenhum projeto na coleção para montar o cronograma.
 	</p>
 {:else}
-	<div class="px-5 pb-5 pt-3">
-		<div class="grid grid-cols-[280px_1fr] pb-7 text-xs font-medium text-text-secondary">
-			<div>Projeto</div>
+	<div class="px-5 pb-3">
+		<div class="grid pb-6 pt-1 text-xs font-semibold text-text-muted" style={gridLinha}>
+			<div><span class="sr-only">Projeto</span></div>
 			<div class="flex text-center" bind:clientWidth={areaBarrasWidth}>
 				{#each colunas as coluna, i (i)}
 					<span class="truncate" style:width={`${coluna.widthPct.toFixed(3)}%`}>
@@ -253,8 +256,8 @@
 		<div class="relative border-t border-border-subtle">
 			{#each gridlinePcts as pct, i (i)}
 				<div
-					class="absolute bottom-0 top-0 w-px bg-border-subtle"
-					style:left={`calc(280px + (100% - 280px) * ${(pct / 100).toFixed(4)})`}
+					class="absolute bottom-0 top-0 w-px bg-border-hairline"
+					style:left={leftNaArea(pct)}
 					aria-hidden="true"
 				></div>
 			{/each}
@@ -264,7 +267,7 @@
 				aria-hidden="true"
 			></div>
 			<div
-				class="absolute -top-6 z-[3] inline-flex h-5 -translate-x-1/2 items-center rounded-sm bg-brand px-2 text-2xs font-semibold text-on-brand"
+				class="absolute bottom-full z-[3] inline-flex h-5 -translate-x-1/2 items-center rounded-t-sm bg-brand px-2 text-2xs font-semibold text-on-brand"
 				style:left={hojeLeft}
 			>
 				HOJE
@@ -272,31 +275,28 @@
 			{#each projetos as projeto (projeto.id)}
 				{@const linha = linhaDoProjeto(projeto)}
 				<div
-					class="grid grid-cols-[280px_1fr] items-center border-b border-border-subtle last:border-b-0"
+					class="grid items-center border-b border-border-subtle last:border-b-0"
+					style={gridLinha}
 					style:height={`${alturaLinha(linha.lanes)}px`}
 				>
 					<div class="min-w-0 pr-4">
 						<a
 							href={`${base}/projetos/${projeto.id}`}
-							class="block truncate text-sm font-medium text-brand no-underline transition-colors duration-fast hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+							title={projeto.nome}
+							class="block truncate text-md font-semibold text-brand no-underline transition-colors duration-fast hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 						>
 							{projeto.nome}
 						</a>
-						<div class="truncate text-xs text-text-muted">
-							<span class="font-mono">{projeto.id}</span>
-							{#if projeto.orgao_sigla}
-								<span> · {projeto.orgao_sigla}</span>
-							{/if}
-							{#if projeto.sem_data > 0}
-								<span> · +{projeto.sem_data} sem data</span>
-							{/if}
-						</div>
+						<!-- Código e área já estão na tabela, sob o nome. -->
+						{#if projeto.sem_data > 0}
+							<div class="truncate text-xs text-text-muted">+{projeto.sem_data} sem data</div>
+						{/if}
 					</div>
 					<div class="relative h-full" role="group" aria-label={resumoLinha(projeto)}>
 						{#each linha.barras as barra (barra.key)}
 							<button
 								type="button"
-								class="group absolute h-3.5 cursor-default rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 {BARRA_CLASS[
+								class="group absolute h-3 cursor-default rounded outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 {COR_NO_CRONOGRAMA[
 									barra.barra
 								]}"
 								style:top={`${topoBarra(barra.lane)}px`}

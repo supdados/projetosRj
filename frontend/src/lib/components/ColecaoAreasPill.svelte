@@ -1,10 +1,11 @@
 <script lang="ts">
 	/**
 	 * Pílula "N áreas" da capa (ícone de órgão + rótulo). Com `detalhe`, vira
-	 * botão: hover OU foco abre a lista "SIGLA · N projetos" (tooltip escuro do
-	 * design 2b) — por teclado e por toque também (o toque foca o botão). Fica
-	 * acima do link sobreposto do card, então clicar nela não navega.
-	 * Fundo: `.bg-capa-veu` (`app.css`), a superfície a 75% sobre o wash.
+	 * texto corrido na linha "5 projetos · 2 áreas" do card do índice: hover OU
+	 * foco abre a lista "SIGLA · N projetos" (tooltip escuro), por teclado e por
+	 * toque também (o toque foca o botão). Fica acima do link sobreposto do
+	 * card, então clicar nele não navega.
+	 * Fundo da pílula: `.bg-capa-veu` (`app.css`), a superfície a 75% sobre o wash.
 	 */
 	import ColecaoIconeSvg from '$lib/components/ColecaoIconeSvg.svelte';
 	import { tomDaCapa } from '$lib/icons/collectionIdentity';
@@ -30,25 +31,24 @@
 
 {#if detalhe}
 	<div
-		class="relative"
+		class="relative z-20 inline-block hover:z-30 focus-within:z-30"
 		role="presentation"
 		onmouseenter={() => (aberta = true)}
 		onmouseleave={() => (aberta = false)}
 	>
 		<button
 			type="button"
-			class="{pilulaCls} focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+			class="rounded-sm underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 			aria-expanded={aberta}
 			aria-label={`${rotulo}: ver projetos por área`}
 			onfocus={() => (aberta = true)}
 			onblur={() => (aberta = false)}
 		>
-			<ColecaoIconeSvg icone="orgao" size={15} class={tom.tinta} />
 			{rotulo}
 		</button>
 		{#if aberta}
 			<ul
-				class="absolute right-0 top-[calc(100%+6px)] z-30 m-0 flex min-w-[190px] list-none flex-col gap-1.5 rounded-lg bg-neutral-900 px-3 py-2.5 shadow-popover"
+				class="absolute left-0 top-[calc(100%+6px)] z-30 m-0 flex min-w-[190px] list-none flex-col gap-1.5 rounded-lg bg-neutral-900 px-3 py-2.5 shadow-popover dark:bg-neutral-800"
 			>
 				{#each areas as area (area.sigla ?? '∅')}
 					<li class="flex justify-between gap-4 text-xs">

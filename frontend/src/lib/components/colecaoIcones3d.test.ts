@@ -38,8 +38,8 @@ describe('ícones das coleções no computador', () => {
 	});
 
 	it('toda marca-d’água (acima de 64 px) reaproveita a imagem pequena', () => {
-		const arquivos = ['./ColecaoCapa.svelte', './ColecaoCapaEditavel.svelte', './ColecaoCardFantasma.svelte'];
-		for (const caminho of [...arquivos, './ColecaoAdicionarProjetosModal.svelte', PAGINA]) {
+		const arquivos = ['./ColecaoCapa.svelte', './ColecaoCapaEditavel.svelte'];
+		for (const caminho of [...arquivos, './ColecaoAdicionarProjetosModal.svelte']) {
 			const apagadas = usosDe(lerFonte(caminho), 'ColecaoIcone3d').filter((uso) => uso.includes('opacity-['));
 			expect(apagadas, caminho).toHaveLength(1);
 			expect(apagadas[0], caminho).toContain('marcaDagua');

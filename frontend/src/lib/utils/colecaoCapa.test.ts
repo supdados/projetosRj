@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	andamentoDoCartao,
 	areasDasSiglas,
 	contagemPorFaixa,
 	nomeDaArea,
@@ -140,5 +141,45 @@ describe('plural', () => {
 	it('aceita plural irregular', () => {
 		expect(plural(1, 'área')).toBe('1 área');
 		expect(plural(2, 'coleção', 'coleções')).toBe('2 coleções');
+	});
+});
+
+describe('andamentoDoCartao', () => {
+	it('junta vigentes e não iniciadas no resto e as conta no detalhe', () => {
+		expect(andamentoDoCartao(ETAPAS)).toEqual({
+			partes: [
+				{ faixa: 'concluidas', valor: 4 },
+				{ faixa: 'atrasadas', valor: 1 },
+				{ faixa: 'resto', valor: 5 }
+			],
+			texto: '4 de 10 etapas concluídas',
+			atraso: '1 atrasada',
+			temAtraso: true,
+			detalhe: '4 concluídas · 3 vigentes · 1 atrasada · 2 não iniciadas'
+		});
+	});
+
+	it('sem atraso, e uma etapa só no singular', () => {
+		const andamento = andamentoDoCartao({
+			etapas_total: 1,
+			etapas_concluidas: 1,
+			etapas_em_andamento: 0,
+			etapas_atrasadas: 0
+		});
+		expect(andamento).toMatchObject({
+			texto: '1 de 1 etapa concluída',
+			atraso: 'Sem atraso',
+			temAtraso: false
+		});
+	});
+
+	it('coleção sem etapas não fala em "0 de 0" nem em atraso', () => {
+		const andamento = andamentoDoCartao({
+			etapas_total: 0,
+			etapas_concluidas: 0,
+			etapas_em_andamento: 0,
+			etapas_atrasadas: 0
+		});
+		expect(andamento).toMatchObject({ partes: [], texto: 'Sem etapas', atraso: '', detalhe: '' });
 	});
 });

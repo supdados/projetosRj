@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * Índice de Coleções (tela 3a). Consome `GET /api/colecoes` via
-	 * `$lib/api/collections` (SWR) e renderiza o grid de ColecaoCard (formato
-	 * capa, design "Coleções 2b") — Favoritos sempre primeiro — com busca e
+	 * `$lib/api/collections` (SWR) e renderiza o grid de ColecaoCard
+	 * — Favoritos sempre primeiro — com busca e
 	 * ordenação client-side (o teto é
 	 * 20 coleções por usuário; não há filtro server-side). O card fantasma
 	 * "Nova coleção" fecha o grid; só com Favoritos, o resto da linha vira o

@@ -14,8 +14,10 @@
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
+	import ColecaoBarraEtapas from '$lib/components/ColecaoBarraEtapas.svelte';
 	import FilterChipGroup from '$lib/components/FilterChipGroup.svelte';
 	import AppIcon from '$lib/components/AppIcon.svelte';
+	import { plural } from '$lib/utils/colecaoCapa';
 	import { rotuloIncluidoPor } from '$lib/utils/colecaoShares';
 	import { formatIsoDateBR } from '$lib/utils/dateFormat';
 	import { projectStatusChipClass } from '$lib/utils/projectLabels';
@@ -76,12 +78,23 @@
 	}
 
 	const thCls =
-		'border-b border-border-subtle bg-surface-muted px-2.5 py-2 text-sm font-bold uppercase tracking-caps whitespace-nowrap';
-	const tdCls = 'border-t border-border-subtle px-2.5 py-2.5 align-middle';
+		'border-y border-border-subtle bg-surface-muted px-3 py-2 text-xs font-semibold whitespace-nowrap';
+	// Linhas de 60px, na mesma medida do ColecaoDetalheSkeleton.
+	const tdCls = 'h-[3.75rem] px-3 py-2 align-middle tabular-nums';
+	const linhaCls =
+		'cursor-pointer transition-colors duration-fast hover:bg-surface-muted [&:not(:last-child)>*]:border-b [&>*]:border-border-subtle';
 </script>
 
-<div class="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-sm">
-	<div class="flex flex-wrap items-center gap-3 px-4 py-3">
+{#snippet data(iso: string | null)}
+	{#if iso}
+		<time datetime={iso}>{formatIsoDateBR(iso)}</time>
+	{:else}
+		<span class="text-text-muted">—</span>
+	{/if}
+{/snippet}
+
+<div class="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
+	<div class="flex flex-wrap items-center gap-3 px-5 py-3.5">
 		<h2 class="m-0 text-base font-bold text-text-primary">Projetos da coleção</h2>
 		<div class="ml-auto flex flex-wrap items-center gap-2">
 			<FilterChipGroup
@@ -148,20 +161,19 @@
 				: 'Nenhum projeto corresponde aos filtros aplicados.'}
 		</p>
 	{:else}
-		<div class="overflow-x-auto" aria-busy={ocupado}>
-			<table class="m-0 w-full min-w-[1040px] border-separate border-spacing-0 text-sm">
+		<!-- `relative`: prende os textos `sr-only` (absolutos) na área que rola. -->
+		<div class="relative overflow-x-auto" aria-busy={ocupado}>
+			<table
+				class="m-0 w-full min-w-[960px] table-fixed border-separate border-spacing-0 text-md text-text-primary"
+			>
 				<caption class="sr-only">Projetos da coleção {colecao.nome}</caption>
 				<thead>
 					<tr class="text-left text-text-muted">
-						<th scope="col" class="w-16 {thCls}">ID</th>
-						<th scope="col" class="min-w-[220px] {thCls}">Projeto</th>
-						<th scope="col" class={thCls}>Área responsável</th>
-						<th scope="col" class="{thCls} text-center">Etapas</th>
-						<th scope="col" class="{thCls} text-center">Tarefas</th>
-						<th scope="col" class="min-w-[140px] {thCls}">Progresso</th>
-						<th scope="col" class={thCls}>Início</th>
-						<th scope="col" class={thCls}>Fim previsto</th>
-						<th scope="col" class="{thCls} text-center">Status</th>
+						<th scope="col" class="{thCls} pl-5">Projeto</th>
+						<th scope="col" class="w-1/4 {thCls}">Etapas</th>
+						<th scope="col" class="w-[6.5rem] {thCls} text-center">Tarefas</th>
+						<th scope="col" class="w-[13.5rem] {thCls}">Período</th>
+						<th scope="col" class="w-32 {thCls} text-center">Status</th>
 						{#if temRemovivel}
 							<th scope="col" class="w-16 {thCls}">
 								<span class="sr-only">Ações</span>
@@ -172,81 +184,63 @@
 				<tbody>
 					{#each linhasVisiveis as row (row.id)}
 						{@const incluidoPor = rotuloIncluidoPor(row, { meuId, donoId })}
+						{@const atrasadas = row.etapas_vencidas ?? 0}
 						<!-- Clique na linha navega; o teclado usa o link do título. -->
 						<!-- svelte-ignore a11y_click_events_have_key_events -->
 						<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-						<tr
-							onclick={(e) => abrirProjeto(e, row.id)}
-							class="cursor-pointer transition-colors duration-fast hover:bg-surface-muted"
-						>
-							<td class="{tdCls} font-mono text-sm text-text-muted">{row.id}</td>
-							<td class={tdCls}>
+						<tr onclick={(e) => abrirProjeto(e, row.id)} class={linhaCls}>
+							<th scope="row" class="{tdCls} pl-5 text-left font-normal">
 								<a
 									href={`${base}/projetos/${row.id}`}
-									class="text-md font-medium text-brand no-underline transition-colors duration-fast hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+									class="break-words font-semibold text-brand no-underline transition-colors duration-fast hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
 								>
 									{row.nome}
 								</a>
-								{#if incluidoPor}
-									<span
-										class="mt-1 block w-fit max-w-full truncate rounded-sm border px-1.5 py-0.5 text-2xs font-medium {row
-											.adicionado_por?.id === meuId
-											? 'border-brand-soft bg-wash-brand text-brand'
-											: 'border-border-subtle bg-wash-neutral text-text-secondary'}"
-										title={incluidoPor}
-									>
-										{incluidoPor}
-									</span>
-								{/if}
-							</td>
-							<td class="{tdCls} text-text-secondary">
-								{#if row.orgao_sigla}
-									<span class="text-sm font-medium uppercase tracking-wide">
-										{row.orgao_sigla}
-									</span>
-								{:else}
-									<span class="italic text-text-muted">—</span>
-								{/if}
-							</td>
-							<td
-								class="{tdCls} whitespace-nowrap text-center font-mono text-sm text-text-secondary"
-							>
-								{row.etapas_concluidas} / {row.etapas_total}
-							</td>
-							<td
-								class="{tdCls} whitespace-nowrap text-center font-mono text-sm text-text-secondary"
-							>
-								{row.tarefas_concluidas} / {row.tarefas_total}
-							</td>
+								<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
+									<span>{row.id}{row.orgao_sigla ? ` · ${row.orgao_sigla}` : ''}</span>
+									{#if incluidoPor}
+										<span
+											class="max-w-full truncate rounded-sm border px-1.5 text-2xs font-medium {row
+												.adicionado_por?.id === meuId
+												? 'border-brand-soft bg-wash-brand text-brand'
+												: 'border-border-subtle bg-wash-neutral text-text-secondary'}"
+											title={incluidoPor}
+										>
+											{incluidoPor}
+										</span>
+									{/if}
+								</div>
+							</th>
 							<td class={tdCls}>
-								<div class="flex items-center gap-2">
-									<!-- Decorativa: o % é o texto ao lado. -->
-									<div
-										class="h-1.5 flex-1 overflow-hidden rounded-full bg-progress-track"
-										aria-hidden="true"
-									>
-										<div
-											class="h-full rounded-full bg-brand"
-											style:width={`${row.progresso_pct}%`}
-										></div>
+								<div class="flex items-center gap-3.5">
+									<div class="min-w-0 flex-1">
+										<ColecaoBarraEtapas
+											total={row.etapas_total}
+											concluidas={row.etapas_concluidas}
+											{atrasadas}
+										/>
 									</div>
-									<span class="shrink-0 font-mono text-xs text-text-secondary">
-										{row.progresso_pct}%
+									<span class="min-w-[3.875rem] shrink-0 whitespace-nowrap">
+										{row.etapas_concluidas} de {row.etapas_total}
+										<span class="sr-only">
+											concluídas{atrasadas > 0 ? `, ${plural(atrasadas, 'atrasada')}` : ''}
+										</span>
 									</span>
 								</div>
 							</td>
-							<td class="{tdCls} whitespace-nowrap font-mono text-sm text-text-secondary">
-								{#if row.data_inicio}
-									<time datetime={row.data_inicio}>{formatIsoDateBR(row.data_inicio)}</time>
+							<td class="{tdCls} whitespace-nowrap text-center">
+								{#if row.tarefas_total > 0}
+									{row.tarefas_concluidas} de {row.tarefas_total}
+									<span class="sr-only">concluídas</span>
 								{:else}
-									<span class="italic text-text-muted">—</span>
+									<span class="text-text-muted">0</span>
 								{/if}
 							</td>
-							<td class="{tdCls} whitespace-nowrap font-mono text-sm text-text-secondary">
-								{#if row.data_fim}
-									<time datetime={row.data_fim}>{formatIsoDateBR(row.data_fim)}</time>
+							<td class="{tdCls} whitespace-nowrap">
+								{#if row.data_inicio || row.data_fim}
+									{@render data(row.data_inicio)} a {@render data(row.data_fim)}
 								{:else}
-									<span class="italic text-text-muted">—</span>
+									{@render data(null)}
 								{/if}
 							</td>
 							<td class="{tdCls} whitespace-nowrap text-center">
